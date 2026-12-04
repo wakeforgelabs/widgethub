@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nothing Music 2x2 — transparent root; black face bitmap + big red round button. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/transparent"
+    android:padding="4dp">
+
+    <ImageView
+        android:id="@+id/music_face"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="Music"
+        android:scaleType="fitCenter" />
+
+    <!-- Small white stop square, bottom-left (STOP really stops the music). -->
+    <ImageView
+        android:id="@+id/btn_nothing_stop"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:layout_gravity="bottom|start"
+        android:layout_marginStart="20dp"
+        android:layout_marginBottom="28dp"
+        android:contentDescription="Stop"
+        android:src="@drawable/ic_stop_white" />
+
+    <!-- Red circle is the BACKGROUND; the white play/pause icon is the
+         src (the provider swaps only the src, so the red never disappears). -->
+    <ImageView
+        android:id="@+id/btn_nothing_play"
+        android:layout_width="72dp"
+        android:layout_height="72dp"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="20dp"
+        android:layout_marginBottom="20dp"
+        android:background="@drawable/circle_red"
+        android:contentDescription="Play or pause"
+        android:padding="18dp"
+        android:src="@drawable/ic_play_white" />
+
+</FrameLayout>

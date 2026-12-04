@@ -1,8 +1,13 @@
 package com.widgethub.app.ui
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.hardware.Sensor
 import android.hardware.SensorManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,7 +44,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import com.widgethub.app.StepCounterService
 import com.widgethub.app.WeatherRepository
 import com.widgethub.app.WidgetHubPrefs
 import com.widgethub.app.WidgetUpdateScheduler
@@ -80,6 +87,33 @@ fun SettingsScreen(
         context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     val hasStepSensor =
         sensorManager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) != null
+
+    // Step counting needs ACTIVITY_RECOGNITION on Android 10+ — without it
+    // the sensor delivers no events at all (steps stay at 0 forever).
+    val needsActivityPermission =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+    var hasActivityPermission by remember {
+        mutableStateOf(
+            !needsActivityPermission ||
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.ACTIVITY_RECOGNITION,
+                ) == PackageManager.PERMISSION_GRANTED,
+        )
+    }
+    val activityPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        hasActivityPermission = granted
+        if (granted) {
+            // Restart the service so the sensor registers with the
+            // permission now granted (a service started before the grant
+            // may never receive events).
+            StepCounterService.stop(context)
+            StepCounterService.startIfAvailable(context)
+            WidgetUtils.refreshAll(context)
+        }
+    }
 
     Column(
         modifier = modifier
@@ -207,6 +241,22 @@ fun SettingsScreen(
                     },
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                if (hasStepSensor && !hasActivityPermission) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        "Android needs your permission to count steps — " +
+                            "without it the counter stays at 0.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Button(onClick = {
+                        activityPermissionLauncher.launch(
+                            Manifest.permission.ACTIVITY_RECOGNITION,
+                        )
+                    }) {
+                        Text("Allow step counting")
+                    }
+                }
                 Spacer(Modifier.height(12.dp))
                 Text("Daily goal: ${stepsGoal.toInt()} steps", style = MaterialTheme.typography.bodySmall)
                 Slider(

@@ -119,7 +119,9 @@ class MusicPlaybackService : Service() {
                     mp.start()
                     // NOTE: inside MediaPlayer.apply, bare `isPlaying` would
                     // resolve to MediaPlayer.isPlaying (a read-only val).
-                    this@MusicPlaybackService.isPlaying = true
+                    // `isPlaying` lives in the companion object, so it must
+                    // be qualified with the class name, not `this@...`.
+                    MusicPlaybackService.isPlaying = true
                     startForeground(NOTIFICATION_ID, buildNotification(song))
                     handler.post(progressRunnable)
                     MusicWidget.refresh(this@MusicPlaybackService)
@@ -128,7 +130,7 @@ class MusicPlaybackService : Service() {
                     playNext(auto = true)
                 }
                 setOnErrorListener { _, _, _ ->
-                    this@MusicPlaybackService.isPlaying = false
+                    MusicPlaybackService.isPlaying = false
                     MusicWidget.refresh(this@MusicPlaybackService)
                     true
                 }

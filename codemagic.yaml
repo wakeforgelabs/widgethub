@@ -1,0 +1,27 @@
+# WidgetHub — Codemagic build config (native Android, Kotlin + Gradle).
+# This file only DEFINES the build. It does not start one.
+workflows:
+  android-release:
+    name: WidgetHub release APK
+    max_build_duration: 30
+    environment:
+      vars:
+        PACKAGE_NAME: "com.widgethub.app"
+        JAVA_VERSION: "17"
+    # NOTE: no signing config yet — the first build produces an unsigned
+    # release APK as an artifact. Add android_signing later if a release
+    # keystore is created.
+    cache:
+      cache_paths:
+        - ~/.gradle/caches
+        - ~/.gradle/wrapper
+    scripts:
+      - name: Build release APK
+        script: |
+          ./gradlew assembleRelease --stacktrace
+    artifacts:
+      - app/build/outputs/apk/release/*.apk
+    publishing:
+      email:
+        recipients:
+          - nitesh.98master@gmail.com

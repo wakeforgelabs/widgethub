@@ -7,7 +7,6 @@
     android:updatePeriodMillis="0"
     android:initialLayout="@layout/widget_notes"
     android:previewImage="@drawable/preview_notes_todo"
-    android:previewLayout="@layout/widget_notes"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
     android:description="@string/widget_notes_label"

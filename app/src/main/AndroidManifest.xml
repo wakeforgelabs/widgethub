@@ -17,7 +17,11 @@
     <!-- Foreground services: music playback + step counting. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Step counter: without this, Android 10+ delivers no step events. -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
 
     <!-- Re-arm the clock tick after a reboot. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -74,7 +78,8 @@
 
         <service
             android:name=".StepCounterService"
-            android:exported="false" />
+            android:exported="false"
+            android:foregroundServiceType="health" />
 
         <!-- ===================== Widgets (12) ===================== -->
         <!-- Every provider: APPWIDGET_UPDATE action + android.appwidget.provider

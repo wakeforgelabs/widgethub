@@ -5,7 +5,9 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.hardware.Sensor
 import android.hardware.SensorManager
+import android.content.Intent
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -25,6 +27,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import com.widgethub.app.MediaControlService
 import com.widgethub.app.StepCounterService
 import com.widgethub.app.WeatherRepository
 import com.widgethub.app.WidgetHubPrefs
@@ -113,6 +117,48 @@ fun SettingsScreen(
             StepCounterService.startIfAvailable(context)
             WidgetUtils.refreshAll(context)
         }
+    }
+
+    // Notification access (Spotify / YT Music control) + music source.
+    var listenerEnabled by remember {
+        mutableStateOf(MediaControlService.isListenerEnabled(context))
+    }
+    var musicSource by remember {
+        mutableStateOf(
+            prefs.getString(WidgetHubPrefs.KEY_MUSIC_SOURCE, "local") ?: "local",
+        )
+    }
+
+    // Torch needs the camera permission; the photo frame needs photo access.
+    val torchPermission = Manifest.permission.CAMERA
+    var hasTorchPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, torchPermission) ==
+                PackageManager.PERMISSION_GRANTED,
+        )
+    }
+    val torchPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        hasTorchPermission = granted
+        WidgetUtils.refreshAll(context)
+    }
+    val photoPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        Manifest.permission.READ_MEDIA_IMAGES
+    } else {
+        Manifest.permission.READ_EXTERNAL_STORAGE
+    }
+    var hasPhotoPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, photoPermission) ==
+                PackageManager.PERMISSION_GRANTED,
+        )
+    }
+    val photoPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        hasPhotoPermission = granted
+        WidgetUtils.refreshAll(context)
     }
 
     Column(
@@ -281,15 +327,145 @@ fun SettingsScreen(
             ),
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
+                Text("Control Spotify / YT Music from widgets", fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    if (listenerEnabled) {
+                        "Notification access is ON — widgets can control " +
+                            "whatever is playing in Spotify, YT Music or any " +
+                            "other player (play/pause, next, previous, stop, " +
+                            "track name and art)."
+                    } else {
+                        "Notification access is OFF — widgets can only play " +
+                            "songs stored on this phone. Allow WidgetHub in " +
+                            "the system settings to control Spotify / YT Music."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = {
+                    context.startActivity(
+                        Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
+                    )
+                    // Re-check when the user comes back (onResume refreshes
+                    // the screen's state via the tick in the Music tab; here
+                    // the status updates on the next visit).
+                }) {
+                    Text(if (listenerEnabled) "Notification access settings" else "Allow notification access")
+                }
+                Spacer(Modifier.height(12.dp))
+                Text("Widget music source", style = MaterialTheme.typography.bodySmall)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(top = 8.dp),
+                ) {
+                    FilterChip(
+                        selected = musicSource == "local",
+                        onClick = {
+                            musicSource = "local"
+                            prefs.edit {
+                                putString(WidgetHubPrefs.KEY_MUSIC_SOURCE, "local")
+                            }
+                            WidgetUtils.refreshMusicWidgets(context)
+                        },
+                        label = { Text("Phone ke gaane") },
+                    )
+                    FilterChip(
+                        selected = musicSource == "external",
+                        onClick = {
+                            musicSource = "external"
+                            prefs.edit {
+                                putString(WidgetHubPrefs.KEY_MUSIC_SOURCE, "external")
+                            }
+                            WidgetUtils.refreshMusicWidgets(context)
+                        },
+                        label = { Text("Spotify / YT Music") },
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Honest limit: this only controls what is ALREADY playing " +
+                        "in the other app. It cannot browse Spotify's library " +
+                        "or start any song from the widget — that needs the " +
+                        "Spotify API and a Premium account. If nothing is " +
+                        "playing anywhere, widgets fall back to phone songs.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                )
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surface,
+            ),
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text("Torch & Photo frame", fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    if (hasTorchPermission) {
+                        "Torch: camera permission allowed — the Torch widget works."
+                    } else {
+                        "Torch: needs the camera permission (the flashlight is " +
+                            "part of the camera). Without it the Torch widget " +
+                            "opens this page instead."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                if (!hasTorchPermission) {
+                    Spacer(Modifier.height(8.dp))
+                    Button(onClick = { torchPermissionLauncher.launch(torchPermission) }) {
+                        Text("Allow torch")
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    if (hasPhotoPermission) {
+                        "Photo frame: photo access allowed — your gallery photos " +
+                            "show on the home screen."
+                    } else {
+                        "Photo frame: needs photo access to show your gallery " +
+                            "photos. Without it the widget shows a message " +
+                            "instead of a photo."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                if (!hasPhotoPermission) {
+                    Spacer(Modifier.height(8.dp))
+                    Button(onClick = { photoPermissionLauncher.launch(photoPermission) }) {
+                        Text("Allow photo access")
+                    }
+                }
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surface,
+            ),
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
                 Text("About", fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "WidgetHub 1.0.0 — 12 transparent home-screen widgets.\n\n" +
+                    "WidgetHub 1.1.0 — 51 transparent home-screen widgets in " +
+                        "5 categories: Clocks (12), Weather (3), Music (6), " +
+                        "Tools (21), Nothing (9).\n\n" +
                         "• Clocks update every minute; weather every 30 minutes.\n" +
                         "• 1-tap adding works on launchers that support pinning; " +
                         "others need the manual long-press route.\n" +
-                        "• Music only plays files already on this phone.\n" +
-                        "• Steps need a hardware step sensor.",
+                        "• Music only plays files already on this phone — " +
+                        "Spotify / YT Music styles are styles, not the apps. " +
+                        "With notification access the widgets can control " +
+                        "whatever is playing in those apps.\n" +
+                        "• Steps need a hardware step sensor. Wi-Fi and " +
+                        "Bluetooth open the real settings panel — Android " +
+                        "does not let an app switch them directly.\n" +
+                        "• Every widget that shows a number reads the real " +
+                        "number — nothing is faked.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
                 )

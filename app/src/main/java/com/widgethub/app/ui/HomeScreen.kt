@@ -1,5 +1,6 @@
 package com.widgethub.app.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -36,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -55,7 +58,12 @@ private const val MANUAL_ADD_TEXT =
         "2. Tap Widgets\n" +
         "3. Find WidgetHub and drag the widget onto your home screen"
 
-/** Home tab: widget catalogue with a real preview per widget + Add button. */
+/**
+ * Home tab: widget catalogue in category sections, with a real preview per
+ * widget. The preview sits on a light checkerboard — the standard way to
+ * show transparency — so what you see in the app is what the widget looks
+ * like on your home screen (no fake background baked into the preview).
+ */
 @Composable
 fun HomeScreen(
     modifier: Modifier = Modifier,
@@ -68,9 +76,14 @@ fun HomeScreen(
     var selectedCategory by remember { mutableStateOf<Category?>(null) }
     var manualDialogWidget by remember { mutableStateOf<WidgetInfo?>(null) }
 
-    val widgets = remember(selectedCategory) {
-        if (selectedCategory == null) WidgetCatalog.all
-        else WidgetCatalog.byCategory(selectedCategory!!)
+    val totalCount = WidgetCatalog.all.size
+    val sections: List<Pair<Category, List<WidgetInfo>>> = remember(selectedCategory) {
+        if (selectedCategory == null) {
+            Category.entries.map { it to WidgetCatalog.byCategory(it) }
+                .filter { it.second.isNotEmpty() }
+        } else {
+            listOf(selectedCategory!! to WidgetCatalog.byCategory(selectedCategory!!))
+        }
     }
 
     LazyColumn(
@@ -92,18 +105,36 @@ fun HomeScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
             )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "$totalCount widgets · ${Category.entries.size} categories",
+                style = MaterialTheme.typography.labelLarge,
+                color = accent,
+                fontWeight = FontWeight.SemiBold,
+            )
         }
 
         // Appearance card: accent + text size (applies to all widgets).
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surface,
                 ),
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Widget style", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Widget style",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Applies to every widget.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                    )
                     Spacer(Modifier.height(12.dp))
                     Text("Accent colour", style = MaterialTheme.typography.bodySmall)
                     Row(
@@ -145,27 +176,35 @@ fun HomeScreen(
                     FilterChip(
                         selected = selectedCategory == null,
                         onClick = { selectedCategory = null },
-                        label = { Text("All") },
+                        label = { Text("All ($totalCount)") },
                     )
                 }
                 items(Category.entries.toList()) { category ->
+                    val count = WidgetCatalog.byCategory(category).size
                     FilterChip(
                         selected = selectedCategory == category,
                         onClick = { selectedCategory = category },
-                        label = { Text(category.label) },
+                        label = { Text("${category.label} ($count)") },
                     )
                 }
             }
         }
 
-        items(widgets, key = { it.id }) { widget ->
-            WidgetCard(
-                widget = widget,
-                onAdd = {
-                    val pinned = WidgetUtils.requestPin(context, widget.providerClass)
-                    if (!pinned) manualDialogWidget = widget
-                },
-            )
+        // One section per category, with a header and its widgets.
+        sections.forEach { (category, widgets) ->
+            item(key = "header_${category.name}") {
+                CategoryHeader(category = category, count = widgets.size)
+            }
+            items(widgets, key = { it.id }) { widget ->
+                WidgetCard(
+                    widget = widget,
+                    accent = accent,
+                    onAdd = {
+                        val pinned = WidgetUtils.requestPin(context, widget.providerClass)
+                        if (!pinned) manualDialogWidget = widget
+                    },
+                )
+            }
         }
 
         item { Spacer(Modifier.height(16.dp)) }
@@ -184,22 +223,77 @@ fun HomeScreen(
 }
 
 @Composable
-private fun WidgetCard(widget: WidgetInfo, onAdd: () -> Unit) {
+private fun CategoryHeader(category: Category, count: Int) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
+    ) {
+        Text(
+            text = category.label,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = "$count widget" + if (count == 1) "" else "s",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+        )
+    }
+}
+
+/**
+ * Mid-grey checkerboard — the honest way to preview a transparent widget.
+ * If the preview had a solid or pastel background baked in, the picker
+ * would show one thing and the home screen another. Mid-grey (not white)
+ * so that BOTH black-ink widgets and white-text widgets (Digital + Date,
+ * Nothing section) stay readable in the preview.
+ */
+@Composable
+private fun Checkerboard(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        drawRect(color = Color(0xFF9A9A9A))
+        val cell = 14.dp.toPx()
+        val cols = (size.width / cell).toInt() + 1
+        val rows = (size.height / cell).toInt() + 1
+        for (row in 0 until rows) {
+            for (col in 0 until cols) {
+                if ((row + col) % 2 == 0) {
+                    drawRect(
+                        color = Color(0xFFB5B5B5),
+                        topLeft = androidx.compose.ui.geometry.Offset(col * cell, row * cell),
+                        size = Size(cell, cell),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WidgetCard(widget: WidgetInfo, accent: Color, onAdd: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface,
         ),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Image(
-                painter = painterResource(widget.previewRes),
-                contentDescription = "${widget.name} preview",
-                contentScale = ContentScale.FillWidth,
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp)),
-            )
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.White),
+            ) {
+                Checkerboard(modifier = Modifier.matchParentSize())
+                Image(
+                    painter = painterResource(widget.previewRes),
+                    contentDescription = "${widget.name} preview",
+                    contentScale = ContentScale.FillWidth,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -223,6 +317,7 @@ private fun WidgetCard(widget: WidgetInfo, onAdd: () -> Unit) {
             Spacer(Modifier.height(12.dp))
             Button(
                 onClick = onAdd,
+                colors = ButtonDefaults.buttonColors(containerColor = accent),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text("Add to Home Screen")

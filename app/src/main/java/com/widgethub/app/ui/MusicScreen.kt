@@ -20,15 +20,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -38,10 +42,28 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
+import com.widgethub.app.MediaControlService
 import com.widgethub.app.MusicPlaybackService
 import com.widgethub.app.MusicRepository
+import com.widgethub.app.WidgetHubPrefs
+import com.widgethub.app.widgets.WidgetUtils
+import kotlinx.coroutines.delay
 
-/** Music tab: songs from MediaStore with an honest empty state. */
+/**
+ * Music tab: songs from MediaStore with an honest empty state, a Now
+ * Playing bar (play/pause + STOP), and the music-source switch.
+ *
+ * Bug fixes vs v1.0: (1) there was no Stop anywhere, so music could never
+ * be turned off — the bar now has a real STOP button; (2) tapping the
+ * current song used to restart it from the beginning — now it toggles
+ * pause/play instead.
+ *
+ * Source switch: "Phone ke gaane" drives WidgetHub's own player;
+ * "Spotify / YT Music" drives whatever is playing in another app via
+ * notification access — but only play/pause/next/prev/stop and the track
+ * name, never browsing that app's library.
+ */
 @Composable
 fun MusicScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -57,8 +79,26 @@ fun MusicScreen(modifier: Modifier = Modifier) {
         )
     }
     var songs by remember { mutableStateOf<List<MusicRepository.Song>>(emptyList()) }
-    var nowPlayingIndex by remember { mutableStateOf(MusicPlaybackService.currentIndex) }
+    var nowPlayingIndex by remember { mutableIntStateOf(MusicPlaybackService.currentIndex) }
     var playing by remember { mutableStateOf(MusicPlaybackService.isPlaying) }
+    var musicSource by remember {
+        mutableStateOf(
+            WidgetHubPrefs.prefs(context)
+                .getString(WidgetHubPrefs.KEY_MUSIC_SOURCE, "local") ?: "local",
+        )
+    }
+    // Re-read the external track + local state once a second while this tab
+    // is open, so the Now Playing bar follows real playback.
+    var tick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1000)
+            tick++
+        }
+    }
+    val externalState = remember(tick) { MediaControlService.state() }
+    val externalMode = musicSource == "external" && externalState != null
+    val listenerEnabled = remember(tick) { MediaControlService.isListenerEnabled(context) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -73,6 +113,49 @@ fun MusicScreen(modifier: Modifier = Modifier) {
             MusicPlaybackService.playlist = loaded
         }
     }
+
+    fun setSource(source: String) {
+        musicSource = source
+        WidgetHubPrefs.prefs(context).edit {
+            putString(WidgetHubPrefs.KEY_MUSIC_SOURCE, source)
+        }
+        WidgetUtils.refreshMusicWidgets(context)
+    }
+
+    fun stopAll() {
+        if (externalMode) {
+            MediaControlService.stop()
+        } else {
+            MusicPlaybackService.send(context, MusicPlaybackService.ACTION_STOP)
+        }
+        playing = false
+        nowPlayingIndex = -1
+        WidgetUtils.refreshMusicWidgets(context)
+    }
+
+    fun togglePlayPause() {
+        if (externalMode) {
+            MediaControlService.toggle()
+            playing = externalState?.isPlaying != true
+        } else {
+            MusicPlaybackService.send(context, MusicPlaybackService.ACTION_PLAY_PAUSE)
+            playing = !playing
+        }
+        WidgetUtils.refreshMusicWidgets(context)
+    }
+
+    val nowPlayingTitle = when {
+        externalMode -> externalState?.title ?: ""
+        nowPlayingIndex in songs.indices -> songs[nowPlayingIndex].title
+        else -> ""
+    }
+    val nowPlayingArtist = when {
+        externalMode -> (externalState?.artist ?: "") +
+            (externalState?.appName?.let { " · $it" } ?: "")
+        nowPlayingIndex in songs.indices -> songs[nowPlayingIndex].artist
+        else -> ""
+    }
+    val showNowPlaying = externalMode || nowPlayingIndex in songs.indices
 
     Column(
         modifier = modifier
@@ -90,7 +173,81 @@ fun MusicScreen(modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
         )
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
+
+        // Music source switch.
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = musicSource == "local",
+                onClick = { setSource("local") },
+                label = { Text("Phone ke gaane") },
+            )
+            FilterChip(
+                selected = musicSource == "external",
+                onClick = { setSource("external") },
+                label = { Text("Spotify / YT Music") },
+            )
+        }
+        if (musicSource == "external" && !listenerEnabled) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Notification access is off — allow WidgetHub in Settings " +
+                    "so the widgets can control Spotify / YT Music. " +
+                    "Until then the widgets fall back to phone songs.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+
+        // Now Playing bar: name + play/pause toggle + STOP.
+        if (showNowPlaying) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                ),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "Now Playing" + if (externalMode) " · Spotify / YT Music" else "",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                        )
+                        Text(
+                            nowPlayingTitle,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                        )
+                        Text(
+                            nowPlayingArtist,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                            maxLines = 1,
+                        )
+                    }
+                    IconButton(onClick = ::togglePlayPause) {
+                        Icon(
+                            imageVector = if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                            contentDescription = if (playing) "Pause" else "Play",
+                        )
+                    }
+                    IconButton(onClick = ::stopAll) {
+                        Icon(
+                            imageVector = Icons.Filled.Stop,
+                            contentDescription = "Stop",
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
 
         when {
             !hasPermission -> {
@@ -146,18 +303,25 @@ fun MusicScreen(modifier: Modifier = Modifier) {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(songs, key = { it.id }) { song ->
                         val index = songs.indexOf(song)
-                        val isCurrent = index == nowPlayingIndex
+                        val isCurrent = index == nowPlayingIndex && !externalMode
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
-                                    MusicPlaybackService.send(
-                                        context,
-                                        MusicPlaybackService.ACTION_PLAY_INDEX,
-                                        index,
-                                    )
-                                    nowPlayingIndex = index
-                                    playing = true
+                                    if (isCurrent) {
+                                        // Tapping the current song toggles
+                                        // pause/play — it used to restart it.
+                                        togglePlayPause()
+                                    } else {
+                                        if (musicSource != "local") setSource("local")
+                                        MusicPlaybackService.send(
+                                            context,
+                                            MusicPlaybackService.ACTION_PLAY_INDEX,
+                                            index,
+                                        )
+                                        nowPlayingIndex = index
+                                        playing = true
+                                    }
                                 },
                             colors = CardDefaults.cardColors(
                                 containerColor = if (isCurrent) {

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Quick Note 2x2 — transparent root. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/transparent"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="QUICK NOTE"
+        android:textColor="#555555"
+        android:textSize="11sp" />
+
+    <TextView
+        android:id="@+id/quick_note_text"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_marginTop="6dp"
+        android:text="Tap to write a note…"
+        android:textColor="#000000"
+        android:textSize="16sp" />
+
+</LinearLayout>

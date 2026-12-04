@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Storage 2x2 — transparent root. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/transparent"
+    android:gravity="center_vertical"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="STORAGE"
+        android:textColor="#555555"
+        android:textSize="11sp" />
+
+    <TextView
+        android:id="@+id/storage_used"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="42 GB used of 128 GB"
+        android:textColor="#000000"
+        android:textSize="15sp" />
+
+    <ProgressBar
+        android:id="@+id/storage_bar"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="6dp"
+        android:layout_marginTop="10dp"
+        android:max="100"
+        android:progress="33"
+        android:progressTint="#F2500E" />
+
+    <TextView
+        android:id="@+id/storage_free"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="86 GB free"
+        android:textColor="#555555"
+        android:textSize="13sp" />
+
+</LinearLayout>

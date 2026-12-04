@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Quick Shortcuts 4x1 — transparent root, 4 real app shortcuts. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/transparent"
+    android:gravity="center"
+    android:orientation="horizontal"
+    android:padding="8dp">
+
+    <ImageButton
+        android:id="@+id/shortcut_camera"
+        android:layout_width="0dp"
+        android:layout_height="56dp"
+        android:layout_weight="1"
+        android:background="@android:color/transparent"
+        android:contentDescription="Camera"
+        android:src="@drawable/ic_shortcut_camera" />
+
+    <ImageButton
+        android:id="@+id/shortcut_gallery"
+        android:layout_width="0dp"
+        android:layout_height="56dp"
+        android:layout_weight="1"
+        android:background="@android:color/transparent"
+        android:contentDescription="Gallery"
+        android:src="@drawable/ic_shortcut_gallery" />
+
+    <ImageButton
+        android:id="@+id/shortcut_settings"
+        android:layout_width="0dp"
+        android:layout_height="56dp"
+        android:layout_weight="1"
+        android:background="@android:color/transparent"
+        android:contentDescription="Settings"
+        android:src="@drawable/ic_shortcut_settings" />
+
+    <ImageButton
+        android:id="@+id/shortcut_clock"
+        android:layout_width="0dp"
+        android:layout_height="56dp"
+        android:layout_weight="1"
+        android:background="@android:color/transparent"
+        android:contentDescription="Clock"
+        android:src="@drawable/ic_shortcut_clock" />
+
+</LinearLayout>

@@ -48,11 +48,11 @@ class BluetoothToggleWidget : AppWidgetProvider() {
                 R.id.bt_state, TypedValue.COMPLEX_UNIT_SP,
                 WidgetUtils.scaledSp(context, 14f),
             )
-            val panelIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                Intent(Settings.Panel.ACTION_BLUETOOTH)
-            } else {
-                Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
-            }
+            // NOTE: Settings.Panel has NO ACTION_BLUETOOTH (only WIFI, NFC,
+            // VOLUME, INTERNET_CONNECTIVITY) — using it fails compilation
+            // with "Unresolved reference 'ACTION_BLUETOOTH'". The Bluetooth
+            // settings screen is the correct target on all API levels.
+            val panelIntent = Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
             val pending = PendingIntent.getActivity(
                 context, 441, panelIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,

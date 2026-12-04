@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.WidgetHub" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/widgethub_orange</item>
+        <item name="colorPrimaryDark">@color/widgethub_orange_dark</item>
+        <item name="colorAccent">@color/widgethub_orange</item>
+        <item name="android:windowBackground">@color/app_background</item>
+    </style>
+</resources>

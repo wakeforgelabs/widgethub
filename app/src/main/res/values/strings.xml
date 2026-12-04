@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">WidgetHub</string>
+    <string name="widget_line_clock_label">Line Clock</string>
+    <string name="widget_digital_clock_label">Digital Clock</string>
+    <string name="widget_date_day_label">Date &amp; Day</string>
+    <string name="widget_weather_label">Weather</string>
+    <string name="widget_wind_compass_label">Wind Compass</string>
+    <string name="widget_countdown_label">Countdown</string>
+    <string name="widget_calendar_label">Calendar Mini</string>
+    <string name="widget_battery_label">Battery Ring</string>
+    <string name="widget_music_label">Music Player</string>
+    <string name="widget_search_label">Search Bar</string>
+    <string name="widget_steps_label">Steps Ring</string>
+    <string name="widget_notes_label">Notes / To-do</string>
+</resources>

@@ -23,6 +23,24 @@
     <!-- Step counter: without this, Android 10+ delivers no step events. -->
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
 
+    <!-- Tools: torch (CAMERA), sound mode, brightness (WRITE_SETTINGS is a
+         special permission — granted on the system settings page, not a
+         runtime prompt), Wi-Fi/Bluetooth state, photo frame images. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.BLUETOOTH" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_ADMIN"
+        android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+
+    <uses-feature
+        android:name="android.hardware.camera.flash"
+        android:required="false" />
+
     <!-- Re-arm the clock tick after a reboot. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
@@ -81,7 +99,20 @@
             android:exported="false"
             android:foregroundServiceType="health" />
 
-        <!-- ===================== Widgets (12) ===================== -->
+        <!-- Notification listener: lets widgets control whatever is playing
+             in another app (Spotify, YT Music) via its media session.
+             Only active when the user grants notification access in
+             Settings; the app can never read notification *content*. -->
+        <service
+            android:name=".MediaControlService"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- ===================== Widgets (51) ===================== -->
         <!-- Every provider: APPWIDGET_UPDATE action + android.appwidget.provider
              meta-data. Without both, the widget shows only the app logo and
              never updates — the exact failure Jeetu saw in the old app. -->
@@ -228,6 +259,503 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info_notes" />
+        </receiver>
+
+        <!-- New clock widgets (v1.1) — same pattern: APPWIDGET_UPDATE +
+             android.appwidget.provider meta-data, no previewLayout (the
+             picker shows previewImage, generated from the real draw code). -->
+
+        <receiver
+            android:name=".widgets.PixelSignatureWidget"
+            android:exported="true"
+            android:label="@string/widget_pixel_signature_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_pixel_signature" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.PixelOutlineWidget"
+            android:exported="true"
+            android:label="@string/widget_pixel_outline_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_pixel_outline" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.AnalogWhiteWidget"
+            android:exported="true"
+            android:label="@string/widget_analog_white_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_analog_white" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.AnalogDarkWidget"
+            android:exported="true"
+            android:label="@string/widget_analog_dark_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_analog_dark" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.AnalogScallopedDarkWidget"
+            android:exported="true"
+            android:label="@string/widget_analog_scalloped_dark_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_analog_scalloped_dark" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.AnalogScallopedMintWidget"
+            android:exported="true"
+            android:label="@string/widget_analog_scalloped_mint_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_analog_scalloped_mint" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.DigitalDateWidget"
+            android:exported="true"
+            android:label="@string/widget_digital_date_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_digital_date" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.AnalogDateWidget"
+            android:exported="true"
+            android:label="@string/widget_analog_date_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_analog_date" />
+        </receiver>
+
+        <!-- Nothing section (v1.1) — black faces, white dot-matrix text,
+             red accent. Same registration pattern, no previewLayout. -->
+
+        <receiver
+            android:name=".widgets.NothingDotClockWidget"
+            android:exported="true"
+            android:label="@string/widget_nothing_dot_clock_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_nothing_dot_clock" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.NothingCpuWidget"
+            android:exported="true"
+            android:label="@string/widget_nothing_cpu_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_nothing_cpu" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.NothingWorldClockWidget"
+            android:exported="true"
+            android:label="@string/widget_nothing_world_clock_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_nothing_world_clock" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.NothingSunriseWidget"
+            android:exported="true"
+            android:label="@string/widget_nothing_sunrise_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_nothing_sunrise" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.NothingPomodoroWidget"
+            android:exported="true"
+            android:label="@string/widget_nothing_pomodoro_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.widgethub.app.nothing.POMODORO_TOGGLE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_nothing_pomodoro" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.NothingMusicWidget"
+            android:exported="true"
+            android:label="@string/widget_nothing_music_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_nothing_music" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.NothingClipboardWidget"
+            android:exported="true"
+            android:label="@string/widget_nothing_clipboard_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_nothing_clipboard" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.NothingCountdownWidget"
+            android:exported="true"
+            android:label="@string/widget_nothing_countdown_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_nothing_countdown" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.NothingFidgetWidget"
+            android:exported="true"
+            android:label="@string/widget_nothing_fidget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.widgethub.app.nothing.FIDGET_SPIN" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_nothing_fidget" />
+        </receiver>
+
+
+        <!-- Music styles + Tools + WidgetHub's own widgets (v1.1) — same
+             registration pattern, no previewLayout (the picker shows
+             previewImage, generated from the real draw code). -->
+
+        <receiver
+            android:name=".widgets.SpotifyMusicWidget"
+            android:exported="true"
+            android:label="@string/widget_music_spotify_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_music_spotify" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.YtMusicWidget"
+            android:exported="true"
+            android:label="@string/widget_music_yt_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_music_yt" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.MinimalMusicWidget"
+            android:exported="true"
+            android:label="@string/widget_music_minimal_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_music_minimal" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.BannerMusicWidget"
+            android:exported="true"
+            android:label="@string/widget_music_banner_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_music_banner" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.VinylMusicWidget"
+            android:exported="true"
+            android:label="@string/widget_music_vinyl_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_music_vinyl" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.QuickNoteWidget"
+            android:exported="true"
+            android:label="@string/widget_quick_note_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_quick_note" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.ChecklistWidget"
+            android:exported="true"
+            android:label="@string/widget_checklist_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.widgethub.app.tools.CHECKLIST_TOGGLE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_checklist" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.CalculatorWidget"
+            android:exported="true"
+            android:label="@string/widget_calculator_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.widgethub.app.tools.CALC_KEY" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_calculator" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.TorchWidget"
+            android:exported="true"
+            android:label="@string/widget_torch_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.widgethub.app.tools.TORCH_TOGGLE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_torch" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.WifiToggleWidget"
+            android:exported="true"
+            android:label="@string/widget_wifi_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_wifi" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.BluetoothToggleWidget"
+            android:exported="true"
+            android:label="@string/widget_bluetooth_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_bluetooth" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.StopwatchWidget"
+            android:exported="true"
+            android:label="@string/widget_stopwatch_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.widgethub.app.tools.SW_TOGGLE" />
+                <action android:name="com.widgethub.app.tools.SW_RESET" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_stopwatch" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.TimerWidget"
+            android:exported="true"
+            android:label="@string/widget_timer_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.widgethub.app.tools.TIMER_MINUS" />
+                <action android:name="com.widgethub.app.tools.TIMER_PLUS" />
+                <action android:name="com.widgethub.app.tools.TIMER_TOGGLE" />
+                <action android:name="com.widgethub.app.tools.TIMER_RESET" />
+                <action android:name="com.widgethub.app.tools.TIMER_DONE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_timer" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.SoundModeWidget"
+            android:exported="true"
+            android:label="@string/widget_sound_mode_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.widgethub.app.tools.SOUND_CYCLE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_sound_mode" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.BrightnessWidget"
+            android:exported="true"
+            android:label="@string/widget_brightness_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.widgethub.app.tools.BRIGHT_DOWN" />
+                <action android:name="com.widgethub.app.tools.BRIGHT_UP" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_brightness" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.ShortcutsWidget"
+            android:exported="true"
+            android:label="@string/widget_shortcuts_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_shortcuts" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.ToolsClipboardWidget"
+            android:exported="true"
+            android:label="@string/widget_tools_clipboard_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_tools_clipboard" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.TodayAlarmWidget"
+            android:exported="true"
+            android:label="@string/widget_today_alarm_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_today_alarm" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.StorageWidget"
+            android:exported="true"
+            android:label="@string/widget_storage_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_storage" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.MoonPhaseWidget"
+            android:exported="true"
+            android:label="@string/widget_moon_phase_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_moon_phase" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.PhotoFrameWidget"
+            android:exported="true"
+            android:label="@string/widget_photo_frame_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.widgethub.app.tools.PHOTO_NEXT" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_photo_frame" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.DailyQuoteWidget"
+            android:exported="true"
+            android:label="@string/widget_daily_quote_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.widgethub.app.tools.QUOTE_NEXT" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_daily_quote" />
         </receiver>
 
     </application>

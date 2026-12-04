@@ -44,6 +44,39 @@ object WidgetHubPrefs {
     const val KEY_STEPS_AVAILABLE = "steps_available"
     const val KEY_STEPS_GOAL = "steps_goal"
 
+    // Music source: "local" (WidgetHub's own player, phone songs) or
+    // "external" (Spotify / YT Music via notification access).
+    const val KEY_MUSIC_SOURCE = "music_source"
+
+    // Nothing widgets: CPU samples (last 12, comma-separated), Pomodoro
+    // session end (epoch ms, 0 = not running), fidget spinner angle.
+    const val KEY_CPU_SAMPLES = "nothing_cpu_samples"
+    const val KEY_POMODORO_END = "nothing_pomodoro_end_ms"
+    const val KEY_FIDGET_ANGLE = "nothing_fidget_angle"
+
+    // Tools (v1.1): checklist items ("a|b|c") + done bitmask ("101"),
+    // calculator state, torch, stopwatch, timer, last clipboard text.
+    const val KEY_CHECK_ITEMS = "checklist_items"
+    const val KEY_CHECK_DONE = "checklist_done"
+    const val KEY_CALC_DISPLAY = "calc_display"
+    const val KEY_CALC_ACC = "calc_acc"
+    const val KEY_CALC_OP = "calc_op"
+    const val KEY_CALC_FRESH = "calc_fresh"
+    const val KEY_TORCH_ON = "torch_on"
+    const val KEY_SW_BASE = "stopwatch_base_ms"
+    const val KEY_SW_OFFSET = "stopwatch_offset_ms"
+    const val KEY_SW_RUNNING = "stopwatch_running"
+    const val KEY_TIMER_MINUTES = "timer_minutes"
+    const val KEY_TIMER_END = "timer_end_ms"
+    const val KEY_TIMER_RUNNING = "timer_running"
+    const val KEY_TIMER_REMAIN = "timer_remain_ms"
+    const val KEY_LAST_CLIP = "last_clipboard"
+
+    // WidgetHub's own widgets (v1.1): photo frame index, daily quote day.
+    const val KEY_PHOTO_INDEX = "photo_frame_index"
+    const val KEY_QUOTE_DAY = "quote_day"
+    const val KEY_QUOTE_INDEX = "quote_index"
+
     const val DEFAULT_ACCENT = 0xFFF2500E.toInt() // WidgetHub orange
     const val DEFAULT_TEXT_SCALE = 1.0f
     const val DEFAULT_CITY = "New Delhi"

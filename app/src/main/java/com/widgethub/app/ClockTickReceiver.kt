@@ -3,10 +3,25 @@ package com.widgethub.app
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.widgethub.app.widgets.AnalogDarkWidget
+import com.widgethub.app.widgets.AnalogDateWidget
+import com.widgethub.app.widgets.AnalogScallopedDarkWidget
+import com.widgethub.app.widgets.AnalogScallopedMintWidget
+import com.widgethub.app.widgets.AnalogWhiteWidget
 import com.widgethub.app.widgets.CalendarWidget
 import com.widgethub.app.widgets.DateDayWidget
 import com.widgethub.app.widgets.DigitalClockWidget
+import com.widgethub.app.widgets.DigitalDateWidget
 import com.widgethub.app.widgets.LineClockWidget
+import com.widgethub.app.widgets.NothingCountdownWidget
+import com.widgethub.app.widgets.NothingDotClockWidget
+import com.widgethub.app.widgets.NothingPomodoroWidget
+import com.widgethub.app.widgets.NothingWorldClockWidget
+import com.widgethub.app.widgets.DailyQuoteWidget
+import com.widgethub.app.widgets.MoonPhaseWidget
+import com.widgethub.app.widgets.PixelOutlineWidget
+import com.widgethub.app.widgets.PixelSignatureWidget
+import com.widgethub.app.widgets.TodayAlarmWidget
 
 /**
  * Receives the per-minute AlarmManager tick plus system time/date changes,
@@ -31,6 +46,21 @@ class ClockTickReceiver : BroadcastReceiver() {
         LineClockWidget.refresh(context)
         DigitalClockWidget.refresh(context)
         DateDayWidget.refresh(context)
+        PixelSignatureWidget.refresh(context)
+        PixelOutlineWidget.refresh(context)
+        AnalogWhiteWidget.refresh(context)
+        AnalogDarkWidget.refresh(context)
+        AnalogScallopedDarkWidget.refresh(context)
+        AnalogScallopedMintWidget.refresh(context)
+        DigitalDateWidget.refresh(context)
+        AnalogDateWidget.refresh(context)
+        NothingDotClockWidget.refresh(context)
+        NothingWorldClockWidget.refresh(context)
+        NothingCountdownWidget.refresh(context)
+        NothingPomodoroWidget.refresh(context)
         CalendarWidget.refresh(context)
+        TodayAlarmWidget.refresh(context)
+        MoonPhaseWidget.refresh(context)
+        DailyQuoteWidget.refresh(context)
     }
 }

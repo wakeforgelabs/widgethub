@@ -1,5 +1,6 @@
 package com.widgethub.app
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -20,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.content.edit
 import com.widgethub.app.ui.HomeScreen
 import com.widgethub.app.ui.MusicScreen
 import com.widgethub.app.ui.SettingsScreen
@@ -104,8 +106,29 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // The Clipboard widget shows the last text copied while the app is
+        // in the foreground (Android 10+ blocks background clipboard reads,
+        // so the widget cannot read it itself — the app captures it here).
+        captureClipboard()
         // Keep the widgets fresh (battery %, steps, clock) whenever the app opens.
         WidgetUtils.refreshAll(this)
+    }
+
+    private fun captureClipboard() {
+        try {
+            val clipboard =
+                getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            val clip = clipboard.primaryClip ?: return
+            if (clip.itemCount == 0) return
+            val text = clip.getItemAt(0).coerceToText(this)?.toString()?.trim().orEmpty()
+            if (text.isNotEmpty()) {
+                WidgetHubPrefs.prefs(this).edit {
+                    putString(WidgetHubPrefs.KEY_LAST_CLIP, text.take(200))
+                }
+            }
+        } catch (_: Exception) {
+            // Clipboard may be unavailable — the widget keeps its last text.
+        }
     }
 
     private fun applyAccent(color: Color) {

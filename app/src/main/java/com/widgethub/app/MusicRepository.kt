@@ -2,6 +2,9 @@ package com.widgethub.app
 
 import android.content.ContentUris
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.MediaStore
 
@@ -55,6 +58,29 @@ object MusicRepository {
         } catch (e: Exception) {
             emptyList()
         }
+    }
+
+    // One-song album-art cache: widgets refresh every second while playing,
+    // and re-reading the embedded picture each time would be wasteful.
+    private var artCacheUri: Uri? = null
+    private var artCache: Bitmap? = null
+
+    /** Embedded album art for a song (MediaMetadataRetriever), or null if
+     *  the file has none. Callers show an accent placeholder instead. */
+    fun albumArt(context: Context, song: Song): Bitmap? {
+        if (artCacheUri == song.uri) return artCache
+        val art = try {
+            val retriever = MediaMetadataRetriever()
+            retriever.setDataSource(context, song.uri)
+            val bytes = retriever.embeddedPicture
+            retriever.release()
+            if (bytes != null) BitmapFactory.decodeByteArray(bytes, 0, bytes.size) else null
+        } catch (e: Exception) {
+            null
+        }
+        artCacheUri = song.uri
+        artCache = art
+        return art
     }
 
     fun formatDuration(ms: Long): String {

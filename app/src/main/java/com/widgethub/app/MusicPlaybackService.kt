@@ -13,7 +13,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import androidx.core.app.NotificationCompat
-import com.widgethub.app.widgets.MusicWidget
+import com.widgethub.app.widgets.WidgetUtils
 
 /**
  * Foreground service that actually plays the songs.
@@ -69,7 +69,7 @@ class MusicPlaybackService : Service() {
             if (isPlaying) {
                 lastPositionMs = currentPositionMs()
                 lastDurationMs = currentDurationMs()
-                MusicWidget.refresh(this@MusicPlaybackService)
+                WidgetUtils.refreshMusicWidgets(this@MusicPlaybackService)
                 handler.postDelayed(this, 1000)
             }
         }
@@ -88,7 +88,7 @@ class MusicPlaybackService : Service() {
             ACTION_PREV -> playPrev()
             ACTION_STOP -> stopPlayback()
         }
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     private fun ensurePlaylist(): List<MusicRepository.Song> {
@@ -101,7 +101,7 @@ class MusicPlaybackService : Service() {
     private fun playIndex(index: Int) {
         val songs = ensurePlaylist()
         if (songs.isEmpty()) {
-            MusicWidget.refresh(this)
+            WidgetUtils.refreshMusicWidgets(this)
             stopSelf()
             return
         }
@@ -116,6 +116,9 @@ class MusicPlaybackService : Service() {
             player = MediaPlayer().apply {
                 setDataSource(this@MusicPlaybackService, song.uri)
                 setOnPreparedListener { mp ->
+                    // Stop may have released the player while this song was
+                    // still preparing — never start a song after a stop.
+                    if (player !== mp) return@setOnPreparedListener
                     mp.start()
                     // NOTE: inside MediaPlayer.apply, bare `isPlaying` would
                     // resolve to MediaPlayer.isPlaying (a read-only val).
@@ -124,21 +127,21 @@ class MusicPlaybackService : Service() {
                     MusicPlaybackService.isPlaying = true
                     startForeground(NOTIFICATION_ID, buildNotification(song))
                     handler.post(progressRunnable)
-                    MusicWidget.refresh(this@MusicPlaybackService)
+                    WidgetUtils.refreshMusicWidgets(this@MusicPlaybackService)
                 }
                 setOnCompletionListener {
                     playNext(auto = true)
                 }
                 setOnErrorListener { _, _, _ ->
                     MusicPlaybackService.isPlaying = false
-                    MusicWidget.refresh(this@MusicPlaybackService)
+                    WidgetUtils.refreshMusicWidgets(this@MusicPlaybackService)
                     true
                 }
                 prepareAsync()
             }
         } catch (e: Exception) {
             isPlaying = false
-            MusicWidget.refresh(this)
+            WidgetUtils.refreshMusicWidgets(this)
         }
     }
 
@@ -160,7 +163,7 @@ class MusicPlaybackService : Service() {
             handler.post(progressRunnable)
             updateNotification()
         }
-        MusicWidget.refresh(this)
+        WidgetUtils.refreshMusicWidgets(this)
     }
 
     private fun playNext(auto: Boolean = false) {
@@ -185,9 +188,13 @@ class MusicPlaybackService : Service() {
         player = null
         isPlaying = false
         currentIndex = -1
+        lastPositionMs = 0L
+        lastDurationMs = 0L
         stopForeground(STOP_FOREGROUND_REMOVE)
+        (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+            .cancel(NOTIFICATION_ID)
         stopSelf()
-        MusicWidget.refresh(this)
+        WidgetUtils.refreshMusicWidgets(this)
     }
 
     /** Current position / duration for the widget progress bar. */
@@ -226,6 +233,11 @@ class MusicPlaybackService : Service() {
             Intent(this, MusicPlaybackService::class.java).setAction(ACTION_NEXT),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        val stopIntent = PendingIntent.getService(
+            this, 3,
+            Intent(this, MusicPlaybackService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(song.title)
             .setContentText(song.artist)
@@ -237,6 +249,7 @@ class MusicPlaybackService : Service() {
                 toggleIntent,
             )
             .addAction(android.R.drawable.ic_media_next, "Next", nextIntent)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", stopIntent)
             .setContentIntent(openMusicTabIntent())
             .build()
     }

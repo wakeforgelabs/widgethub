@@ -10,6 +10,7 @@ import android.widget.EditText
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.edit
 import com.widgethub.app.widgets.CountdownWidget
+import com.widgethub.app.widgets.NothingCountdownWidget
 import java.util.Calendar
 
 /**
@@ -70,6 +71,9 @@ class CountdownConfigActivity : AppCompatActivity() {
                 putString(WidgetHubPrefs.countdownLabelKey(appWidgetId), label)
             }
             CountdownWidget.refreshOne(this, appWidgetId)
+            // The Nothing Countdown shares this same target/label (same
+            // per-widget prefs key), so refresh it too when configured.
+            NothingCountdownWidget.refreshOne(this, appWidgetId)
 
             // Tell the widget host the configuration succeeded.
             val result = Intent().apply {

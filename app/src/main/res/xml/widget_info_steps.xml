@@ -7,7 +7,6 @@
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_steps"
     android:previewImage="@drawable/preview_steps_ring"
-    android:previewLayout="@layout/widget_steps"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
     android:description="@string/widget_steps_label"

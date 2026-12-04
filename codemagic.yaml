@@ -16,6 +16,9 @@ workflows:
         - ~/.gradle/caches
         - ~/.gradle/wrapper
     scripts:
+      - name: Make gradlew executable
+        script: |
+          chmod +x gradlew
       - name: Build release APK
         script: |
           ./gradlew assembleRelease --stacktrace

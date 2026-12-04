@@ -1,6 +1,5 @@
 package com.widgethub.app.widgets
 
-import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
@@ -8,12 +7,22 @@ import android.content.Intent
 import android.util.TypedValue
 import android.widget.RemoteViews
 import com.widgethub.app.MusicPlaybackService
-import com.widgethub.app.MusicRepository
 import com.widgethub.app.R
 
-/** 9. Music Player — 4×1. Title / artist, progress bar, prev / play / next.
- *  Plays songs from MediaStore. If the phone has no songs, the widget says
- *  so honestly instead of showing a blank player. */
+/**
+ * 9. Music Player — 4×1. Title / artist, progress bar, prev / play / next
+ * and a STOP button. Plays songs from MediaStore. If the phone has no
+ * songs, the widget says so honestly instead of showing a blank player.
+ *
+ * STOP is a real stop (ACTION_STOP): it releases the player, removes the
+ * notification, stops the service and resets the widget to "Tap play to
+ * start" — the song does NOT auto-play again afterwards. (Before this fix
+ * there was no Stop button anywhere, so music could never be turned off.)
+ *
+ * When the user picks "Spotify / YT Music" as the music source (needs
+ * notification access), the same buttons drive the external session
+ * instead — see MusicWidgetActions.
+ */
 class MusicWidget : AppWidgetProvider() {
 
     override fun onUpdate(
@@ -24,59 +33,20 @@ class MusicWidget : AppWidgetProvider() {
         refresh(context)
     }
 
-    companion object {
-        private fun servicePendingIntent(
-            context: Context,
-            action: String,
-            requestCode: Int,
-        ): PendingIntent {
-            val intent = Intent(context, MusicPlaybackService::class.java).apply {
-                this.action = action
-            }
-            return PendingIntent.getService(
-                context, requestCode, intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-        }
+    override fun onReceive(context: Context, intent: Intent) {
+        if (MusicWidgetActions.handleExternal(context, intent.action)) return
+        super.onReceive(context, intent)
+    }
 
+    companion object {
         fun refresh(context: Context) {
             val views = RemoteViews(context.packageName, R.layout.widget_music)
-            val songs = MusicPlaybackService.playlist.ifEmpty {
-                MusicRepository.getSongs(context)
-            }
-            val index = MusicPlaybackService.currentIndex
-            val song = if (index in songs.indices) songs[index] else null
+            val state = WidgetUtils.musicUiState(context)
 
-            when {
-                songs.isEmpty() -> {
-                    views.setTextViewText(R.id.song_title, "No songs on this phone")
-                    views.setTextViewText(R.id.song_artist, "Add music files first")
-                    views.setProgressBar(R.id.music_progress, 100, 0, false)
-                    views.setTextViewText(R.id.music_time, "")
-                }
-                song == null -> {
-                    views.setTextViewText(R.id.song_title, "${songs.size} songs found")
-                    views.setTextViewText(R.id.song_artist, "Tap play to start")
-                    views.setProgressBar(R.id.music_progress, 100, 0, false)
-                    views.setTextViewText(R.id.music_time, "")
-                }
-                else -> {
-                    views.setTextViewText(R.id.song_title, song.title)
-                    views.setTextViewText(R.id.song_artist, song.artist)
-                    val duration = MusicPlaybackService.lastDurationMs
-                        .takeIf { it > 0 } ?: song.durationMs
-                    val position = MusicPlaybackService.lastPositionMs
-                    val progress = if (duration > 0) {
-                        ((position * 100) / duration).toInt().coerceIn(0, 100)
-                    } else 0
-                    views.setProgressBar(R.id.music_progress, 100, progress, false)
-                    views.setTextViewText(
-                        R.id.music_time,
-                        "${MusicRepository.formatDuration(position)} / " +
-                            MusicRepository.formatDuration(duration),
-                    )
-                }
-            }
+            views.setTextViewText(R.id.song_title, state.title)
+            views.setTextViewText(R.id.song_artist, state.artist)
+            views.setProgressBar(R.id.music_progress, 100, state.progress, false)
+            views.setTextViewText(R.id.music_time, state.positionText)
             views.setTextColor(R.id.song_title, WidgetUtils.inkColor())
             views.setTextColor(R.id.song_artist, WidgetUtils.inkSecondary())
             views.setTextColor(R.id.music_time, WidgetUtils.inkSecondary())
@@ -90,20 +60,36 @@ class MusicWidget : AppWidgetProvider() {
             )
             views.setImageViewResource(
                 R.id.btn_play_pause,
-                if (MusicPlaybackService.isPlaying) R.drawable.ic_pause
-                else R.drawable.ic_play,
+                if (state.isPlaying) R.drawable.ic_pause else R.drawable.ic_play,
             )
+            val cls = MusicWidget::class.java
             views.setOnClickPendingIntent(
                 R.id.btn_prev,
-                servicePendingIntent(context, MusicPlaybackService.ACTION_PREV, 201),
+                WidgetUtils.musicButtonIntent(
+                    context, MusicPlaybackService.ACTION_PREV,
+                    MusicWidgetActions.EXT_PREV, 201, cls,
+                ),
             )
             views.setOnClickPendingIntent(
                 R.id.btn_play_pause,
-                servicePendingIntent(context, MusicPlaybackService.ACTION_PLAY_PAUSE, 202),
+                WidgetUtils.musicButtonIntent(
+                    context, MusicPlaybackService.ACTION_PLAY_PAUSE,
+                    MusicWidgetActions.EXT_PLAY_PAUSE, 202, cls,
+                ),
             )
             views.setOnClickPendingIntent(
                 R.id.btn_next,
-                servicePendingIntent(context, MusicPlaybackService.ACTION_NEXT, 203),
+                WidgetUtils.musicButtonIntent(
+                    context, MusicPlaybackService.ACTION_NEXT,
+                    MusicWidgetActions.EXT_NEXT, 203, cls,
+                ),
+            )
+            views.setOnClickPendingIntent(
+                R.id.btn_stop,
+                WidgetUtils.musicButtonIntent(
+                    context, MusicPlaybackService.ACTION_STOP,
+                    MusicWidgetActions.EXT_STOP, 204, cls,
+                ),
             )
             // Tapping the song text opens the Music tab in the app.
             views.setOnClickPendingIntent(

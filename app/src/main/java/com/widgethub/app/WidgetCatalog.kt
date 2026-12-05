@@ -1096,12 +1096,13 @@ object WidgetCatalog {
             providerClass = NothingRedWeatherWidget::class.java,
         ),
         // -------------------------------------------------------------- AOD (15)
-        // Always On Display style (v1.4): pure BLACK faces, thin white
-        // lines/text, red only as a small accent — AMOLED-friendly.
+        // Always On Display style (v1.4, v1.5): thin white lines/text, red
+        // only as a small accent. v1.5: FULLY TRANSPARENT faces (no black
+        // background) with a soft dark shadow under lines/text.
         WidgetInfo(
             id = "aod_digital_clock",
             name = "AOD Digital Clock",
-            description = "Big thin white digits on pure black, small date line underneath — the classic Always On Display look.",
+            description = "Big thin white digits on a transparent face, small date line underneath — the classic Always On Display look.",
             sizeLabel = "4 × 2",
             category = Category.AOD,
             previewRes = R.drawable.preview_aod_digital_clock,
@@ -1110,7 +1111,7 @@ object WidgetCatalog {
         WidgetInfo(
             id = "aod_analog_clock",
             name = "AOD Analog Clock",
-            description = "Black face, thin white ring and hands, red second hand — minimal AOD analog.",
+            description = "Transparent face, thin white ring and hands, red second hand — minimal AOD analog.",
             sizeLabel = "2 × 2",
             category = Category.AOD,
             previewRes = R.drawable.preview_aod_analog_clock,
@@ -1119,7 +1120,7 @@ object WidgetCatalog {
         WidgetInfo(
             id = "aod_date_clock",
             name = "AOD Date Clock",
-            description = "Big thin white outline digits on pure black, date line underneath.",
+            description = "Big thin white outline digits on a transparent face, date line underneath.",
             sizeLabel = "4 × 2",
             category = Category.AOD,
             previewRes = R.drawable.preview_aod_date_clock,
@@ -1128,7 +1129,7 @@ object WidgetCatalog {
         WidgetInfo(
             id = "aod_music",
             name = "AOD Music",
-            description = "Black minimal player — song title, thin progress bar with a red fill, white controls. Controls the app that is already playing.",
+            description = "Transparent minimal player — song title, thin progress bar with a red fill, white controls. Controls the app that is already playing.",
             sizeLabel = "4 × 1",
             category = Category.AOD,
             previewRes = R.drawable.preview_aod_music,
@@ -1138,7 +1139,7 @@ object WidgetCatalog {
         WidgetInfo(
             id = "aod_battery",
             name = "AOD Battery",
-            description = "Thin white ring with a red progress arc and the real battery % in white on pure black.",
+            description = "Thin white ring with a red progress arc and the real battery % in white on a transparent face.",
             sizeLabel = "2 × 2",
             category = Category.AOD,
             previewRes = R.drawable.preview_aod_battery,
@@ -1147,7 +1148,7 @@ object WidgetCatalog {
         WidgetInfo(
             id = "aod_notes",
             name = "AOD Notes",
-            description = "Your first three notes in thin white text inside a hairline frame on pure black. Tap to edit.",
+            description = "Your first three notes in thin white text inside a hairline frame on a transparent face. Tap to edit.",
             sizeLabel = "2 × 2",
             category = Category.AOD,
             previewRes = R.drawable.preview_aod_notes,
@@ -1156,7 +1157,7 @@ object WidgetCatalog {
         WidgetInfo(
             id = "aod_moon_ring",
             name = "AOD Moon Ring",
-            description = "Tonight's real moon inside a thin white date-dial ring on pure black, with phase name and illumination.",
+            description = "Tonight's real moon inside a thin white date-dial ring on a transparent face, with phase name and illumination.",
             sizeLabel = "2 × 2",
             category = Category.AOD,
             previewRes = R.drawable.preview_aod_moon_ring,
@@ -1165,7 +1166,7 @@ object WidgetCatalog {
         WidgetInfo(
             id = "aod_blob_analog",
             name = "AOD Blob Analog",
-            description = "Dark navy scalloped blob with 'Sat 05' on top, thick white hour hand and light-grey minute hand.",
+            description = "Scalloped blob outline with 'Sat 05' on top, thick white hour hand and light-grey minute hand.",
             sizeLabel = "2 × 2",
             category = Category.AOD,
             previewRes = R.drawable.preview_aod_blob_analog,
@@ -1183,7 +1184,7 @@ object WidgetCatalog {
         WidgetInfo(
             id = "aod_playful_handdrawn",
             name = "AOD Playful Hand-Drawn",
-            description = "Big cream hand-drawn digits tilted on black, DECEMBER top right, the date in a circle, TODAY IS SATURDAY in a tilted pill.",
+            description = "Big cream hand-drawn digits tilted on a transparent face, DECEMBER top right, the date in a circle, TODAY IS SATURDAY in a tilted pill.",
             sizeLabel = "4 × 2",
             category = Category.AOD,
             previewRes = R.drawable.preview_aod_playful_handdrawn,
@@ -1210,7 +1211,7 @@ object WidgetCatalog {
         WidgetInfo(
             id = "aod_binary_clock",
             name = "AOD Binary Clock",
-            description = "HH:MM as dots — four columns of binary (8/4/2/1). Lit dots are solid white, the rest dim outlines. Pure black.",
+            description = "HH:MM as dots — four columns of binary (8/4/2/1). Lit dots are solid white, the rest dim outlines. Transparent face.",
             sizeLabel = "2 × 2",
             category = Category.AOD,
             previewRes = R.drawable.preview_aod_binary_clock,
@@ -1219,7 +1220,7 @@ object WidgetCatalog {
         WidgetInfo(
             id = "aod_word_clock",
             name = "AOD Word Clock",
-            description = "The time in words — IT IS TEN PAST TEN — in a word grid on pure black. The words of the current time glow white, the rest stay dim.",
+            description = "The time in words — IT IS TEN PAST TEN — in a word grid on a transparent face. The words of the current time glow white, the rest stay dim.",
             sizeLabel = "4 × 2",
             category = Category.AOD,
             previewRes = R.drawable.preview_aod_word_clock,
@@ -1228,7 +1229,7 @@ object WidgetCatalog {
         WidgetInfo(
             id = "aod_edge_clock",
             name = "AOD Edge Clock",
-            description = "Big thin-line time left-aligned edge to edge on pure black, with the date and the real battery % underneath.",
+            description = "Big thin-line time left-aligned edge to edge on a transparent face, with the date and the real battery % underneath.",
             sizeLabel = "4 × 2",
             category = Category.AOD,
             previewRes = R.drawable.preview_aod_edge_clock,

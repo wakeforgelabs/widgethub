@@ -11,6 +11,7 @@ import androidx.core.content.edit
 import com.widgethub.app.CountdownConfigActivity
 import com.widgethub.app.R
 import com.widgethub.app.WidgetHubPrefs
+import com.widgethub.app.WidgetUpdateScheduler
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
 
@@ -24,6 +25,12 @@ class CountdownWidget : AppWidgetProvider() {
         appWidgetIds: IntArray,
     ) {
         for (id in appWidgetIds) refreshOne(context, id)
+    }
+
+    override fun onEnabled(context: Context) {
+        WidgetUpdateScheduler.startClockTicks(context)
+        WidgetUpdateScheduler.startClockWork(context)
+        refresh(context)
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {

@@ -9,6 +9,7 @@ import android.widget.RemoteViews
 import androidx.core.content.edit
 import com.widgethub.app.R
 import com.widgethub.app.WidgetHubPrefs
+import com.widgethub.app.WidgetUpdateScheduler
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -25,6 +26,12 @@ class DailyQuoteWidget : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
+        refresh(context)
+    }
+
+    override fun onEnabled(context: Context) {
+        WidgetUpdateScheduler.startClockTicks(context)
+        WidgetUpdateScheduler.startClockWork(context)
         refresh(context)
     }
 

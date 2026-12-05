@@ -2,10 +2,10 @@ package com.widgethub.app.ui
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.hardware.Sensor
 import android.hardware.SensorManager
-import android.content.Intent
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -25,16 +25,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -43,12 +42,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.widgethub.app.MediaControlService
 import com.widgethub.app.StepCounterService
 import com.widgethub.app.WeatherRepository
@@ -59,7 +62,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Settings tab: accent, text size, weather location, steps goal, about. */
+/**
+ * Settings screen (v1.2): accent picker + text-size slider (kept working
+ * — they affect widget previews via prefs), bokeh theme picker (3
+ * themes), weather city, steps goal, torch/photo permission cards, and
+ * the notification-access card (status re-checked on resume).
+ *
+ * No music-source UI here any more: WidgetHub no longer plays music
+ * itself (the old music-source key is deleted), so there is
+ * nothing to choose. Music widgets only control what is already
+ * playing in Spotify / YT Music.
+ */
 @Composable
 fun SettingsScreen(
     modifier: Modifier = Modifier,
@@ -67,6 +80,8 @@ fun SettingsScreen(
     textScale: Float,
     onAccentChange: (Color) -> Unit,
     onTextScaleChange: (Float) -> Unit,
+    themeId: String,
+    onThemeChange: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -119,14 +134,20 @@ fun SettingsScreen(
         }
     }
 
-    // Notification access (Spotify / YT Music control) + music source.
+    // Notification access (Spotify / YT Music control) — re-checked every
+    // time the user comes back from the system settings page.
     var listenerEnabled by remember {
         mutableStateOf(MediaControlService.isListenerEnabled(context))
     }
-    var musicSource by remember {
-        mutableStateOf(
-            prefs.getString(WidgetHubPrefs.KEY_MUSIC_SOURCE, "local") ?: "local",
-        )
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                listenerEnabled = MediaControlService.isListenerEnabled(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     // Torch needs the camera permission; the photo frame needs photo access.
@@ -175,12 +196,7 @@ fun SettingsScreen(
             modifier = Modifier.padding(top = 16.dp),
         )
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-            ),
-        ) {
+        RaisedCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text("Appearance", fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(12.dp))
@@ -204,7 +220,38 @@ fun SettingsScreen(
                                 .clickable { onAccentChange(color) },
                         )
                     }
+                    // "System" — Material You dynamic colour from the wallpaper
+                    // (Android 12+). Stored as accent 0; MainActivity resolves it.
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.sweepGradient(
+                                    listOf(
+                                        Color(0xFF7C3AED),
+                                        Color(0xFFEC4899),
+                                        Color(0xFF3B82F6),
+                                        Color(0xFF10B981),
+                                        Color(0xFFF59E0B),
+                                        Color(0xFF7C3AED),
+                                    ),
+                                ),
+                            )
+                            .border(
+                                width = if (accent == Color.Transparent) 3.dp else 0.dp,
+                                color = Color.White,
+                                shape = CircleShape,
+                            )
+                            .clickable { onAccentChange(Color.Transparent) },
+                    )
                 }
+                Text(
+                    "System follows your wallpaper colours (Android 12+).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                    modifier = Modifier.padding(top = 8.dp),
+                )
                 Spacer(Modifier.height(16.dp))
                 Text("Widget text size", style = MaterialTheme.typography.bodySmall)
                 Slider(
@@ -213,15 +260,52 @@ fun SettingsScreen(
                     valueRange = 0.85f..1.3f,
                     steps = 8,
                 )
+                Spacer(Modifier.height(16.dp))
+                Text("Background theme", style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(8.dp))
+                WidgetHubPrefs.THEMES.forEach { (id, name, bgArgb) ->
+                    Row(
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                if (themeId == id) Color(0xFFF1EEFB) else Color.Transparent,
+                            )
+                            .clickable { onThemeChange(id) }
+                            .padding(10.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(Color(bgArgb))
+                                .border(1.dp, Color(0xFFE2DCF5), CircleShape),
+                        )
+                        Text(
+                            name,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = if (themeId == id) FontWeight.SemiBold else FontWeight.Normal,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 12.dp),
+                        )
+                        if (themeId == id) {
+                            Text("✓", color = WidgetHubPurple, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                Text(
+                    "Tints the app background and widget previews — the " +
+                        "home-screen widgets themselves stay transparent.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                    modifier = Modifier.padding(top = 8.dp),
+                )
             }
         }
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-            ),
-        ) {
+        RaisedCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text("Weather location", fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
@@ -269,12 +353,7 @@ fun SettingsScreen(
             }
         }
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-            ),
-        ) {
+        RaisedCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text("Steps", fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
@@ -320,12 +399,7 @@ fun SettingsScreen(
             }
         }
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-            ),
-        ) {
+        RaisedCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text("Control Spotify / YT Music from widgets", fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
@@ -336,9 +410,10 @@ fun SettingsScreen(
                             "other player (play/pause, next, previous, stop, " +
                             "track name and art)."
                     } else {
-                        "Notification access is OFF — widgets can only play " +
-                            "songs stored on this phone. Allow WidgetHub in " +
-                            "the system settings to control Spotify / YT Music."
+                        "Notification access is OFF — widgets can only show " +
+                            "what is playing once you start it in the music " +
+                            "app. Allow WidgetHub in the system settings to " +
+                            "control Spotify / YT Music."
                     },
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -347,60 +422,24 @@ fun SettingsScreen(
                     context.startActivity(
                         Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
                     )
-                    // Re-check when the user comes back (onResume refreshes
-                    // the screen's state via the tick in the Music tab; here
-                    // the status updates on the next visit).
+                    // Status re-checks on resume (see the observer above).
                 }) {
                     Text(if (listenerEnabled) "Notification access settings" else "Allow notification access")
-                }
-                Spacer(Modifier.height(12.dp))
-                Text("Widget music source", style = MaterialTheme.typography.bodySmall)
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(top = 8.dp),
-                ) {
-                    FilterChip(
-                        selected = musicSource == "local",
-                        onClick = {
-                            musicSource = "local"
-                            prefs.edit {
-                                putString(WidgetHubPrefs.KEY_MUSIC_SOURCE, "local")
-                            }
-                            WidgetUtils.refreshMusicWidgets(context)
-                        },
-                        label = { Text("Phone ke gaane") },
-                    )
-                    FilterChip(
-                        selected = musicSource == "external",
-                        onClick = {
-                            musicSource = "external"
-                            prefs.edit {
-                                putString(WidgetHubPrefs.KEY_MUSIC_SOURCE, "external")
-                            }
-                            WidgetUtils.refreshMusicWidgets(context)
-                        },
-                        label = { Text("Spotify / YT Music") },
-                    )
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
                     "Honest limit: this only controls what is ALREADY playing " +
                         "in the other app. It cannot browse Spotify's library " +
-                        "or start any song from the widget — that needs the " +
-                        "Spotify API and a Premium account. If nothing is " +
-                        "playing anywhere, widgets fall back to phone songs.",
+                        "or start any song from the widget. If nothing is " +
+                        "playing, tapping a music widget opens your phone's " +
+                        "music app so you can start a song there.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                 )
             }
         }
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-            ),
-        ) {
+        RaisedCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text("Torch & Photo frame", fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
@@ -441,26 +480,46 @@ fun SettingsScreen(
             }
         }
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-            ),
-        ) {
+        RaisedCard(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text("Widgets not updating?", fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "On Android 15 some phones pause widgets when battery " +
+                        "optimisation kicks in — frozen widgets are the #1 " +
+                        "complaint about widget apps. If a clock or widget " +
+                        "ever looks stuck, open the battery settings below " +
+                        "and set WidgetHub to Unrestricted.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = {
+                        context.startActivity(
+                            Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+                        )
+                    },
+                ) {
+                    Text("Battery settings")
+                }
+            }
+        }
+
+        RaisedCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text("About", fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "WidgetHub 1.1.0 — 51 transparent home-screen widgets in " +
-                        "5 categories: Clocks (12), Weather (3), Music (6), " +
-                        "Tools (21), Nothing (9).\n\n" +
+                    "WidgetHub 1.2.0 — 60 transparent home-screen widgets in " +
+                        "9 categories: Clocks (14), Weather (3), Calendar (4), " +
+                        "Battery (1), Health (3), Steps (1), Music (6), " +
+                        "More (19), Nothing (9).\n\n" +
                         "• Clocks update every minute; weather every 30 minutes.\n" +
                         "• 1-tap adding works on launchers that support pinning; " +
                         "others need the manual long-press route.\n" +
-                        "• Music only plays files already on this phone — " +
-                        "Spotify / YT Music styles are styles, not the apps. " +
-                        "With notification access the widgets can control " +
-                        "whatever is playing in those apps.\n" +
+                        "• Music widgets only control what is already playing " +
+                        "in Spotify / YT Music. If nothing is playing, " +
+                        "tapping a music widget opens your phone's music app.\n" +
                         "• Steps need a hardware step sensor. Wi-Fi and " +
                         "Bluetooth open the real settings panel — Android " +
                         "does not let an app switch them directly.\n" +

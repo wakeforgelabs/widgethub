@@ -1,0 +1,553 @@
+package com.widgethub.app.ui
+
+import android.Manifest
+import android.app.AppOpsManager
+import android.app.AppWidgetManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Process
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import com.widgethub.app.MediaControlService
+import com.widgethub.app.WidgetCatalog
+import com.widgethub.app.WidgetHubPrefs
+import com.widgethub.app.WidgetInfo
+
+private const val REMOVE_MANUAL_TEXT =
+    "Android does not let an app delete a widget from the home screen " +
+        "directly, so this app cannot remove it for you.\n\n" +
+        "Remove it manually:\n" +
+        "1. Long-press the widget on your home screen\n" +
+        "2. Tap Remove"
+
+/**
+ * My Widgets tab: the widgets actually added on the home screen.
+ * Counts come from AppWidgetManager.getAppWidgetIds() per provider —
+ * only providers with at least one live instance are listed.
+ * "Remove" is honest: it shows the manual long-press steps, because
+ * Android does not let an app delete a widget instance programmatically.
+ */
+@Composable
+fun MyWidgetsScreen(
+    themeBg: Color,
+    onWidgetClick: (WidgetInfo) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    var refreshTick by remember { mutableIntStateOf(0) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) refreshTick++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    var removeWidget by remember { mutableStateOf<WidgetInfo?>(null) }
+
+    val added: List<Pair<WidgetInfo, Int>> = remember(refreshTick) {
+        val manager = AppWidgetManager.getInstance(context)
+        WidgetCatalog.all.mapNotNull { widget ->
+            val count = try {
+                manager.getAppWidgetIds(widget.componentName(context)).size
+            } catch (_: Exception) {
+                0
+            }
+            if (count > 0) widget to count else null
+        }
+    }
+
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .background(themeBg)
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Text(
+                "My Widgets",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 16.dp),
+            )
+            Text(
+                if (added.isEmpty()) {
+                    "Nothing added yet — tap any widget in the Home tab and " +
+                        "choose “Add to Home Screen”."
+                } else {
+                    "${added.sumOf { it.second }} widget(s) on your home screen."
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+            )
+        }
+        if (added.isEmpty()) {
+            item {
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.padding(24.dp)) {
+                        Text(
+                            "No widgets on the home screen yet",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "Add one from the Home tab — the clock widgets and " +
+                                "the Pixel Signature clocks are the most popular.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                        )
+                    }
+                }
+            }
+        }
+        items(added, key = { it.first.id }) { (widget, count) ->
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onWidgetClick(widget) },
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(16.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(widget.name, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "$count on home screen  •  ${widget.category.label}  •  ${widget.sizeLabel}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                        )
+                    }
+                    TextButton(onClick = { removeWidget = widget }) {
+                        Text("Remove", color = Color(0xFFDC2626))
+                    }
+                }
+            }
+        }
+        item { Spacer(Modifier.height(16.dp)) }
+    }
+
+    removeWidget?.let { widget ->
+        AlertDialog(
+            onDismissRequest = { removeWidget = null },
+            title = { Text("Remove “${widget.name}”?") },
+            text = { Text(REMOVE_MANUAL_TEXT) },
+            confirmButton = {
+                TextButton(onClick = { removeWidget = null }) { Text("Got it") }
+            },
+        )
+    }
+}
+
+/**
+ * Favorites tab: hearted widgets (WidgetHubPrefs.favorites()).
+ * Tapping one opens its detail screen.
+ */
+@Composable
+fun FavoritesScreen(
+    themeBg: Color,
+    onWidgetClick: (WidgetInfo) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    var refreshTick by remember { mutableIntStateOf(0) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) refreshTick++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val favorites: List<WidgetInfo> = remember(refreshTick) {
+        WidgetHubPrefs.favorites(context).mapNotNull { WidgetCatalog.byId(it) }
+    }
+
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .background(themeBg)
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Text(
+                "Favorites",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 16.dp),
+            )
+            Text(
+                "Tap the heart on any widget's detail screen to pin it here.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+            )
+        }
+        if (favorites.isEmpty()) {
+            item {
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.padding(24.dp)) {
+                        Icon(
+                            Icons.Filled.Favorite,
+                            contentDescription = null,
+                            tint = Color(0xFFDB2777),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "No favorites yet",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            "Heart a widget and it will show up here.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                        )
+                    }
+                }
+            }
+        }
+        items(favorites, key = { it.id }) { widget ->
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onWidgetClick(widget) },
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(16.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(widget.name, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "${widget.category.label}  •  ${widget.sizeLabel}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                        )
+                    }
+                    Icon(
+                        Icons.Filled.Favorite,
+                        contentDescription = null,
+                        tint = Color(0xFFDB2777),
+                    )
+                }
+            }
+        }
+        item { Spacer(Modifier.height(16.dp)) }
+    }
+}
+
+private data class PermissionStatus(
+    val label: String,
+    val detail: String,
+    val granted: Boolean,
+    val runtimePermission: String? = null,
+    val settingsAction: String? = null,
+)
+
+/**
+ * Profile tab: About (WidgetHub 1.2.0, 60 widgets, 9 categories), a link
+ * to Settings, and a permissions status list — each row shows
+ * granted / not granted, with a button to grant it or open settings.
+ */
+@Composable
+fun ProfileScreen(
+    themeBg: Color,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    var refreshTick by remember { mutableIntStateOf(0) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) refreshTick++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val singlePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { refreshTick++ }
+
+    val photoPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        Manifest.permission.READ_MEDIA_IMAGES
+    } else {
+        Manifest.permission.READ_EXTERNAL_STORAGE
+    }
+    fun runtimeGranted(perm: String): Boolean =
+        ContextCompat.checkSelfPermission(context, perm) ==
+            PackageManager.PERMISSION_GRANTED
+
+    fun usageAccessGranted(): Boolean {
+        return try {
+            val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+            appOps.checkOpNoThrow(
+                AppOpsManager.OPSTR_GET_USAGE_STATS,
+                Process.myUid(),
+                context.packageName,
+            ) == AppOpsManager.MODE_ALLOWED
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    // Recomputed on every resume (refreshTick) so statuses stay true.
+    val statuses = remember(refreshTick) {
+        listOf(
+        PermissionStatus(
+            label = "Notification access",
+            detail = "Lets music widgets control Spotify / YT Music that is already playing.",
+            granted = MediaControlService.isListenerEnabled(context),
+            settingsAction = Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS,
+        ),
+        PermissionStatus(
+            label = "Step counting",
+            detail = "Activity recognition — without it the Steps widgets stay at 0.",
+            granted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                runtimeGranted(Manifest.permission.ACTIVITY_RECOGNITION)
+            } else {
+                true
+            },
+            runtimePermission = Manifest.permission.ACTIVITY_RECOGNITION,
+        ),
+        PermissionStatus(
+            label = "Usage access",
+            detail = "Needed for the Screen Time widget's real screen-on time.",
+            granted = usageAccessGranted(),
+            settingsAction = Settings.ACTION_USAGE_ACCESS_SETTINGS,
+        ),
+        PermissionStatus(
+            label = "Contacts",
+            detail = "Needed to pick a contact for the Quick Dial widget.",
+            granted = runtimeGranted(Manifest.permission.READ_CONTACTS),
+            runtimePermission = Manifest.permission.READ_CONTACTS,
+        ),
+        PermissionStatus(
+            label = "Calendar",
+            detail = "Needed for the Today's Schedule widget.",
+            granted = runtimeGranted(Manifest.permission.READ_CALENDAR),
+            runtimePermission = Manifest.permission.READ_CALENDAR,
+        ),
+        PermissionStatus(
+            label = "Photos",
+            detail = "Needed for the Photo Frame widget.",
+            granted = runtimeGranted(photoPermission),
+            runtimePermission = photoPermission,
+        ),
+        PermissionStatus(
+            label = "Camera",
+            detail = "Needed for the Torch widget (the flashlight is part of the camera).",
+            granted = runtimeGranted(Manifest.permission.CAMERA),
+            runtimePermission = Manifest.permission.CAMERA,
+        ),
+        )
+    }
+
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .background(themeBg)
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Text(
+                "Profile",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 16.dp),
+            )
+        }
+        item {
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        WidgetHubLogo(modifier = Modifier.size(48.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text("WidgetHub", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+                            Text(
+                                "Version 1.2.0",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        "60 transparent home-screen widgets in 9 categories: " +
+                            "Clocks (14), Weather (3), Calendar (4), Battery (1), " +
+                            "Health (3), Steps (1), Music (6), More (19), Nothing (9).",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Button(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Filled.Settings, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Open Settings")
+                    }
+                }
+            }
+        }
+        // Credit row — small and tasteful, NOT a banner: one clean, light
+        // line under the About section.
+        item {
+            Text(
+                "Designed & Created by Muse AI  •  WidgetHub 1.2.0  •  60 widgets",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        item {
+            Text(
+                "Permissions",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            Text(
+                "Grant only what you need — each widget asks for its own " +
+                    "permissions before it is added.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+            )
+        }
+        items(statuses) { status ->
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(16.dp),
+                ) {
+                    Icon(
+                        if (status.granted) Icons.Filled.Check else Icons.Filled.Warning,
+                        contentDescription = null,
+                        tint = if (status.granted) Color(0xFF059669) else Color(0xFFD97706),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(status.label, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            status.detail,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                        )
+                        Text(
+                            if (status.granted) "Granted" else "Not granted",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (status.granted) Color(0xFF059669) else Color(0xFFD97706),
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    if (!status.granted) {
+                        TextButton(
+                            onClick = {
+                                status.runtimePermission?.let {
+                                    singlePermissionLauncher.launch(it)
+                                } ?: status.settingsAction?.let { action ->
+                                    try {
+                                        context.startActivity(Intent(action))
+                                    } catch (_: Exception) {
+                                        // No system page — status stays as-is.
+                                    }
+                                }
+                            },
+                        ) { Text("Grant") }
+                    }
+                }
+            }
+        }
+        item {
+            Text(
+                "Honest limits: steps need a hardware step sensor; Wi-Fi and " +
+                    "Bluetooth open the real settings panel (Android does not " +
+                    "let an app switch them directly); music widgets only " +
+                    "control what is already playing in Spotify / YT Music — " +
+                    "if nothing is playing, tapping a music widget opens " +
+                    "your phone's music app.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                modifier = Modifier.padding(bottom = 16.dp),
+            )
+        }
+    }
+}

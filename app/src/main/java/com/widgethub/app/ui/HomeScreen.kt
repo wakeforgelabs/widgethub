@@ -3,7 +3,6 @@ package com.widgethub.app.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,278 +14,580 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.BatteryFull
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.DirectionsWalk
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.widgethub.app.Category
 import com.widgethub.app.WidgetCatalog
-import com.widgethub.app.WidgetHubPrefs
 import com.widgethub.app.WidgetInfo
-import com.widgethub.app.widgets.WidgetUtils
+import kotlinx.coroutines.launch
 
-private const val MANUAL_ADD_TEXT =
-    "Your launcher does not support 1-tap adding.\n\n" +
-        "Add it manually:\n" +
-        "1. Long-press an empty area on your home screen\n" +
-        "2. Tap Widgets\n" +
-        "3. Find WidgetHub and drag the widget onto your home screen"
+// Fixed LazyColumn positions (search is empty) so the hero button and the
+// category tiles can scroll straight to the catalogue.
+private const val CATALOGUE_INDEX = 10
+
+private data class CategoryTile(
+    val category: Category,
+    val bg: Color,
+    val iconTint: Color,
+    val icon: ImageVector,
+)
+
+/** The 8 pastel category tiles from the reference, in the same order. */
+private val TILES = listOf(
+    CategoryTile(Category.CLOCK, Color(0xFFE9E4FF), Color(0xFF7C3AED), Icons.Filled.AccessTime),
+    CategoryTile(Category.WEATHER, Color(0xFFFFF3C4), Color(0xFFD97706), Icons.Filled.WbSunny),
+    CategoryTile(Category.CALENDAR, Color(0xFFD9F5E3), Color(0xFF059669), Icons.Filled.CalendarMonth),
+    CategoryTile(Category.BATTERY, Color(0xFFFFE3C7), Color(0xFFEA580C), Icons.Filled.BatteryFull),
+    CategoryTile(Category.HEALTH, Color(0xFFFFDCE8), Color(0xFFDB2777), Icons.Filled.Favorite),
+    CategoryTile(Category.STEPS, Color(0xFFC9F2EE), Color(0xFF0D9488), Icons.Filled.DirectionsWalk),
+    CategoryTile(Category.MUSIC, Color(0xFFE4E0FF), Color(0xFF7C3AED), Icons.Filled.MusicNote),
+    CategoryTile(Category.MORE, Color(0xFFD6E6FF), Color(0xFF2563EB), Icons.Filled.MoreHoriz),
+)
 
 /**
- * Home tab: widget catalogue in category sections, with a real preview per
- * widget. The preview sits on a light checkerboard — the standard way to
- * show transparency — so what you see in the app is what the widget looks
- * like on your home screen (no fake background baked into the preview).
+ * Home tab, rebuilt exactly like Jeetu's reference screenshot:
+ * light lavender background, purple logo + "Widgets / Smart Widgets,
+ * Better You", purple gradient hero, pastel category tiles, a separate
+ * Nothing section, "Popular Widgets", then the full catalogue.
+ * Widget previews sit on the theme bokeh background (never a
+ * checkerboard, never a black block) — the widgets themselves stay
+ * transparent on the real home screen.
  */
 @Composable
 fun HomeScreen(
     modifier: Modifier = Modifier,
     accent: Color,
-    textScale: Float,
-    onAccentChange: (Color) -> Unit,
-    onTextScaleChange: (Float) -> Unit,
+    themeBg: Color,
+    onOpenSettings: () -> Unit,
+    onWidgetClick: (WidgetInfo) -> Unit,
 ) {
-    val context = LocalContext.current
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val addFlow = rememberAddWidgetFlow()
+    var query by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf<Category?>(null) }
-    var manualDialogWidget by remember { mutableStateOf<WidgetInfo?>(null) }
 
     val totalCount = WidgetCatalog.all.size
-    val sections: List<Pair<Category, List<WidgetInfo>>> = remember(selectedCategory) {
-        if (selectedCategory == null) {
-            Category.entries.map { it to WidgetCatalog.byCategory(it) }
-                .filter { it.second.isNotEmpty() }
-        } else {
-            listOf(selectedCategory!! to WidgetCatalog.byCategory(selectedCategory!!))
+    val popular = remember { WidgetCatalog.popular() }
+    val nothingWidgets = remember { WidgetCatalog.byCategory(Category.NOTHING) }
+
+    val catalogue: List<WidgetInfo> = remember(selectedCategory) {
+        selectedCategory?.let { WidgetCatalog.byCategory(it) } ?: WidgetCatalog.all
+    }
+    val searchResults = remember(query) {
+        if (query.isBlank()) emptyList()
+        else {
+            val q = query.trim().lowercase()
+            WidgetCatalog.all.filter {
+                it.name.lowercase().contains(q) ||
+                    it.description.lowercase().contains(q) ||
+                    it.category.label.lowercase().contains(q)
+            }
         }
+    }
+    fun scrollToCatalogue() {
+        scope.launch { listState.animateScrollToItem(CATALOGUE_INDEX) }
     }
 
     LazyColumn(
+        state = listState,
         modifier = modifier
             .fillMaxSize()
+            .background(themeBg)
             .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        // 0 — Top bar: logo, title, gear.
         item {
-            Text(
-                text = "WidgetHub",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(top = 16.dp),
-            )
-            Text(
-                text = "Transparent widgets — no background, no black block. " +
-                    "Your wallpaper shows through.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "$totalCount widgets · ${Category.entries.size} categories",
-                style = MaterialTheme.typography.labelLarge,
-                color = accent,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
-
-        // Appearance card: accent + text size (applies to all widgets).
-        item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                ),
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+                WidgetHubLogo(modifier = Modifier.size(56.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "Widget style",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        "Widgets",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.ExtraBold,
                     )
-                    Spacer(Modifier.height(4.dp))
                     Text(
-                        "Applies to every widget.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                        "Smart Widgets, Better You",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
                     )
-                    Spacer(Modifier.height(12.dp))
-                    Text("Accent colour", style = MaterialTheme.typography.bodySmall)
-                    Row(
-                        modifier = Modifier.padding(top = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        WidgetHubPrefs.ACCENTS.forEach { argb ->
-                            val color = Color(argb)
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(CircleShape)
-                                    .background(color)
-                                    .border(
-                                        width = if (color == accent) 3.dp else 0.dp,
-                                        color = Color.White,
-                                        shape = CircleShape,
-                                    )
-                                    .clickable { onAccentChange(color) },
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    Text("Text size", style = MaterialTheme.typography.bodySmall)
-                    Slider(
-                        value = textScale,
-                        onValueChange = onTextScaleChange,
-                        valueRange = 0.85f..1.3f,
-                        steps = 8,
-                    )
+                }
+                IconButton(
+                    onClick = onOpenSettings,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(Color.White),
+                ) {
+                    Icon(Icons.Filled.Settings, contentDescription = "Settings")
                 }
             }
         }
 
-        // Category filter chips.
+        // 1 — Search.
         item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = { Text("Search widgets...") },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = Color.White,
+                    unfocusedContainerColor = Color.White,
+                    focusedBorderColor = Color.Transparent,
+                    unfocusedBorderColor = Color.Transparent,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        if (query.isNotBlank()) {
+            item {
+                SectionHeader(
+                    title = "Search results (${searchResults.size})",
+                    onSeeAll = null,
+                )
+            }
+            items(searchResults.chunked(2), key = { it.first().id }) { pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    pair.forEach { widget ->
+                        WidgetGridCard(
+                            widget = widget,
+                            themeBg = themeBg,
+                            accent = accent,
+                            onClick = { onWidgetClick(widget) },
+                            onAdd = { addFlow.start(widget) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+            if (searchResults.isEmpty()) {
                 item {
-                    FilterChip(
-                        selected = selectedCategory == null,
-                        onClick = { selectedCategory = null },
-                        label = { Text("All ($totalCount)") },
+                    Text(
+                        "No widget matches “$query”. Try “clock”, “weather” or “music”.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                        modifier = Modifier.padding(vertical = 8.dp),
                     )
                 }
-                items(Category.entries.toList()) { category ->
-                    val count = WidgetCatalog.byCategory(category).size
-                    FilterChip(
-                        selected = selectedCategory == category,
-                        onClick = { selectedCategory = category },
-                        label = { Text("${category.label} ($count)") },
+            }
+            item { Spacer(Modifier.height(16.dp)) }
+            return@LazyColumn
+        }
+
+        // 2 — Hero card.
+        item {
+            HeroCard(onExplore = ::scrollToCatalogue)
+        }
+
+        // 3–5 — Categories.
+        item {
+            SectionHeader(
+                title = "Categories",
+                onSeeAll = {
+                    selectedCategory = null
+                    scrollToCatalogue()
+                },
+            )
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                TILES.take(4).forEach { tile ->
+                    CategoryTileView(
+                        tile = tile,
+                        selected = selectedCategory == tile.category,
+                        onClick = {
+                            selectedCategory = tile.category
+                            scrollToCatalogue()
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                TILES.drop(4).forEach { tile ->
+                    CategoryTileView(
+                        tile = tile,
+                        selected = selectedCategory == tile.category,
+                        onClick = {
+                            selectedCategory = tile.category
+                            scrollToCatalogue()
+                        },
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
         }
 
-        // One section per category, with a header and its widgets.
-        sections.forEach { (category, widgets) ->
-            item(key = "header_${category.name}") {
-                CategoryHeader(category = category, count = widgets.size)
+        // 6–7 — Nothing: its own section, never merged into More.
+        item {
+            SectionHeader(
+                title = "Nothing",
+                onSeeAll = {
+                    selectedCategory = Category.NOTHING
+                    scrollToCatalogue()
+                },
+            )
+        }
+        item {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(nothingWidgets, key = { it.id }) { widget ->
+                    WidgetGridCard(
+                        widget = widget,
+                        themeBg = themeBg,
+                        accent = accent,
+                        onClick = { onWidgetClick(widget) },
+                        onAdd = { addFlow.start(widget) },
+                        modifier = Modifier.width(180.dp),
+                    )
+                }
             }
-            items(widgets, key = { it.id }) { widget ->
-                WidgetCard(
-                    widget = widget,
-                    accent = accent,
-                    onAdd = {
-                        val pinned = WidgetUtils.requestPin(context, widget.providerClass)
-                        if (!pinned) manualDialogWidget = widget
-                    },
+        }
+
+        // 8–9 — Popular Widgets.
+        item {
+            SectionHeader(
+                title = "✦ Popular Widgets",
+                onSeeAll = {
+                    selectedCategory = null
+                    scrollToCatalogue()
+                },
+            )
+        }
+        item {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(popular, key = { it.id }) { widget ->
+                    WidgetGridCard(
+                        widget = widget,
+                        themeBg = themeBg,
+                        accent = accent,
+                        onClick = { onWidgetClick(widget) },
+                        onAdd = { addFlow.start(widget) },
+                        modifier = Modifier.width(240.dp),
+                    )
+                }
+            }
+        }
+
+        // 10+ — Catalogue (filtered by the tapped category tile).
+        item(key = "catalogue_header") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = selectedCategory?.label ?: "All Widgets",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = "$totalCount widgets · 9 categories",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                 )
             }
         }
-
+        items(catalogue.chunked(2), key = { it.first().id }) { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                pair.forEach { widget ->
+                    WidgetGridCard(
+                        widget = widget,
+                        themeBg = themeBg,
+                        accent = accent,
+                        onClick = { onWidgetClick(widget) },
+                        onAdd = { addFlow.start(widget) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
         item { Spacer(Modifier.height(16.dp)) }
     }
 
-    manualDialogWidget?.let { widget ->
-        AlertDialog(
-            onDismissRequest = { manualDialogWidget = null },
-            title = { Text("Add “${widget.name}” manually") },
-            text = { Text(MANUAL_ADD_TEXT) },
-            confirmButton = {
-                TextButton(onClick = { manualDialogWidget = null }) { Text("Got it") }
-            },
-        )
+    addFlow.Dialogs()
+}
+
+/** Purple rounded-square logo with 4 white dots, like the reference. */
+@Composable
+fun WidgetHubLogo(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(
+                Brush.linearGradient(
+                    listOf(Color(0xFF8B5CF6), Color(0xFF6D28D9)),
+                ),
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize(0.55f)) {
+            val r = size.minDimension / 5.2f
+            val dx = size.width / 4f
+            val dy = size.height / 4f
+            listOf(
+                Offset(dx, dy),
+                Offset(size.width - dx, dy),
+                Offset(dx, size.height - dy),
+                Offset(size.width - dx, size.height - dy),
+            ).forEach { drawCircle(color = Color.White, radius = r, center = it) }
+        }
     }
 }
 
 @Composable
-private fun CategoryHeader(category: Category, count: Int) {
+private fun HeroCard(onExplore: () -> Unit) {
+    // 3D: strong drop shadow + glossy top highlight + dark bottom bevel
+    // (RaisedCard) over the purple gradient — depth obvious, not subtle.
+    RaisedCard(
+        shape = RoundedCornerShape(28.dp),
+        elevation = 18.dp,
+        background = Brush.linearGradient(
+            listOf(Color(0xFF7C3AED), Color(0xFF5B21B6), Color(0xFF4C1D95)),
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        buildAnnotatedString {
+                            append("Add Smart\n")
+                            withStyle(SpanStyle(color = WidgetHubPinkLight)) { append("Widgets") }
+                            append(" to Your\nHome Screen")
+                        },
+                        color = Color.White,
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        lineHeight = 30.sp,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Quick • Beautiful • Useful",
+                        color = Color.White.copy(alpha = 0.85f),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Color.White)
+                            .clickable { onExplore() }
+                            .padding(horizontal = 18.dp, vertical = 12.dp),
+                    ) {
+                        Text(
+                            "Explore Widgets",
+                            color = Color(0xFF1B1530),
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Icon(
+                            Icons.Filled.ArrowForward,
+                            contentDescription = null,
+                            tint = Color(0xFF1B1530),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+                // Mini phone mockup: clock + weather widget on a dark card.
+                Box(
+                    modifier = Modifier
+                        .width(110.dp)
+                        .graphicsLayer { rotationZ = -7f }
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color(0xFF1E1B2E))
+                        .padding(12.dp),
+                ) {
+                    Column {
+                        Text(
+                            "9:41",
+                            color = Color.White,
+                            fontSize = 26.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                        Text(
+                            "Mon, Dec 2",
+                            color = Color.White.copy(alpha = 0.8f),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Filled.WbSunny,
+                                contentDescription = null,
+                                tint = Color(0xFFFBBF24),
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                "24°C",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionHeader(title: String, onSeeAll: (() -> Unit)?) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
+        modifier = Modifier.padding(top = 8.dp),
     ) {
         Text(
-            text = category.label,
+            text = title,
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.weight(1f),
         )
-        Text(
-            text = "$count widget" + if (count == 1) "" else "s",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-        )
-    }
-}
-
-/**
- * Mid-grey checkerboard — the honest way to preview a transparent widget.
- * If the preview had a solid or pastel background baked in, the picker
- * would show one thing and the home screen another. Mid-grey (not white)
- * so that BOTH black-ink widgets and white-text widgets (Digital + Date,
- * Nothing section) stay readable in the preview.
- */
-@Composable
-private fun Checkerboard(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        drawRect(color = Color(0xFF9A9A9A))
-        val cell = 14.dp.toPx()
-        val cols = (size.width / cell).toInt() + 1
-        val rows = (size.height / cell).toInt() + 1
-        for (row in 0 until rows) {
-            for (col in 0 until cols) {
-                if ((row + col) % 2 == 0) {
-                    drawRect(
-                        color = Color(0xFFB5B5B5),
-                        topLeft = androidx.compose.ui.geometry.Offset(col * cell, row * cell),
-                        size = Size(cell, cell),
-                    )
-                }
+        if (onSeeAll != null) {
+            TextButton(onClick = onSeeAll) {
+                Text("See All →", color = WidgetHubPurple, fontWeight = FontWeight.SemiBold)
             }
         }
     }
 }
 
 @Composable
-private fun WidgetCard(widget: WidgetInfo, accent: Color, onAdd: () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
+private fun CategoryTileView(
+    tile: CategoryTile,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val count = WidgetCatalog.byCategory(tile.category).size
+    // 3D: pastel tile, raised with drop shadow + top gloss (RaisedCard).
+    RaisedCard(
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-        ),
+        elevation = 8.dp,
+        background = Brush.linearGradient(listOf(tile.bg, tile.bg)),
+        modifier = modifier.clickable { onClick() },
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 16.dp, horizontal = 4.dp),
+        ) {
+        Icon(
+            tile.icon,
+            contentDescription = tile.category.label,
+            tint = tile.iconTint,
+            modifier = Modifier.size(30.dp),
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            tile.category.label,
+            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Text(
+            "$count",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+        )
+        if (selected) {
+            Spacer(Modifier.height(4.dp))
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(WidgetHubPurple),
+            )
+        }
+        }
+    }
+}
+
+/** Compact widget card: preview on the theme background, name, rating, Add.
+ *  3D: raised with drop shadow + top gloss (RaisedCard). */
+@Composable
+private fun WidgetGridCard(
+    widget: WidgetInfo,
+    themeBg: Color,
+    accent: Color,
+    onClick: () -> Unit,
+    onAdd: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    RaisedCard(
+        shape = RoundedCornerShape(20.dp),
+        elevation = 10.dp,
+        modifier = modifier.clickable { onClick() },
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Color.White),
+                    .background(themeBg),
             ) {
-                Checkerboard(modifier = Modifier.matchParentSize())
                 Image(
                     painter = painterResource(widget.previewRes),
                     contentDescription = "${widget.name} preview",
@@ -294,33 +595,51 @@ private fun WidgetCard(widget: WidgetInfo, accent: Color, onAdd: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(8.dp))
+            Text(
+                widget.name,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+            )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    widget.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f),
-                )
+                if (widget.rating > 0f) {
+                    Icon(
+                        Icons.Filled.Star,
+                        contentDescription = null,
+                        tint = Color(0xFFF59E0B),
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        "${widget.rating}  •  ",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                    )
+                }
                 Text(
                     widget.sizeLabel,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                 )
             }
-            Spacer(Modifier.height(4.dp))
-            Text(
-                widget.description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
-            )
-            Spacer(Modifier.height(12.dp))
-            Button(
-                onClick = onAdd,
-                colors = ButtonDefaults.buttonColors(containerColor = accent),
-                modifier = Modifier.fillMaxWidth(),
+            Spacer(Modifier.height(8.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(50))
+                    .background(accent.copy(alpha = 0.12f))
+                    .clickable { onAdd() }
+                    .padding(vertical = 8.dp),
             ) {
-                Text("Add to Home Screen")
+                Icon(
+                    Icons.Filled.Add,
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text("Add", color = accent, fontWeight = FontWeight.Bold)
             }
         }
     }

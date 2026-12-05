@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Clipboard icon, same stroke style as ic_wifi.xml. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#222222"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M7,5 a2,2 0 0 1 2,-2 h6 a2,2 0 0 1 2,2 v14 a2,2 0 0 1 -2,2 H9 a2,2 0 0 1 -2,-2 z" />
+    <path
+        android:fillColor="#222222"
+        android:pathData="M9,2 h6 a1,1 0 0 1 1,1 v2 a1,1 0 0 1 -1,1 H9 a1,1 0 0 1 -1,-1 V3 a1,1 0 0 1 1,-1 z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#222222"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M9.5,11 h5" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#222222"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M9.5,15 h5" />
+</vector>

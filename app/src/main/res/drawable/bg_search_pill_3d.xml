@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Frosted search pill: translucent white, fully rounded, soft shadow. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:top="3dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#2E000000" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+    <item android:bottom="3dp">
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:startColor="#F2FFFFFF"
+                android:endColor="#E6EFEFEF" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+</layer-list>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nothing face: solid black (#111111) rounded square. Applied to the
+     ROOT of every Nothing widget layout, so the black face always fills
+     the whole widget — even if the face bitmap inside letterboxes, the
+     band behind it is black-on-black and no button can ever land outside
+     the black block (the v1.1 Nothing Music bug). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#111111" />
+    <corners android:radius="24dp" />
+</shape>

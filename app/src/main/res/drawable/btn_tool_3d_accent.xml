@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Raised 3D tool button (WidgetHub orange accent): top-light gradient
+     face over a soft drop shadow. Primary action key. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:top="3dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#33000000" />
+            <corners android:radius="10dp" />
+        </shape>
+    </item>
+    <item android:bottom="3dp">
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:startColor="#FF7A3D"
+                android:endColor="#E8480A" />
+            <corners android:radius="10dp" />
+        </shape>
+    </item>
+</layer-list>

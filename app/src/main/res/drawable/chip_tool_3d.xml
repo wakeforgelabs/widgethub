@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Raised frosted chip for the Quick Shortcuts buttons and the Clipboard
+     icon: translucent white face over a soft drop shadow. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:top="3dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#2E000000" />
+            <corners android:radius="14dp" />
+        </shape>
+    </item>
+    <item android:bottom="3dp">
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:startColor="#F2FFFFFF"
+                android:endColor="#D9EDEDED" />
+            <corners android:radius="14dp" />
+        </shape>
+    </item>
+</layer-list>

@@ -11,9 +11,8 @@
 
     <ImageView
         android:id="@+id/vinyl_disc"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
+        android:layout_width="120dp"
+        android:layout_height="120dp"
         android:contentDescription="Vinyl disc"
         android:scaleType="fitCenter" />
 
@@ -24,7 +23,7 @@
         android:layout_marginTop="6dp"
         android:ellipsize="end"
         android:maxLines="1"
-        android:text="No songs on this phone"
+        android:text="Tap to open your music app"
         android:textColor="#000000"
         android:textSize="14sp"
         android:textStyle="bold" />
@@ -35,7 +34,7 @@
         android:layout_height="wrap_content"
         android:ellipsize="end"
         android:maxLines="1"
-        android:text="Add music files first"
+        android:text="Nothing playing right now"
         android:textColor="#555555"
         android:textSize="12sp" />
 

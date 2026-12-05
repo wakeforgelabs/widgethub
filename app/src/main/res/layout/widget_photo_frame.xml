@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Photo Frame 2x2 — transparent root. Tap cycles to the next photo. -->
+<!-- Photo Frame 2x2 — v1.2 redesign: the photo sits inside a real white
+     frame with a soft drop shadow, like a printed photo on the wall.
+     Transparent root. Tap cycles to the next photo. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@android:color/transparent">
+    android:background="@drawable/photo_frame_3d"
+    android:padding="6dp">
 
     <ImageView
         android:id="@+id/photo_image"

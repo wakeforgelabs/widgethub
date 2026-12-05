@@ -27,7 +27,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="No songs on this phone"
+            android:text="Tap to open your music app"
             android:textColor="#FFFFFF"
             android:textSize="14sp"
             android:textStyle="bold" />
@@ -38,7 +38,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="Add music files first"
+            android:text="Nothing playing right now"
             android:textColor="#DDDDDD"
             android:textSize="12sp" />
 

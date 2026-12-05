@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pixel Signature 2x2 (shared by the 4 new styles) — transparent root,
+     ONE full-size ImageView; the digits are drawn on a transparent bitmap
+     in WidgetUtils.drawPixelSignature so the wallpaper shows through.
+     No TextViews, no 0dp/weight views. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/transparent">
+
+    <ImageView
+        android:id="@+id/pixel_face"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="Pixel Signature clock"
+        android:scaleType="fitCenter" />
+
+</FrameLayout>

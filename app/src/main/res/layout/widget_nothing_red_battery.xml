@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nothing Red square widget — black face is the ROOT background
+     (bg_nothing_face), so the face fills the whole widget. The face bitmap
+     is drawn per instance at the widget's real size, so fitCenter never
+     letterboxes onto a visible band; any band would be black-on-black. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_nothing_face">
+
+    <ImageView
+        android:id="@+id/clock_face"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="Widget"
+        android:scaleType="fitCenter" />
+
+</FrameLayout>

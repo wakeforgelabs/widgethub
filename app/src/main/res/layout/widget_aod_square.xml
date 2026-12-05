@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AOD square 2x2 — pure BLACK root (not transparent: AOD style is a
+     black card), ONE full-size ImageView; the face is drawn on a black
+     bitmap in WidgetUtils.drawAod* so the wallpaper never shows through. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FF000000">
+
+    <ImageView
+        android:id="@+id/clock_face"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="AOD widget"
+        android:scaleType="fitCenter" />
+
+</FrameLayout>

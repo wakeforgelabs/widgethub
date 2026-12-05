@@ -2,7 +2,6 @@
 <resources>
     <string name="app_name">WidgetHub</string>
     <string name="widget_line_clock_label">Line Clock</string>
-    <string name="widget_digital_clock_label">Digital Clock</string>
     <string name="widget_date_day_label">Date &amp; Day</string>
     <string name="widget_weather_label">Weather</string>
     <string name="widget_wind_compass_label">Wind Compass</string>
@@ -19,7 +18,6 @@
     <string name="widget_analog_dark_label">Analog Dark</string>
     <string name="widget_analog_scalloped_dark_label">Analog Scalloped Dark</string>
     <string name="widget_analog_scalloped_mint_label">Analog Scalloped Mint</string>
-    <string name="widget_digital_date_label">Digital + Date</string>
     <string name="widget_analog_date_label">Analog + Date</string>
     <string name="widget_nothing_dot_clock_label">Nothing Dot Clock</string>
     <string name="widget_nothing_cpu_label">Nothing CPU</string>
@@ -52,4 +50,15 @@
     <string name="widget_moon_phase_label">Moon Phase</string>
     <string name="widget_photo_frame_label">Photo Frame</string>
     <string name="widget_daily_quote_label">Daily Quote</string>
+    <string name="widget_pixel_sig_blue_label">Pixel Signature Blue</string>
+    <string name="widget_pixel_sig_pink_label">Pixel Signature Pink</string>
+    <string name="widget_pixel_sig_white_label">Pixel Signature White</string>
+    <string name="widget_pixel_sig_mint_label">Pixel Signature Mint</string>
+    <string name="widget_activity_label">Activity</string>
+    <string name="widget_retro_pixel_label">Retro Pixel</string>
+    <string name="widget_water_intake_label">Water Intake</string>
+    <string name="widget_screen_time_label">Screen Time</string>
+    <string name="widget_quick_dial_label">Quick Dial</string>
+    <string name="widget_today_schedule_label">Today's Schedule</string>
+    <string name="widget_habit_streak_label">Habit Streak</string>
 </resources>

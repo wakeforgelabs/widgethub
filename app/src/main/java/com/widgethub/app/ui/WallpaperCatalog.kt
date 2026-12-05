@@ -8,8 +8,7 @@ import android.content.Context
  * The 30 wallpaper JPGs live in the app bundle at:
  *     app/src/main/assets/wallpapers/
  * They are copied there from:
- *     ~/workspace/widgethub/wallpapers/*.jpg
- *     01_peach_mint_sky.jpg … 20_northern_lights_green.jpg
+ *     ~/workspace/widgethub/wallpapers/ (01_peach_mint_sky.jpg … 30_beach_sunset.jpg)
  *
  * The gallery reads them AT RUNTIME with AssetManager.list("wallpapers")
  * (see listWallpapers below) — NO code change is needed when the files

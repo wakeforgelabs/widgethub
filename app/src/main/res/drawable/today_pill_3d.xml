@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Accent pill behind today's date in Calendar Mini: the day number sits
+     in white on an orange pill with a soft shadow. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:top="2dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#33000000" />
+            <corners android:radius="10dp" />
+        </shape>
+    </item>
+    <item android:bottom="2dp">
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:startColor="#FF7A3D"
+                android:endColor="#E8480A" />
+            <corners android:radius="10dp" />
+        </shape>
+    </item>
+</layer-list>

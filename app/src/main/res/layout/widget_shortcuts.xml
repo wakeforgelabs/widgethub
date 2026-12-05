@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Quick Shortcuts 4x1 — transparent root, 4 real app shortcuts. -->
+<!-- Quick Shortcuts 4x1 — v1.2 redesign: each shortcut sits on a raised
+     frosted 3D chip instead of a flat transparent button. Transparent
+     root, 4 real app shortcuts. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -7,42 +9,53 @@
     android:background="@android:color/transparent"
     android:gravity="center"
     android:orientation="horizontal"
-    android:padding="8dp">
+    android:padding="12dp">
 
     <ImageButton
         android:id="@+id/shortcut_camera"
         android:layout_width="0dp"
-        android:layout_height="56dp"
+        android:layout_height="48dp"
         android:layout_weight="1"
-        android:background="@android:color/transparent"
+        android:background="@drawable/chip_tool_3d"
         android:contentDescription="Camera"
+        android:padding="10dp"
+        android:scaleType="fitCenter"
         android:src="@drawable/ic_shortcut_camera" />
 
     <ImageButton
         android:id="@+id/shortcut_gallery"
         android:layout_width="0dp"
-        android:layout_height="56dp"
+        android:layout_height="48dp"
+        android:layout_marginStart="8dp"
         android:layout_weight="1"
-        android:background="@android:color/transparent"
+        android:background="@drawable/chip_tool_3d"
         android:contentDescription="Gallery"
+        android:padding="10dp"
+        android:scaleType="fitCenter"
         android:src="@drawable/ic_shortcut_gallery" />
 
     <ImageButton
         android:id="@+id/shortcut_settings"
         android:layout_width="0dp"
-        android:layout_height="56dp"
+        android:layout_height="48dp"
+        android:layout_marginStart="8dp"
         android:layout_weight="1"
-        android:background="@android:color/transparent"
+        android:background="@drawable/chip_tool_3d"
         android:contentDescription="Settings"
+        android:padding="10dp"
+        android:scaleType="fitCenter"
         android:src="@drawable/ic_shortcut_settings" />
 
     <ImageButton
         android:id="@+id/shortcut_clock"
         android:layout_width="0dp"
-        android:layout_height="56dp"
+        android:layout_height="48dp"
+        android:layout_marginStart="8dp"
         android:layout_weight="1"
-        android:background="@android:color/transparent"
+        android:background="@drawable/chip_tool_3d"
         android:contentDescription="Clock"
+        android:padding="10dp"
+        android:scaleType="fitCenter"
         android:src="@drawable/ic_shortcut_clock" />
 
 </LinearLayout>

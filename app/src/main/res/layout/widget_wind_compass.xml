@@ -1,36 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Wind Compass 2x2 — transparent root, compass face drawn on a transparent bitmap. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Wind Compass 2x2 — v1.2 FIX: the old layout had a 0dp + layout_weight
+     ImageView that collapses to 0 size on some launchers (compass never
+     showed — only the two TextViews below it). Now the whole widget
+     (bold face + speed + direction) is ONE bitmap on ONE full-size
+     ImageView, so nothing can collapse or squeeze. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@android:color/transparent"
-    android:gravity="center"
-    android:orientation="vertical"
     android:padding="4dp">
 
     <ImageView
-        android:id="@+id/compass_face"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:contentDescription="Compass"
+        android:id="@+id/compass_full"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="Wind compass"
         android:scaleType="fitCenter" />
 
-    <TextView
-        android:id="@+id/wind_speed_text"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="12 km/h"
-        android:textColor="#000000"
-        android:textSize="20sp" />
-
-    <TextView
-        android:id="@+id/wind_dir_text"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="Wind E · 90°"
-        android:textColor="#555555"
-        android:textSize="13sp" />
-
-</LinearLayout>
+</FrameLayout>

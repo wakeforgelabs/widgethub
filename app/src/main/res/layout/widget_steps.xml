@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Steps Ring 2x2 — transparent root, ring drawn on a transparent bitmap. -->
+<!-- Steps Ring 2x2 — v1.2 redesign: the count and goal are drawn INTO the
+     3D donut (drawDonut3D) so the ring, value and sub-label can never
+     drift apart or overlap — one bitmap, one face. Transparent root. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -13,30 +15,6 @@
         android:layout_height="match_parent"
         android:contentDescription="Steps ring"
         android:scaleType="fitCenter" />
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:gravity="center"
-        android:orientation="vertical">
-
-        <TextView
-            android:id="@+id/steps_count"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="0"
-            android:textColor="#000000"
-            android:textSize="26sp" />
-
-        <TextView
-            android:id="@+id/steps_goal_label"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="of 10,000 steps"
-            android:textColor="#555555"
-            android:textSize="12sp" />
-
-    </LinearLayout>
 
     <TextView
         android:id="@+id/steps_unavailable"

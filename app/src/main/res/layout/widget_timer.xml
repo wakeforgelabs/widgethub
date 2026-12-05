@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Timer 2x2 — transparent root. Countdown Chronometer + minute buttons. -->
+<!-- Timer 2x2 — v1.2 redesign: clock icon in the header, bigger bold
+     countdown, raised 3D keys. Transparent root. Countdown Chronometer +
+     minute buttons. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -9,12 +11,27 @@
     android:orientation="vertical"
     android:padding="12dp">
 
-    <TextView
+    <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="TIMER"
-        android:textColor="#555555"
-        android:textSize="11sp" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:contentDescription="Timer"
+            android:src="@drawable/ic_shortcut_clock" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:letterSpacing="0.08"
+            android:text="TIMER"
+            android:textColor="#555555"
+            android:textSize="11sp" />
+    </LinearLayout>
 
     <Chronometer
         android:id="@+id/timer_chrono"
@@ -22,7 +39,8 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:textColor="#000000"
-        android:textSize="32sp" />
+        android:textSize="34sp"
+        android:textStyle="bold" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -35,7 +53,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:background="@drawable/calc_button"
+            android:background="@drawable/btn_tool_3d"
             android:text="−1m"
             android:textColor="#000000" />
 
@@ -44,7 +62,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:background="@drawable/calc_button"
+            android:background="@drawable/btn_tool_3d"
             android:text="+1m"
             android:textColor="#000000" />
     </LinearLayout>
@@ -60,7 +78,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:background="@drawable/calc_button_accent"
+            android:background="@drawable/btn_tool_3d_accent"
             android:text="Start"
             android:textColor="#FFFFFF" />
 
@@ -69,7 +87,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:background="@drawable/calc_button"
+            android:background="@drawable/btn_tool_3d"
             android:text="Reset"
             android:textColor="#000000" />
     </LinearLayout>

@@ -1,47 +1,69 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Storage 2x2 — transparent root. -->
+<!-- Storage 2x2 — v1.2 redesign: 3D donut ring (drawDonut3D) with the used
+     % in the centre, hard-disk icon + letter-spaced label, used/free lines
+     below. Transparent root.
+     Why two lines: the full "98.1 GB used of 103 GB" measures 470px at
+     12sp against 428px available in a 2x2 cell, so it is split into a big
+     "98.1 GB used" line and a small "of 103 GB · 5.3 GB free" line — both
+     measured to fit. Nothing is clipped: 12dp padding, centred texts. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@android:color/transparent"
-    android:gravity="center_vertical"
+    android:gravity="center_horizontal"
     android:orientation="vertical"
     android:padding="12dp">
 
-    <TextView
+    <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="STORAGE"
-        android:textColor="#555555"
-        android:textSize="11sp" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:contentDescription="Storage"
+            android:src="@drawable/ic_storage" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:letterSpacing="0.08"
+            android:text="STORAGE"
+            android:textColor="#555555"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <ImageView
+        android:id="@+id/storage_ring"
+        android:layout_width="88dp"
+        android:layout_height="88dp"
+        android:layout_marginTop="6dp"
+        android:contentDescription="Storage ring"
+        android:scaleType="fitCenter" />
 
     <TextView
         android:id="@+id/storage_used"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text="42 GB used of 128 GB"
+        android:layout_marginTop="6dp"
+        android:gravity="center"
+        android:text="98.1 GB used"
         android:textColor="#000000"
-        android:textSize="15sp" />
-
-    <ProgressBar
-        android:id="@+id/storage_bar"
-        style="?android:attr/progressBarStyleHorizontal"
-        android:layout_width="match_parent"
-        android:layout_height="6dp"
-        android:layout_marginTop="10dp"
-        android:max="100"
-        android:progress="33"
-        android:progressTint="#F2500E" />
+        android:textSize="15sp"
+        android:textStyle="bold" />
 
     <TextView
         android:id="@+id/storage_free"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text="86 GB free"
+        android:layout_marginTop="2dp"
+        android:gravity="center"
+        android:text="of 103 GB · 5.3 GB free"
         android:textColor="#555555"
-        android:textSize="13sp" />
+        android:textSize="12sp" />
 
 </LinearLayout>

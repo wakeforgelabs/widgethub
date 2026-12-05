@@ -42,10 +42,64 @@ AMBER = (0xFF, 0xB3, 0x00, 255)         # vibrate / warning amber
 
 REG = "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf"
 BOLD = "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf"
+LIGHT = "/usr/share/fonts/truetype/noto/NotoSans-Light.ttf"
+COND_BOLD = "/usr/share/fonts/truetype/noto/NotoSans-CondensedBold.ttf"
+SERIF = "/usr/share/fonts/truetype/noto/NotoSerif-Regular.ttf"
+
+# AOD palette (v1.4): pure black faces, thin white, red accent only.
+AOD_BLACK = (0, 0, 0, 255)
+AOD_RED = (0xE5, 0x39, 0x35, 255)
+AOD_GREY = (0xAA, 0xAA, 0xAA, 255)
+AOD_BLUE_GREY = (0x9F, 0xB3, 0xC0, 255)  # bold-condensed minute digits
+AOD_NAVY = (0x1B, 0x1B, 0x28, 255)       # blob analog face
+AOD_CREAM = (0xFF, 0xF6, 0xE0, 255)      # hand-drawn digits
+AOD_PILL = (0xC9, 0xD6, 0xE0, 255)       # hand-drawn pill / DECEMBER
+AOD_BEIGE = (0xE8, 0xD8, 0xD0, 255)      # serif minute digits
+AOD_NUM_GREY = (0xC9, 0xD2, 0xDC, 255)   # chunky numerals
+AOD_DIM = (0x2E, 0x2E, 0x2E, 255)        # word-clock inactive words
 
 
 def font(px, bold=False):
     return ImageFont.truetype(BOLD if bold else REG, int(px))
+
+
+def font_light(px):
+    return ImageFont.truetype(LIGHT, int(px))
+
+
+def font_cond(px):
+    return ImageFont.truetype(COND_BOLD, int(px))
+
+
+def font_serif(px):
+    return ImageFont.truetype(SERIF, int(px))
+
+
+def black_canvas(w, h):
+    """Fully opaque pure-black canvas — every AOD preview starts here."""
+    return Image.new("RGBA", (w, h), AOD_BLACK)
+
+
+def condensed_text(img, x, y, text, px, fill):
+    """Draw condensed-bold text squeezed 0.72x horizontally (same as the
+    Kotlin textScaleX = 0.72f in drawAodBoldCondensedDate). Returns the
+    x position just after the drawn text, so the next word can follow it.
+    (x, y) is the top-left; y is the text top, like anchor 'la'."""
+    f = font_cond(px)
+    w = int(img_draw_text_length(f, text) * 1.05) + 4
+    h = int(px * 1.5)
+    tmp = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    td = ImageDraw.Draw(tmp)
+    td.text((0, 0), text, font=f, fill=fill, anchor="la")
+    tmp = tmp.resize((int(w * 0.72), h), Image.LANCZOS)
+    img.alpha_composite(tmp, (int(x), int(y)))
+    return x + int(w * 0.72)
+
+
+def img_draw_text_length(f, text):
+    """PIL textlength helper (draw.textlength needs a Draw object)."""
+    probe = Image.new("RGBA", (8, 8), (0, 0, 0, 0))
+    return ImageDraw.Draw(probe).textlength(text, font=f)
 
 
 def canvas(w, h):
@@ -1008,6 +1062,162 @@ def nothing_fidget():
     save(img, "preview_nothing_fidget.png")
 
 
+def dot_line(d, x1, y1, x2, y2, pitch, color=WHITE):
+    """Stamp dots along a segment, one dot per pitch — PIL mirror of
+    NothingRedDraw.dotLine (dotted runner figure, dotted sun rays)."""
+    import math as _math
+    dx, dy = x2 - x1, y2 - y1
+    length = _math.hypot(dx, dy)
+    r = pitch * 0.32
+    dist = 0.0
+    while dist <= length:
+        t = 0.0 if length == 0 else dist / length
+        cx, cy = x1 + dx * t, y1 + dy * t
+        d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=color)
+        dist += pitch
+
+
+def dot_circle(d, cx, cy, radius, pitch, color=WHITE):
+    """Dotted circle outline — PIL mirror of NothingRedDraw.dotCircle."""
+    import math as _math
+    r = pitch * 0.32
+    steps = max(8, int(2 * _math.pi * radius / pitch))
+    for i in range(steps):
+        a = 2 * _math.pi * i / steps
+        x, y = cx + radius * _math.cos(a), cy + radius * _math.sin(a)
+        d.ellipse([x - r, y - r, x + r, y + r], fill=color)
+
+
+def _fit_font(d, text, max_w, start_px, bold=True):
+    """Largest Noto font size (starting at start_px) that fits max_w."""
+    size = int(start_px)
+    while size > 8 and d.textlength(text, font=font(size, bold)) > max_w:
+        size = int(size * 0.92)
+    return font(size, bold)
+
+
+def nothing_red_dot_clock():
+    img, d = nothing_face(1024, 512, int(min(1024, 512) * 0.08))
+    time = "10:09"
+    pitch = fit_pitch(time, 1024 * 0.88, 512 * 0.115)
+    top = 512 * 0.16
+    dot_text(d, time, 1024 / 2, top, pitch)
+    div_y = top + 7 * pitch + 512 * 0.055
+    r = pitch * 0.32
+    d.ellipse([1024 / 2 - r, div_y - r, 1024 / 2 + r, div_y + r], fill=NOTHING_RED)
+    date = "SAT, 5 DEC"
+    dot_text(d, date, 1024 / 2, div_y + 512 * 0.055,
+             fit_pitch(date, 1024 * 0.72, 512 * 0.055))
+    save(img, "preview_nothing_red_dot_clock.png")
+
+
+def nothing_red_outline_date():
+    img, d = nothing_face(1024, 512, int(min(1024, 512) * 0.08))
+    date = "SAT 5TH"
+    f = _fit_font(d, date, 1024 * 0.86, 512 * 0.30, bold=False)
+    # anchor "ms": middle + BASELINE, matching Canvas.drawText (y = baseline).
+    d.text((1024 / 2, 512 * 0.38), date, font=f, fill=NOTHING_BLACK,
+           stroke_width=max(2, int(f.size * 0.045)), stroke_fill=WHITE, anchor="ms")
+    time = "10:09 AM"
+    f2 = _fit_font(d, time, 1024 * 0.86, 512 * 0.34, bold=True)
+    d.text((1024 / 2, 512 * 0.82), time, font=f2, fill=NOTHING_RED, anchor="ms")
+    save(img, "preview_nothing_red_outline_date.png")
+
+
+def nothing_red_analog():
+    s = 512
+    img, d = nothing_face(s, s, int(s * 0.08))
+    cx = s / 2
+    cy = s * 0.46
+    radius = s * 0.37
+    thin = s * 0.012
+    d.ellipse([cx - radius, cy - radius, cx + radius, cy + radius],
+              outline=WHITE, width=max(1, int(round(thin * 1.4))))
+    for i in range(12):
+        a = math.radians(i * 30)
+        long = i % 3 == 0
+        r1 = radius - (s * 0.055 if long else s * 0.035)
+        r2 = radius - s * 0.008
+        line(d, cx + r1 * math.sin(a), cy - r1 * math.cos(a),
+             cx + r2 * math.sin(a), cy - r2 * math.cos(a),
+             WHITE, thin * 1.6 if long else thin)
+    analog_hands(d, cx, cy, radius, WHITE, WHITE, NOTHING_RED,
+                 thin * 2.2, thin * 1.6, thin * 0.9, hour=10, minute=9, second=0)
+    r = thin * 1.6
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=NOTHING_RED)
+    date = "SAT 5 DEC"
+    dot_text(d, date, cx, s * 0.85, fit_pitch(date, s * 0.62, s * 0.020))
+    save(img, "preview_nothing_red_analog.png")
+
+
+def nothing_red_battery():
+    s = 512
+    img, d = nothing_face(s, s, int(s * 0.08))
+    cx = s / 2
+    pct = "75%"
+    dot_text(d, pct, cx, s * 0.10, fit_pitch(pct, s * 0.80, s * 0.052))
+    bw, bh = s * 0.52, s * 0.17
+    bx, by = cx - bw / 2, s * 0.42
+    nub_w = s * 0.03
+    d.rounded_rectangle([bx, by, bx + bw, by + bh], radius=int(s * 0.02),
+                        outline=NOTHING_RED, width=max(1, int(round(s * 0.012))))
+    d.rounded_rectangle([bx + bw, by + bh * 0.30, bx + bw + nub_w, by + bh * 0.70],
+                        radius=int(s * 0.01), fill=NOTHING_RED)
+    fill_w = (bw - s * 0.03) * 75 / 100
+    d.rounded_rectangle([bx + s * 0.015, by + s * 0.015,
+                         bx + s * 0.015 + fill_w, by + bh - s * 0.015],
+                        radius=int(s * 0.012), fill=NOTHING_RED)
+    tag = "STILL GOING STRONG"
+    dot_text(d, tag, cx, s * 0.72, fit_pitch(tag, s * 0.84, s * 0.026), NOTHING_RED)
+    save(img, "preview_nothing_red_battery.png")
+
+
+def nothing_red_steps():
+    s = 512
+    img, d = nothing_face(s, s, int(s * 0.08))
+    cx = s / 2
+    # Dotted running figure, top third (same fractions as NothingRedDraw).
+    fig_top, fig_h = s * 0.10, s * 0.30
+    pitch = s * 0.016
+    px = lambda fx: cx + (fx - 0.5) * fig_h * 1.15
+    py = lambda fy: fig_top + fy * fig_h
+    dot_circle(d, px(0.52), py(0.10), fig_h * 0.09, pitch)
+    dot_line(d, px(0.50), py(0.22), px(0.44), py(0.52), pitch)
+    dot_line(d, px(0.48), py(0.30), px(0.68), py(0.38), pitch)
+    dot_line(d, px(0.48), py(0.30), px(0.28), py(0.42), pitch)
+    dot_line(d, px(0.44), py(0.52), px(0.62), py(0.66), pitch)
+    dot_line(d, px(0.62), py(0.66), px(0.56), py(0.88), pitch)
+    dot_line(d, px(0.44), py(0.52), px(0.26), py(0.68), pitch)
+    dot_line(d, px(0.26), py(0.68), px(0.34), py(0.90), pitch)
+    steps = "3,200"
+    dot_text(d, steps, cx, s * 0.50, fit_pitch(steps, s * 0.84, s * 0.048))
+    dot_text(d, "TOTAL STEPS TODAY", cx, s * 0.72,
+             fit_pitch("TOTAL STEPS TODAY", s * 0.80, s * 0.022))
+    save(img, "preview_nothing_red_steps.png")
+
+
+def nothing_red_weather():
+    img, d = nothing_face(1024, 512, int(min(1024, 512) * 0.08))
+    temp = "28°"
+    dot_text_left(d, temp, 1024 * 0.07, 512 * 0.14,
+                  fit_pitch(temp, 1024 * 0.42, 512 * 0.16), NOTHING_RED)
+    # Dotted sun, top-right.
+    sun_cx, sun_cy = 1024 * 0.82, 512 * 0.30
+    sun_r = 512 * 0.13
+    dot_pitch = 512 * 0.035
+    dot_circle(d, sun_cx, sun_cy, sun_r, dot_pitch)
+    for k in range(8):
+        a = math.radians(k * 45)
+        r1, r2 = sun_r * 1.45, sun_r * 1.95
+        dot_line(d, sun_cx + r1 * math.sin(a), sun_cy - r1 * math.cos(a),
+                 sun_cx + r2 * math.sin(a), sun_cy - r2 * math.cos(a), dot_pitch)
+    dot_text_left(d, "NEW YORK", 1024 * 0.07, 512 * 0.56,
+                  fit_pitch("NEW YORK", 1024 * 0.60, 512 * 0.075))
+    dot_text_left(d, "CLEAR SKY", 1024 * 0.07, 512 * 0.78,
+                  fit_pitch("CLEAR SKY", 1024 * 0.60, 512 * 0.05))
+    save(img, "preview_nothing_red_weather.png")
+
+
 # ------------------------------------------------------------------ music styles
 # Empty state everywhere (same as the live widgets with no songs): the
 # accent placeholder banner + "Tap to open your music app", never a fake song.
@@ -1742,6 +1952,184 @@ def digital_minimal_3d():
     save(img, "preview_digital_minimal_3d.png")
 
 
+def digital_aurora_3d():
+    """drawAurora3DDigital (3D): violet #7C5CFF digits, 4 extrusion
+    layers, horizontal aurora gradient face (cyan -> violet -> pink).
+    Sample 10:09."""
+    s = 512
+    img = canvas(s, s)
+    f = font(s * 0.40, bold=True)
+    violet = (0x7C, 0x5C, 0xFF, 255)
+    stops = [(0.0, (0x22, 0xD3, 0xEE)), (0.5, (0x8B, 0x5C, 0xF6)), (1.0, (0xF4, 0x72, 0xB6))]
+    for text, y in (("10", s * 0.44), ("09", s * 0.86)):
+        extruded_text(img, text, s / 2, y, f, violet, anchor="ms", layers=4, size_px=s)
+        mask = Image.new("L", img.size, 0)
+        md = ImageDraw.Draw(mask)
+        md.text((s / 2, y), text, font=f, fill=255, anchor="ms")
+        bbox = mask.getbbox()
+        grad = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        gd = ImageDraw.Draw(grad)
+        w = max(1, bbox[2] - bbox[0])
+        for xx in range(bbox[0], bbox[2] + 1):
+            t = (xx - bbox[0]) / w
+            if t < 0.5:
+                u = t / 0.5
+                c = tuple(int(stops[0][1][i] + (stops[1][1][i] - stops[0][1][i]) * u)
+                          for i in range(3))
+            else:
+                u = (t - 0.5) / 0.5
+                c = tuple(int(stops[1][1][i] + (stops[2][1][i] - stops[1][1][i]) * u)
+                          for i in range(3))
+            gd.line([(xx, bbox[1]), (xx, bbox[3])], fill=c + (255,))
+        img.paste(grad, (0, 0), mask)
+    save(img, "preview_digital_aurora_3d.png")
+
+
+def digital_gold_3d():
+    """drawGold3DDigital (3D): gold #C9970D digits, 4 extrusion layers,
+    pale-to-deep gold gradient face (#F9E08A -> #B8860B). Sample 10:09."""
+    s = 512
+    img = canvas(s, s)
+    f = font(s * 0.40, bold=True)
+    gold = (0xC9, 0x97, 0x0D, 255)
+    for text, y in (("10", s * 0.44), ("09", s * 0.86)):
+        extruded_text(img, text, s / 2, y, f, gold, anchor="ms", layers=4, size_px=s)
+        gradient_text(img, text, s / 2, y, f, (0xF9, 0xE0, 0x8A, 255),
+                      (0xB8, 0x86, 0x0B, 255), anchor="ms")
+    save(img, "preview_digital_gold_3d.png")
+
+
+def digital_outline_neon_3d():
+    """drawOutlineNeon3DDigital (3D): cyan #00E5FF outline digits
+    (stroke, no fill), two blurred glow passes, 4 darker-cyan extrusion
+    layers, pale-cyan inner edge. Sample 10:09."""
+    s = 512
+    img = canvas(s, s)
+    neon = (0x00, 0xE5, 0xFF, 255)
+    f = font(s * 0.40, bold=True)
+    sw = int(round(s * 0.022))
+    for text, y in (("10", s * 0.44), ("09", s * 0.86)):
+        for radius, alpha in ((s * 0.03, 70), (s * 0.014, 130)):
+            layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+            ld = ImageDraw.Draw(layer)
+            ld.text((s / 2, y), text, font=f,
+                    fill=(neon[0], neon[1], neon[2], alpha), anchor="ms",
+                    stroke_width=sw, stroke_fill=(neon[0], neon[1], neon[2], alpha))
+            layer = layer.filter(ImageFilter.GaussianBlur(radius))
+            img.alpha_composite(layer)
+        extruded_text(img, text, s / 2, y, f, (0, 0, 0, 0), anchor="ms",
+                      layers=4, size_px=s, stroke_width=sw, stroke_fill=neon,
+                      shadow=False)
+        composite_draw(img, lambda ld: ld.text(
+            (s / 2, y - s * 0.004), text, font=f,
+            fill=(0, 0, 0, 0), anchor="ms",
+            stroke_width=max(2, int(round(s * 0.008))),
+            stroke_fill=(165, 243, 252, 150)))
+    save(img, "preview_digital_outline_neon_3d.png")
+
+
+def digital_wood_3d():
+    """drawWood3DDigital (3D): wood #8B5A2B digits, 4 extrusion layers,
+    darker wood edge stroke (#5D3A17), light-to-deep wood gradient face
+    (#D9A066 -> #7A4A21). Sample 10:09."""
+    s = 512
+    img = canvas(s, s)
+    f = font(s * 0.40, bold=True)
+    wood = (0x8B, 0x5A, 0x2B, 255)
+    sw = int(round(s * 0.02))
+    for text, y in (("10", s * 0.44), ("09", s * 0.86)):
+        extruded_text(img, text, s / 2, y, f, wood, anchor="ms", layers=4, size_px=s)
+        d = ImageDraw.Draw(img)
+        d.text((s / 2, y), text, font=f, fill=(0, 0, 0, 0), anchor="ms",
+               stroke_width=sw, stroke_fill=(0x5D, 0x3A, 0x17, 255))
+        gradient_text(img, text, s / 2, y, f, (0xD9, 0xA0, 0x66, 255),
+                      (0x7A, 0x4A, 0x21, 255), anchor="ms")
+    save(img, "preview_digital_wood_3d.png")
+
+
+def analog_roman_3d():
+    """drawAnalogRoman3D (3D): ivory #F7F1E3 face, gold #C9A227 ring,
+    brown Roman numerals XII / III / VI / IX, gold ticks at the other
+    hours, brown hands, gold second hand. Sample 10:09."""
+    s = 512
+    img = canvas(s, s)
+    d = ImageDraw.Draw(img)
+    cx = cy = s / 2
+    radius = s * 0.44
+    thin = s * 0.012
+    ivory = (0xF7, 0xF1, 0xE3, 255)
+    brown = (0x3B, 0x2F, 0x1E, 255)
+    gold = (0xC9, 0xA2, 0x27, 255)
+    d.ellipse([cx - radius, cy - radius, cx + radius, cy + radius], fill=ivory)
+    d.ellipse([cx - radius, cy - radius, cx + radius, cy + radius],
+              outline=gold, width=int(round(thin * 2.0)))
+    d.ellipse([cx - radius + thin * 3, cy - radius + thin * 3,
+               cx + radius - thin * 3, cy + radius - thin * 3],
+              outline=(0xE5, 0xD9, 0xB8, 255), width=int(round(thin)))
+    rf = font(s * 0.115, bold=True)
+    for label, deg in (("XII", 0), ("III", 90), ("VI", 180), ("IX", 270)):
+        a = math.radians(deg)
+        d.text((cx + radius * 0.68 * math.sin(a),
+                cy - radius * 0.68 * math.cos(a) + s * 0.115 * 0.35),
+               label, font=rf, fill=brown, anchor="mm")
+    for i in range(12):
+        if i % 3 == 0:
+            continue
+        a = math.radians(i * 30)
+        r1 = radius - s * 0.055
+        r2 = radius - s * 0.015
+        line(d, cx + r1 * math.sin(a), cy - r1 * math.cos(a),
+             cx + r2 * math.sin(a), cy - r2 * math.cos(a), gold, thin * 1.4)
+    analog_hands(d, cx, cy, radius, brown, brown, gold, thin * 2.6, thin * 2.0, thin * 1.1)
+    d.ellipse([cx - thin * 1.6, cy - thin * 1.6, cx + thin * 1.6, cy + thin * 1.6], fill=gold)
+    save(img, "preview_clock_analog_roman_3d.png")
+
+
+def analog_sunset_3d():
+    """drawAnalogSunset3D (3D): warm gradient face (amber #FFB347 ->
+    rose #FF6B6B -> dusk violet #7B2D8B), white ticks and hands, gold
+    second hand. Sample 10:09."""
+    s = 512
+    img = canvas(s, s)
+    d = ImageDraw.Draw(img)
+    cx = cy = s / 2
+    radius = s * 0.44
+    thin = s * 0.012
+    gold = (0xFF, 0xD1, 0x66, 255)
+    top, mid, bot = (0xFF, 0xB3, 0x47), (0xFF, 0x6B, 0x6B), (0x7B, 0x2D, 0x8B)
+    grad = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    gd = ImageDraw.Draw(grad)
+    for yy in range(int(cy - radius), int(cy + radius) + 1):
+        t = (yy - (cy - radius)) / (2 * radius)
+        if t < 0.55:
+            u = t / 0.55
+            c = tuple(int(top[i] + (mid[i] - top[i]) * u) for i in range(3))
+        else:
+            u = (t - 0.55) / 0.45
+            c = tuple(int(mid[i] + (bot[i] - mid[i]) * u) for i in range(3))
+        gd.line([(cx - radius, yy), (cx + radius, yy)], fill=c + (255,))
+    mask = Image.new("L", img.size, 0)
+    md = ImageDraw.Draw(mask)
+    md.ellipse([cx - radius, cy - radius, cx + radius, cy + radius], fill=255)
+    img.paste(grad, (0, 0), mask)
+    d = ImageDraw.Draw(img)
+    d.ellipse([cx - radius, cy - radius, cx + radius, cy + radius],
+              outline=(255, 255, 255, 120), width=int(round(thin * 1.2)))
+    for i in range(12):
+        a = math.radians(i * 30)
+        long = i % 3 == 0
+        r1 = radius - (s * 0.055 if long else s * 0.035)
+        r2 = radius - s * 0.008
+        line(d, cx + r1 * math.sin(a), cy - r1 * math.cos(a),
+             cx + r2 * math.sin(a), cy - r2 * math.cos(a),
+             WHITE, thin * 1.8 if long else thin * 1.2)
+    analog_hands(d, cx, cy, radius, WHITE, WHITE, gold, thin * 2.6, thin * 2.0, thin * 1.1)
+    d.ellipse([cx - thin * 1.6, cy - thin * 1.6, cx + thin * 1.6, cy + thin * 1.6], fill=WHITE)
+    d.ellipse([cx - thin * 1.6, cy - thin * 1.6, cx + thin * 1.6, cy + thin * 1.6],
+              outline=gold, width=int(round(thin * 0.8)))
+    save(img, "preview_clock_analog_sunset_3d.png")
+
+
 def ram_memory():
     """RamMemoryWidget: same widget_storage layout as Storage — "RAM"
     label, 3D donut ring with the used % in the centre ("RAM used"),
@@ -1846,6 +2234,439 @@ def sketch_checklist():
     save(img, "preview_sketch_checklist.png")
 
 
+# ------------------------------------------------------------------ v1.4: AOD + inspired
+# AOD faces: every preview starts on a FULLY OPAQUE PURE-BLACK canvas
+# (black_canvas), exactly like the live drawAod* bitmaps — the picker
+# preview and the added widget are the same black card. Fixed sample:
+# time 10:09:00, Saturday 5 December 2026, battery 75%.
+# Sunrise/Sunset + Moon Phase Pro are transparent (like the other
+# non-AOD widgets) and mirror their live draw functions.
+def aod_digital_clock():
+    img = black_canvas(1024, 512)
+    d = ImageDraw.Draw(img)
+    # "mb" = middle-baseline: y is the baseline, exactly like the Kotlin
+    # drawText calls (same for every AOD preview below).
+    text_c(d, 512, 287, "10:09", font_light(266), WHITE, anchor="mb")
+    text_c(d, 512, 358, "Saturday, 5 December", font_light(56), AOD_GREY,
+           anchor="mb")
+    save(img, "preview_aod_digital_clock.png")
+
+
+def aod_analog_clock():
+    s = 512
+    img = black_canvas(s, s)
+    d = ImageDraw.Draw(img)
+    cx = cy = s / 2
+    radius = s * 0.44
+    thin = s * 0.012
+    d.ellipse([cx - radius, cy - radius, cx + radius, cy + radius],
+              outline=WHITE, width=int(round(thin * 1.2)))
+    for i in range(12):
+        a = math.radians(i * 30)
+        long = i % 3 == 0
+        r1 = radius - (s * 0.055 if long else s * 0.035)
+        r2 = radius - s * 0.008
+        line(d, cx + r1 * math.sin(a), cy - r1 * math.cos(a),
+             cx + r2 * math.sin(a), cy - r2 * math.cos(a),
+             WHITE, thin * 1.4 if long else thin)
+    f = font_light(int(s * 0.14))
+    for label, deg in (("12", 0), ("3", 90), ("6", 180), ("9", 270)):
+        a = math.radians(deg)
+        d.text((cx + radius * 0.70 * math.sin(a),
+                cy - radius * 0.70 * math.cos(a) + s * 0.14 * 0.35),
+               label, font=f, fill=WHITE, anchor="mb")
+    analog_hands(d, cx, cy, radius, WHITE, WHITE, AOD_RED,
+                 thin * 2.0, thin * 1.5, thin * 0.9)
+    d.ellipse([cx - thin * 1.6, cy - thin * 1.6, cx + thin * 1.6, cy + thin * 1.6],
+              fill=WHITE)
+    save(img, "preview_aod_analog_clock.png")
+
+
+def aod_date_clock():
+    img = black_canvas(1024, 512)
+    d = ImageDraw.Draw(img)
+    # Outline-only digits: fill must be BLACK, not None — Pillow ignores
+    # fill=None and fills white (verified). Black fill + white stroke is
+    # exactly what the Kotlin STROKE paint draws.
+    d.text((512, 287), "10:09", font=font_light(266), fill=AOD_BLACK,
+           anchor="mb", stroke_width=14, stroke_fill=WHITE)
+    text_c(d, 512, 358, "Saturday, 5 December", font_light(56), AOD_GREY,
+           anchor="mb")
+    save(img, "preview_aod_date_clock.png")
+
+
+def aod_music():
+    img = black_canvas(512, 128)
+    d = ImageDraw.Draw(img)
+    title = fit_text(d, MUSIC_TITLE, 290, font(28, bold=True))
+    text_c(d, 16, 34, title, font(28, bold=True), WHITE, anchor="lm")
+    text_c(d, 16, 76, MUSIC_ARTIST, font(22), AOD_GREY, anchor="lm")
+    music_controls(d, 330, 52, WHITE)
+    # Thin progress bar: dark track, red fill (0% in the empty state).
+    d.rectangle([16, 112, 496, 116], fill=(0x33, 0x33, 0x33, 255))
+    save(img, "preview_aod_music.png")
+
+
+def aod_battery():
+    s = 512
+    img = black_canvas(s, s)
+    d = ImageDraw.Draw(img)
+    cx, cy, r = 256, int(s * 0.46), int(s * 0.34)
+    thin = s * 0.012
+    d.ellipse([cx - r, cy - r, cx + r, cy + r],
+              outline=(0x33, 0x33, 0x33, 255), width=int(round(thin * 1.6)))
+    d.arc([cx - r, cy - r, cx + r, cy + r], -90, -90 + 360 * 0.75,
+          fill=AOD_RED, width=int(round(thin * 1.6)))
+    text_c(d, cx, cy + int(s * 0.17 * 0.35), "75%", font_light(int(s * 0.17)),
+           WHITE, anchor="mb")
+    text_c(d, cx, int(s * 0.88), "battery", font_light(int(s * 0.07)), AOD_GREY,
+           anchor="mb")
+    save(img, "preview_aod_battery.png")
+
+
+def aod_notes():
+    s = 512
+    img = black_canvas(s, s)
+    d = ImageDraw.Draw(img)
+    pad = s * 0.07
+    d.rounded_rectangle([pad, pad, s - pad, s - pad], radius=int(s * 0.04),
+                        outline=WHITE, width=2)
+    text_c(d, pad * 1.5, pad + s * 0.085, "NOTES", font(28, bold=True),
+           AOD_GREY, anchor="ls")
+    # Same empty state as the live widget: "Tap to add notes", then "—".
+    text_c(d, pad * 1.5, pad + s * 0.185, "Tap to add notes", font_light(32),
+           WHITE, anchor="ls")
+    text_c(d, pad * 1.5, pad + s * 0.27, "—", font_light(32), WHITE, anchor="ls")
+    text_c(d, pad * 1.5, pad + s * 0.355, "—", font_light(32), WHITE, anchor="ls")
+    save(img, "preview_aod_notes.png")
+
+
+def aod_moon_ring():
+    # Same lunar-cycle math as WidgetUtils.moonPhaseInfo (see moon_phase()).
+    import datetime
+    known = datetime.datetime(2000, 1, 6, 18, 14, tzinfo=datetime.timezone.utc)
+    now = datetime.datetime.now(datetime.timezone.utc)
+    synodic = 29.530588853
+    age = ((now - known).total_seconds() / 86400) % synodic
+    illum = int((1 - math.cos(2 * math.pi * age / synodic)) / 2 * 100)
+    if age < 1.84 or age > 27.69:
+        name = "New Moon"
+    elif age < 5.53:
+        name = "Waxing Crescent"
+    elif age < 9.22:
+        name = "First Quarter"
+    elif age < 12.91:
+        name = "Waxing Gibbous"
+    elif age < 16.61:
+        name = "Full Moon"
+    elif age < 20.30:
+        name = "Waning Gibbous"
+    elif age < 23.99:
+        name = "Last Quarter"
+    else:
+        name = "Waning Crescent"
+    s = 512
+    img = black_canvas(s, s)
+    d = ImageDraw.Draw(img)
+    cx, cy, r = 256, int(s * 0.44), int(s * 0.36)
+    thin = s * 0.012
+    d.ellipse([cx - r, cy - r, cx + r, cy + r],
+              outline=WHITE, width=int(round(thin * 1.2)))
+    for i in range(12):
+        a = math.radians(i * 30)
+        long = i % 3 == 0
+        r1 = r - (s * 0.045 if long else s * 0.03)
+        r2 = r - s * 0.006
+        line(d, cx + r1 * math.sin(a), cy - r1 * math.cos(a),
+             cx + r2 * math.sin(a), cy - r2 * math.cos(a),
+             WHITE, thin * 1.4 if long else thin)
+    moon_r = int(r * 0.52)
+    moon = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    md = ImageDraw.Draw(moon)
+    md.ellipse([cx - moon_r, cy - moon_r, cx + moon_r, cy + moon_r],
+               fill=(0xED, 0xE8, 0xD6, 255))
+    # Dark side in solid black (not a transparent hole — the AOD bitmap
+    # stays fully opaque, same as drawAodMoonRing).
+    f = illum / 100
+    t = moon_r * (2 * f - 1)
+    if age < synodic / 2:
+        md.ellipse([cx - moon_r, cy - moon_r, cx - t, cy + moon_r], fill=AOD_BLACK)
+    else:
+        md.ellipse([cx + t, cy - moon_r, cx + moon_r, cy + moon_r], fill=AOD_BLACK)
+    img.alpha_composite(moon)
+    d.ellipse([cx - moon_r, cy - moon_r, cx + moon_r, cy + moon_r],
+              outline=(0xCF, 0xC8, 0xB4, 255), width=2)
+    text_c(d, cx, int(s * 0.86), name, font_light(int(s * 0.075)), WHITE,
+           anchor="mb")
+    text_c(d, cx, int(s * 0.94), f"{illum}% lit tonight",
+           font_light(int(s * 0.055)), AOD_GREY, anchor="mb")
+    save(img, "preview_aod_moon_ring.png")
+
+
+def aod_blob_analog():
+    s = 512
+    img = black_canvas(s, s)
+    d = ImageDraw.Draw(img)
+    cx = cy = s / 2
+    radius = s * 0.42
+    thin = s * 0.012
+    pts = scallop_points(cx, cy, radius, 7, s * 0.045)
+    d.polygon(pts, fill=AOD_NAVY)
+    # "Sat 05" tilted -9 deg (reference: text rises to the right along
+    # the blob curve): draw on a temp layer, rotate, composite.
+    tmp = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    td = ImageDraw.Draw(tmp)
+    td.text((cx, cy - radius * 0.52), "Sat 05", font=font(43, bold=True),
+            fill=WHITE, anchor="mb")
+    tmp = tmp.rotate(9, resample=Image.BICUBIC, center=(cx, cy - radius * 0.52))
+    img.alpha_composite(tmp)
+    d.ellipse([cx - radius * 0.72 - s * 0.028, cy - s * 0.028,
+               cx - radius * 0.72 + s * 0.028, cy + s * 0.028],
+              fill=(0x9A, 0xA3, 0xB2, 255))
+    analog_hands(d, cx, cy, radius, WHITE, (0xC7, 0xCD, 0xD6, 255), None,
+                 thin * 3.4, thin * 3.4, thin)
+    save(img, "preview_aod_blob_analog.png")
+
+
+def aod_bold_condensed_date():
+    s = 512
+    img = black_canvas(s, s)
+    d = ImageDraw.Draw(img)
+    x = s * 0.08
+    # Hour white, minute grey-blue, same baseline; SATURDAY + 12/5 below.
+    # Condensed text is drawn top-anchored, so y = baseline - size.
+    x = condensed_text(img, x, s * 0.34 - s * 0.31, "10", int(s * 0.31), WHITE)
+    x += s * 0.03
+    condensed_text(img, x, s * 0.34 - s * 0.31, "08", int(s * 0.31), AOD_BLUE_GREY)
+    condensed_text(img, s * 0.08, s * 0.52 - s * 0.17, "SATURDAY",
+                   int(s * 0.17), WHITE)
+    condensed_text(img, s * 0.08, s * 0.70 - s * 0.17, "12/5",
+                   int(s * 0.17), WHITE)
+    save(img, "preview_aod_bold_condensed_date.png")
+
+
+def aod_playful_handdrawn():
+    img = black_canvas(1024, 512)
+    d = ImageDraw.Draw(img)
+    # Big cream digits tilted -6 deg, double-stroked for a hand-drawn
+    # wobble: darker-cream copy offset down-right, cream face on top.
+    tmp = Image.new("RGBA", (1024, 512), (0, 0, 0, 0))
+    td = ImageDraw.Draw(tmp)
+    td.text((471 + 4, 297 + 5), "10:08", font=font(266, bold=True),
+            fill=(0xD8, 0xCD, 0xB2, 255), anchor="mb")
+    td.text((471, 297), "10:08", font=font(266, bold=True), fill=AOD_CREAM,
+            anchor="mb")
+    tmp = tmp.rotate(6, resample=Image.BICUBIC, center=(471, 266))
+    img.alpha_composite(tmp)
+    # DECEMBER top right.
+    text_c(d, 983, 92, "DECEMBER", font(67, bold=True), AOD_PILL, anchor="rs")
+    # Date circle + swoosh arc.
+    ccx, ccy, cr = 901, 225, 72
+    d.ellipse([ccx - cr, ccy - cr, ccx + cr, ccy + cr], fill=AOD_PILL)
+    text_c(d, ccx, ccy + 30, "5", font(87, bold=True), INK, anchor="mb")
+    d.arc([ccx - cr * 1.7, ccy - cr * 1.1, ccx - cr * 0.7, ccy + cr * 1.3],
+          200, 310, fill=AOD_PILL, width=6)
+    # TODAY IS + pill, tilted -6 deg around (225, 410).
+    tmp = Image.new("RGBA", (1024, 512), (0, 0, 0, 0))
+    td = ImageDraw.Draw(tmp)
+    td.text((51, 358), "TODAY IS", font=font(38, bold=True), fill=AOD_PILL,
+            anchor="ls")
+    td.rounded_rectangle([31, 379, 430, 471], radius=46, fill=AOD_PILL)
+    td.text((230, 425), "SATURDAY", font=font(51, bold=True), fill=INK,
+            anchor="mm")
+    tmp = tmp.rotate(6, resample=Image.BICUBIC, center=(225, 410))
+    img.alpha_composite(tmp)
+    save(img, "preview_aod_playful_handdrawn.png")
+
+
+def aod_serif_stacked():
+    s = 512
+    img = black_canvas(s, s)
+    d = ImageDraw.Draw(img)
+    text_c(d, 41, 56, "Sat, 5 Dec", font_light(31), WHITE, anchor="ls")
+    text_c(d, 256, 276, "10", font_serif(195), AOD_PILL, anchor="mb")
+    text_c(d, 256, 471, "08", font_serif(195), AOD_BEIGE, anchor="mb")
+    save(img, "preview_aod_serif_stacked.png")
+
+
+def aod_chunky_numerals():
+    s = 512
+    img = black_canvas(s, s)
+    d = ImageDraw.Draw(img)
+    text_c(d, 41, 56, "Sat, 5 Dec", font_light(31), WHITE, anchor="ls")
+    cx, cy, ring_r = 256, int(s * 0.56), int(s * 0.28)
+    num_size = int(s * 0.24)
+    f = font(num_size, bold=True)
+    for label, deg in (("12", 0), ("3", 90), ("6", 180), ("9", 270)):
+        a = math.radians(deg)
+        x = cx + ring_r * math.sin(a)
+        y = cy - ring_r * math.cos(a) + num_size * 0.35
+        d.text((x + 6, y + 7), label, font=f, fill=(0x5A, 0x64, 0x70, 255),
+               anchor="mb")
+        d.text((x, y), label, font=f, fill=AOD_NUM_GREY, anchor="mb")
+    thin = s * 0.012
+    # Hands for 10:09: hour 304.5 deg, minute 54 deg, second 0 deg.
+    hand(d, cx, cy, 304.5, ring_r * 0.55, thin * 3.0, WHITE)
+    hand(d, cx, cy, 54.0, ring_r * 0.72, thin * 3.0, WHITE)
+    hand(d, cx, cy, 0.0, ring_r * 0.75, thin * 0.9, (0xFF, 0xF3, 0xD6, 255))
+    d.ellipse([cx - thin * 1.4, cy - thin * 1.4, cx + thin * 1.4, cy + thin * 1.4],
+              fill=(0x9A, 0xA3, 0xB2, 255))
+    save(img, "preview_aod_chunky_numerals.png")
+
+
+def aod_binary_clock():
+    s = 512
+    img = black_canvas(s, s)
+    d = ImageDraw.Draw(img)
+    # 10:09 -> digits [1, 0, 0, 9]; rows are bits 8/4/2/1 top to bottom.
+    digits = [1, 0, 0, 9]
+    dot_r = int(s * 0.052)
+    col_xs = [0.20, 0.40, 0.60, 0.80]
+    row_ys = [0.20, 0.38, 0.56, 0.74]
+    bits = [8, 4, 2, 1]
+    for col in range(4):
+        for row in range(4):
+            x, y = int(s * col_xs[col]), int(s * row_ys[row])
+            if digits[col] & bits[row]:
+                d.ellipse([x - dot_r, y - dot_r, x + dot_r, y + dot_r], fill=WHITE)
+            else:
+                d.ellipse([x - dot_r, y - dot_r, x + dot_r, y + dot_r],
+                          outline=(0x44, 0x44, 0x44, 255), width=3)
+    text_c(d, int(s * 0.30), int(s * 0.92), "HRS", font(26, bold=True), AOD_GREY)
+    text_c(d, int(s * 0.70), int(s * 0.92), "MIN", font(26, bold=True), AOD_GREY)
+    save(img, "preview_aod_binary_clock.png")
+
+
+# Word-clock grid (same rows/order as WidgetUtils.WORD_CLOCK_GRID).
+# 10:09 rounds to 10 minutes -> IT IS TEN PAST TEN.
+WORD_GRID = [
+    ["IT", "IS"],
+    ["FIVE", "TEN"],
+    ["QUARTER", "TWENTY"],
+    ["HALF", "PAST", "TO"],
+    ["ONE", "TWO", "THREE", "FOUR"],
+    ["FIVE", "SIX", "SEVEN", "EIGHT"],
+    ["NINE", "TEN", "ELEVEN", "TWELVE"],
+    ["O'CLOCK"],
+]
+WORD_ACTIVE = {(0, 0), (0, 1), (1, 1), (3, 1), (6, 1)}
+
+
+def aod_word_clock():
+    img = black_canvas(1024, 512)
+    d = ImageDraw.Draw(img)
+    text_size = int(512 * 0.085)
+    f = font(text_size, bold=True)
+    row_h = 512 / len(WORD_GRID)
+    pad_x = int(1024 * 0.06)
+    # Fixed 4-column grid (each word left-aligned in its column), same as
+    # the Kotlin drawAodWordClock — short rows do not stretch edge to edge.
+    col_w = (1024 - pad_x * 2) / 4
+    for row, words in enumerate(WORD_GRID):
+        baseline = row * row_h + row_h * 0.72
+        for col, word in enumerate(words):
+            fill = WHITE if (row, col) in WORD_ACTIVE else AOD_DIM
+            d.text((pad_x + col * col_w, baseline), word, font=f, fill=fill,
+                   anchor="ls")
+    save(img, "preview_aod_word_clock.png")
+
+
+def aod_edge_clock():
+    img = black_canvas(1024, 512)
+    d = ImageDraw.Draw(img)
+    x = int(1024 * 0.07)
+    text_c(d, x, 276, "10:09", font_light(266), WHITE, anchor="ls")
+    text_c(d, x, 379, "Saturday, 5 December", font_light(51), AOD_GREY,
+           anchor="ls")
+    text_c(d, x, 461, "75% · battery", font_light(51), AOD_GREY, anchor="ls")
+    save(img, "preview_aod_edge_clock.png")
+
+
+def sunrise_sunset():
+    # Fixed sample for New Delhi, 5 December: sunrise 6:59 AM, sunset
+    # 5:24 PM, daylight 10h 25m; sun at 10:09 is ~30% along the arc.
+    # (The live widget computes the real times with SunriseCalculator.)
+    img = canvas(1024, 512)
+    d = ImageDraw.Draw(img)
+    cx, horizon_y, arc_r = 512, int(512 * 0.62), int(1024 * 0.28)
+    thin = int(512 * 0.014)
+    d.arc([cx - arc_r, horizon_y - arc_r, cx + arc_r, horizon_y + arc_r],
+          180, 360, fill=INK, width=thin)
+    d.line([(int(1024 * 0.08), horizon_y), (int(1024 * 0.92), horizon_y)],
+           fill=(0x88, 0x88, 0x88, 255), width=int(thin * 0.8))
+    frac = 0.30
+    a = math.radians(180 + 180 * frac)
+    sun_x = cx + arc_r * math.cos(a)
+    sun_y = horizon_y + arc_r * math.sin(a)
+    d.ellipse([sun_x - 28, sun_y - 28, sun_x + 28, sun_y + 28], fill=ACCENT)
+    text_c(d, int(1024 * 0.16), int(512 * 0.78), "SUNRISE", font(32, bold=True),
+           INK2, anchor="mb")
+    text_c(d, int(1024 * 0.16), int(512 * 0.92), "6:59 AM", font(59, bold=True),
+           INK, anchor="mb")
+    text_c(d, int(1024 * 0.84), int(512 * 0.78), "SUNSET", font(32, bold=True),
+           INK2, anchor="mb")
+    text_c(d, int(1024 * 0.84), int(512 * 0.92), "5:24 PM", font(59, bold=True),
+           INK, anchor="mb")
+    text_c(d, cx, int(512 * 0.92), "Daylight 10h 25m", font(32, bold=True), INK2,
+           anchor="mb")
+    save(img, "preview_sunrise_sunset.png")
+
+
+def moon_phase_pro():
+    # Same lunar-cycle math as moon_phase(); fixed sample shown in the
+    # text is replaced by the computed values, like the live widget.
+    import datetime
+    known = datetime.datetime(2000, 1, 6, 18, 14, tzinfo=datetime.timezone.utc)
+    now = datetime.datetime.now(datetime.timezone.utc)
+    synodic = 29.530588853
+    age = ((now - known).total_seconds() / 86400) % synodic
+    illum = int((1 - math.cos(2 * math.pi * age / synodic)) / 2 * 100)
+    if age < 1.84 or age > 27.69:
+        name = "New Moon"
+    elif age < 5.53:
+        name = "Waxing Crescent"
+    elif age < 9.22:
+        name = "First Quarter"
+    elif age < 12.91:
+        name = "Waxing Gibbous"
+    elif age < 16.61:
+        name = "Full Moon"
+    elif age < 20.30:
+        name = "Waning Gibbous"
+    elif age < 23.99:
+        name = "Last Quarter"
+    else:
+        name = "Waning Crescent"
+    img = canvas(1024, 512)
+    d = ImageDraw.Draw(img)
+    moon_size = int(512 * 0.92)
+    moon = Image.new("RGBA", (1024, 512), (0, 0, 0, 0))
+    md = ImageDraw.Draw(moon)
+    mcx, mcy, mr = 41 + moon_size // 2, 21 + moon_size // 2, int(moon_size * 0.42)
+    md.ellipse([mcx - mr, mcy - mr, mcx + mr, mcy + mr],
+               fill=(0xED, 0xE8, 0xD6, 255))
+    mask = Image.new("L", (1024, 512), 0)
+    mk = ImageDraw.Draw(mask)
+    f = illum / 100
+    t = mr * (2 * f - 1)
+    if age < synodic / 2:
+        mk.ellipse([mcx - mr, mcy - mr, mcx - t, mcy + mr], fill=255)
+    else:
+        mk.ellipse([mcx + t, mcy - mr, mcx + mr, mcy + mr], fill=255)
+    moon.paste((0, 0, 0, 0), (0, 0), mask)
+    img.alpha_composite(moon)
+    d.ellipse([mcx - mr, mcy - mr, mcx + mr, mcy + mr],
+              outline=(0xCF, 0xC8, 0xB4, 255), width=4)
+    text_x = int(1024 * 0.48)
+    text_c(d, text_x, int(512 * 0.34), name, font(51, bold=True), INK,
+           anchor="ls")
+    text_c(d, text_x, int(512 * 0.56), f"{illum}% lit tonight", font(49),
+           INK2, anchor="ls")
+    text_c(d, text_x, int(512 * 0.76), f"Age {age:.1f} days", font(49), INK2,
+           anchor="ls")
+    save(img, "preview_moon_phase_pro.png")
+
+
 def main():
     line_clock()
     date_day()
@@ -1880,6 +2701,12 @@ def main():
     nothing_clipboard()
     nothing_countdown()
     nothing_fidget()
+    nothing_red_dot_clock()
+    nothing_red_outline_date()
+    nothing_red_analog()
+    nothing_red_battery()
+    nothing_red_steps()
+    nothing_red_weather()
     music_spotify()
     music_yt()
     music_minimal()
@@ -1914,12 +2741,35 @@ def main():
     digital_metal_3d()
     digital_clay_3d()
     digital_minimal_3d()
+    digital_aurora_3d()
+    digital_gold_3d()
+    digital_outline_neon_3d()
+    digital_wood_3d()
+    analog_roman_3d()
+    analog_sunset_3d()
     ram_memory()
     network_speed()
     data_usage()
     volume_control()
     sketch_checklist()
-    print("done: 71 previews")
+    aod_digital_clock()
+    aod_analog_clock()
+    aod_date_clock()
+    aod_music()
+    aod_battery()
+    aod_notes()
+    aod_moon_ring()
+    aod_blob_analog()
+    aod_bold_condensed_date()
+    aod_playful_handdrawn()
+    aod_serif_stacked()
+    aod_chunky_numerals()
+    aod_binary_clock()
+    aod_word_clock()
+    aod_edge_clock()
+    sunrise_sunset()
+    moon_phase_pro()
+    print("done: 100 previews")
 
 
 if __name__ == "__main__":

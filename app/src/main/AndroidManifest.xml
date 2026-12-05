@@ -5,18 +5,18 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
-    <!-- Music: read audio files from MediaStore. -->
-    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
 
     <!-- Per-minute clock tick via AlarmManager (exact when the user allows it). -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
-    <!-- Foreground services: music playback + step counting. -->
+    <!-- Foreground services: step counting. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
@@ -40,6 +40,9 @@
     <uses-feature
         android:name="android.hardware.camera.flash"
         android:required="false" />
+
+    <!-- Wallpaper gallery: WallpaperManager.setBitmap needs this. -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
 
     <!-- Re-arm the clock tick after a reboot. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -72,6 +75,16 @@
             android:theme="@style/Theme.WidgetHub" />
 
         <activity
+            android:name=".QuickDialConfigActivity"
+            android:exported="true"
+            android:theme="@style/Theme.WidgetHub" />
+
+        <activity
+            android:name=".HabitConfigActivity"
+            android:exported="true"
+            android:theme="@style/Theme.WidgetHub" />
+
+        <activity
             android:name=".NotesEditActivity"
             android:exported="false"
             android:theme="@style/Theme.WidgetHub" />
@@ -88,11 +101,6 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
-
-        <service
-            android:name=".MusicPlaybackService"
-            android:exported="false"
-            android:foregroundServiceType="mediaPlayback" />
 
         <service
             android:name=".StepCounterService"
@@ -127,18 +135,6 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info_line_clock" />
-        </receiver>
-
-        <receiver
-            android:name=".widgets.DigitalClockWidget"
-            android:exported="true"
-            android:label="@string/widget_digital_clock_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_info_digital_clock" />
         </receiver>
 
         <receiver
@@ -290,6 +286,138 @@
         </receiver>
 
         <receiver
+            android:name=".widgets.PixelSignatureBlueWidget"
+            android:exported="true"
+            android:label="@string/widget_pixel_sig_blue_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_pixel_sig_blue" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.PixelSignaturePinkWidget"
+            android:exported="true"
+            android:label="@string/widget_pixel_sig_pink_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_pixel_sig_pink" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.PixelSignatureWhiteWidget"
+            android:exported="true"
+            android:label="@string/widget_pixel_sig_white_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_pixel_sig_white" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.PixelSignatureMintWidget"
+            android:exported="true"
+            android:label="@string/widget_pixel_sig_mint_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_pixel_sig_mint" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.ActivityWidget"
+            android:exported="true"
+            android:label="@string/widget_activity_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_activity" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.RetroPixelClockWidget"
+            android:exported="true"
+            android:label="@string/widget_retro_pixel_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_retro_pixel" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.WaterIntakeWidget"
+            android:exported="true"
+            android:label="@string/widget_water_intake_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_water_intake" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.ScreenTimeWidget"
+            android:exported="true"
+            android:label="@string/widget_screen_time_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_screen_time" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.QuickDialWidget"
+            android:exported="true"
+            android:label="@string/widget_quick_dial_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_quick_dial" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.TodayScheduleWidget"
+            android:exported="true"
+            android:label="@string/widget_today_schedule_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_today_schedule" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.HabitStreakWidget"
+            android:exported="true"
+            android:label="@string/widget_habit_streak_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_habit_streak" />
+        </receiver>
+
+        <receiver
             android:name=".widgets.AnalogWhiteWidget"
             android:exported="true"
             android:label="@string/widget_analog_white_label">
@@ -335,18 +463,6 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info_analog_scalloped_mint" />
-        </receiver>
-
-        <receiver
-            android:name=".widgets.DigitalDateWidget"
-            android:exported="true"
-            android:label="@string/widget_digital_date_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_info_digital_date" />
         </receiver>
 
         <receiver

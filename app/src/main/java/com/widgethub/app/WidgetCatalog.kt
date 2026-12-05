@@ -41,6 +41,7 @@ import com.widgethub.app.widgets.PixelSignaturePinkWidget
 import com.widgethub.app.widgets.PixelSignatureWhiteWidget
 import com.widgethub.app.widgets.PixelSignatureWidget
 import com.widgethub.app.widgets.QuickDialWidget
+import com.widgethub.app.widgets.RetroPixelClockWidget
 import com.widgethub.app.widgets.ScreenTimeWidget
 import com.widgethub.app.widgets.SearchWidget
 import com.widgethub.app.widgets.ShortcutsWidget

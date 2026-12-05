@@ -17,12 +17,20 @@ import com.widgethub.app.widgets.AnalogWhiteWidget
 import com.widgethub.app.widgets.BatteryWidget
 import com.widgethub.app.widgets.CalendarWidget
 import com.widgethub.app.widgets.CountdownWidget
+import com.widgethub.app.widgets.DataUsageWidget
 import com.widgethub.app.widgets.DateDayWidget
+import com.widgethub.app.widgets.Digital3DBlockWidget
+import com.widgethub.app.widgets.DigitalClay3DWidget
+import com.widgethub.app.widgets.DigitalGlass3DWidget
+import com.widgethub.app.widgets.DigitalMetal3DWidget
+import com.widgethub.app.widgets.DigitalMinimal3DWidget
+import com.widgethub.app.widgets.DigitalNeon3DWidget
 import com.widgethub.app.widgets.HabitStreakWidget
 import com.widgethub.app.widgets.LineClockWidget
 import com.widgethub.app.widgets.MinimalMusicWidget
 import com.widgethub.app.widgets.MoonPhaseWidget
 import com.widgethub.app.widgets.MusicWidget
+import com.widgethub.app.widgets.NetworkSpeedWidget
 import com.widgethub.app.widgets.PhotoFrameWidget
 import com.widgethub.app.widgets.NotesWidget
 import com.widgethub.app.widgets.NothingClipboardWidget
@@ -45,17 +53,20 @@ import com.widgethub.app.widgets.RetroPixelClockWidget
 import com.widgethub.app.widgets.ScreenTimeWidget
 import com.widgethub.app.widgets.SearchWidget
 import com.widgethub.app.widgets.ShortcutsWidget
+import com.widgethub.app.widgets.SketchChecklistWidget
 import com.widgethub.app.widgets.SoundModeWidget
 import com.widgethub.app.widgets.SpotifyMusicWidget
 import com.widgethub.app.widgets.StorageWidget
 import com.widgethub.app.widgets.StopwatchWidget
 import com.widgethub.app.widgets.StepsWidget
 import com.widgethub.app.widgets.QuickNoteWidget
+import com.widgethub.app.widgets.RamMemoryWidget
 import com.widgethub.app.widgets.TimerWidget
 import com.widgethub.app.widgets.TodayAlarmWidget
 import com.widgethub.app.widgets.TodayScheduleWidget
 import com.widgethub.app.widgets.ToolsClipboardWidget
 import com.widgethub.app.widgets.TorchWidget
+import com.widgethub.app.widgets.VolumeControlWidget
 import com.widgethub.app.widgets.WaterIntakeWidget
 import com.widgethub.app.widgets.WeatherWidget
 import com.widgethub.app.widgets.WifiToggleWidget
@@ -190,7 +201,7 @@ enum class Category(val label: String) {
 }
 
 /**
- * The 60 widgets, in catalogue order. Preview drawables live in
+ * The 71 widgets, in catalogue order. Preview drawables live in
  * res/drawable and are generated from the same drawing code / layout
  * values as the live widget, so the preview in the picker and the widget
  * on the home screen look the same. See tools/gen_previews.py.
@@ -198,7 +209,7 @@ enum class Category(val label: String) {
 object WidgetCatalog {
 
     val all: List<WidgetInfo> = listOf(
-        // ---------------------------------------------------------- Clocks (14)
+        // ---------------------------------------------------------- Clocks (20)
         WidgetInfo(
             id = "line_clock",
             name = "Line Clock",
@@ -326,6 +337,66 @@ object WidgetCatalog {
             category = Category.CLOCK,
             previewRes = R.drawable.preview_clock_analog_date,
             providerClass = AnalogDateWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "digital_3d_block",
+            name = "3D Block Digital",
+            description = "Chunky white digits extruded off dark slate blocks — real depth you can see from the front.",
+            sizeLabel = "2 × 2",
+            category = Category.CLOCK,
+            previewRes = R.drawable.preview_digital_3d_block,
+            providerClass = Digital3DBlockWidget::class.java,
+            rating = 4.9f,
+        ),
+        WidgetInfo(
+            id = "digital_neon_3d",
+            name = "Neon 3D Digital",
+            description = "Hot-pink neon digits with a glow halo and magenta extrusion — bright, even on dark wallpapers.",
+            sizeLabel = "2 × 2",
+            category = Category.CLOCK,
+            previewRes = R.drawable.preview_digital_neon_3d,
+            providerClass = DigitalNeon3DWidget::class.java,
+            rating = 4.8f,
+        ),
+        WidgetInfo(
+            id = "digital_glass_3d",
+            name = "Glass 3D Digital",
+            description = "Frosted glass panel with raised glossy digits and the date — the premium glass look, 4 wide.",
+            sizeLabel = "4 × 2",
+            category = Category.CLOCK,
+            previewRes = R.drawable.preview_digital_glass_3d,
+            providerClass = DigitalGlass3DWidget::class.java,
+            rating = 4.9f,
+        ),
+        WidgetInfo(
+            id = "digital_metal_3d",
+            name = "Metal 3D Digital",
+            description = "Brushed-metal digits with a silver gradient, white top bevel and dark-steel extrusion.",
+            sizeLabel = "2 × 2",
+            category = Category.CLOCK,
+            previewRes = R.drawable.preview_digital_metal_3d,
+            providerClass = DigitalMetal3DWidget::class.java,
+            rating = 4.7f,
+        ),
+        WidgetInfo(
+            id = "digital_clay_3d",
+            name = "Clay 3D Digital",
+            description = "Soft pastel clay digits — puffy, rounded, with a big soft shadow. Cute and clearly 3D.",
+            sizeLabel = "2 × 2",
+            category = Category.CLOCK,
+            previewRes = R.drawable.preview_digital_clay_3d,
+            providerClass = DigitalClay3DWidget::class.java,
+            rating = 4.8f,
+        ),
+        WidgetInfo(
+            id = "digital_minimal_3d",
+            name = "Minimal 3D Digital",
+            description = "Thin digits with one long soft shadow stretching down-right — minimal, but the depth is obvious.",
+            sizeLabel = "2 × 2",
+            category = Category.CLOCK,
+            previewRes = R.drawable.preview_digital_minimal_3d,
+            providerClass = DigitalMinimal3DWidget::class.java,
+            rating = 4.6f,
         ),
         // --------------------------------------------------------- Weather (3)
         WidgetInfo(
@@ -516,7 +587,7 @@ object WidgetCatalog {
             providerClass = VinylMusicWidget::class.java,
             permissions = MUSIC_CONTROL_PERMISSIONS,
         ),
-        // ------------------------------------------------------------- More (19)
+        // ------------------------------------------------------------- More (24)
         WidgetInfo(
             id = "search_bar",
             name = "Search Bar",
@@ -552,6 +623,16 @@ object WidgetCatalog {
             category = Category.MORE,
             previewRes = R.drawable.preview_tools_checklist,
             providerClass = ChecklistWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "sketch_checklist",
+            name = "Sketch Checklist",
+            description = "The same three tickable items, hand-drawn: pencil paper, wobbly borders, sketchy tick boxes. Tapping a row really ticks it.",
+            sizeLabel = "2 × 2",
+            category = Category.MORE,
+            previewRes = R.drawable.preview_sketch_checklist,
+            providerClass = SketchChecklistWidget::class.java,
+            rating = 4.7f,
         ),
         WidgetInfo(
             id = "calculator",
@@ -666,6 +747,42 @@ object WidgetCatalog {
             category = Category.MORE,
             previewRes = R.drawable.preview_storage,
             providerClass = StorageWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "ram_memory",
+            name = "RAM / Memory",
+            description = "Real RAM use from the phone — used / total and free, in a 3D ring. Tap opens app settings.",
+            sizeLabel = "2 × 2",
+            category = Category.MORE,
+            previewRes = R.drawable.preview_ram_memory,
+            providerClass = RamMemoryWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "network_speed",
+            name = "Network Speed",
+            description = "Live download / upload speed from the phone's traffic counters. Tap to re-sample now.",
+            sizeLabel = "2 × 2",
+            category = Category.MORE,
+            previewRes = R.drawable.preview_network_speed,
+            providerClass = NetworkSpeedWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "data_usage",
+            name = "Data Usage",
+            description = "Mobile + Wi-Fi data used today, from the phone's traffic counters. Tap opens data-usage settings.",
+            sizeLabel = "2 × 2",
+            category = Category.MORE,
+            previewRes = R.drawable.preview_data_usage,
+            providerClass = DataUsageWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "volume_control",
+            name = "Volume Control",
+            description = "Real media volume with − / + keys that adjust it for real. Tap the body for the system volume panel.",
+            sizeLabel = "2 × 2",
+            category = Category.MORE,
+            previewRes = R.drawable.preview_volume_control,
+            providerClass = VolumeControlWidget::class.java,
         ),
         WidgetInfo(
             id = "photo_frame",

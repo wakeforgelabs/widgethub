@@ -26,6 +26,16 @@ import com.widgethub.app.widgets.ActivityWidget
 import com.widgethub.app.widgets.RetroPixelClockWidget
 import com.widgethub.app.widgets.PixelSignatureWidget
 import com.widgethub.app.widgets.TodayAlarmWidget
+import com.widgethub.app.widgets.Digital3DBlockWidget
+import com.widgethub.app.widgets.DigitalNeon3DWidget
+import com.widgethub.app.widgets.DigitalGlass3DWidget
+import com.widgethub.app.widgets.DigitalMetal3DWidget
+import com.widgethub.app.widgets.DigitalClay3DWidget
+import com.widgethub.app.widgets.DigitalMinimal3DWidget
+import com.widgethub.app.widgets.RamMemoryWidget
+import com.widgethub.app.widgets.NetworkSpeedWidget
+import com.widgethub.app.widgets.DataUsageWidget
+import com.widgethub.app.widgets.VolumeControlWidget
 
 /**
  * Receives the per-minute AlarmManager tick plus system time/date changes,
@@ -62,6 +72,16 @@ class ClockTickReceiver : BroadcastReceiver() {
         AnalogScallopedDarkWidget.refresh(context)
         AnalogScallopedMintWidget.refresh(context)
         AnalogDateWidget.refresh(context)
+        Digital3DBlockWidget.refresh(context)
+        DigitalNeon3DWidget.refresh(context)
+        DigitalGlass3DWidget.refresh(context)
+        DigitalMetal3DWidget.refresh(context)
+        DigitalClay3DWidget.refresh(context)
+        DigitalMinimal3DWidget.refresh(context)
+        RamMemoryWidget.refresh(context)
+        NetworkSpeedWidget.refresh(context)
+        DataUsageWidget.refresh(context)
+        VolumeControlWidget.refresh(context)
         NothingDotClockWidget.refresh(context)
         NothingWorldClockWidget.refresh(context)
         NothingCountdownWidget.refresh(context)

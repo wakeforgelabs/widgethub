@@ -53,12 +53,19 @@ object WidgetHubPrefs {
 
     // Quick Dial (v1.2): contact picked in the config activity (per widget id).
     // Per-widget display style: "3d" (depth/shadow, default), "simple", "minimal".
+    // v1.3: "sketch" (hand-drawn paper) — the default for the Notes family.
     const val STYLE_3D = "3d"
     const val STYLE_SIMPLE = "simple"
     const val STYLE_MINIMAL = "minimal"
+    const val STYLE_SKETCH = "sketch"
     fun widgetStyleKey(widgetId: String) = "widget_style_$widgetId"
     fun widgetStyle(context: Context, widgetId: String): String =
         prefs(context).getString(widgetStyleKey(widgetId), STYLE_3D) ?: STYLE_3D
+    fun widgetStyle(context: Context, widgetId: String, default: String): String =
+        prefs(context).getString(widgetStyleKey(widgetId), default) ?: default
+    // Notes / Quick Note / Sketch Checklist default to the Sketch style.
+    fun notesStyle(context: Context, widgetId: String): String =
+        widgetStyle(context, widgetId, STYLE_SKETCH)
     fun setWidgetStyle(context: Context, widgetId: String, style: String) =
         prefs(context).edit { putString(widgetStyleKey(widgetId), style) }
 
@@ -99,6 +106,16 @@ object WidgetHubPrefs {
     const val KEY_TIMER_RUNNING = "timer_running"
     const val KEY_TIMER_REMAIN = "timer_remain_ms"
     const val KEY_LAST_CLIP = "last_clipboard"
+
+    // v1.3 tools: network-speed sampling (TrafficStats deltas), data-usage
+    // daily baseline (TrafficStats counts since boot), sketch-checklist done.
+    const val KEY_NET_LAST_RX = "net_last_rx"
+    const val KEY_NET_LAST_TX = "net_last_tx"
+    const val KEY_NET_LAST_TIME = "net_last_time_ms"
+    const val KEY_DATA_DATE = "data_usage_date" // yyyy-MM-dd of the baseline
+    const val KEY_DATA_BASE_MOBILE = "data_base_mobile"
+    const val KEY_DATA_BASE_TOTAL = "data_base_total"
+    const val KEY_SKETCH_CHECK_DONE = "sketch_checklist_done" // "000"
 
     // WidgetHub's own widgets (v1.1): photo frame index, daily quote day.
     const val KEY_PHOTO_INDEX = "photo_frame_index"

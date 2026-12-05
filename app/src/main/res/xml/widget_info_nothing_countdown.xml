@@ -8,6 +8,6 @@
     android:initialLayout="@layout/widget_nothing_countdown"
     android:previewImage="@drawable/preview_nothing_countdown"
     android:resizeMode="horizontal|vertical"
-    android:widgetCategory="home_screen"
+    android:widgetCategory="home_screen|keyguard"
     android:description="@string/widget_nothing_countdown_label"
     android:configure="com.widgethub.app.CountdownConfigActivity"/>

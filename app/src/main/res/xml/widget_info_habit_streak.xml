@@ -9,6 +9,6 @@
     android:previewImage="@drawable/preview_habit_streak"
     android:configure="com.widgethub.app.HabitConfigActivity"
     android:resizeMode="horizontal|vertical"
-    android:widgetCategory="home_screen"
+    android:widgetCategory="home_screen|keyguard"
     android:description="@string/widget_habit_streak_label"
     />

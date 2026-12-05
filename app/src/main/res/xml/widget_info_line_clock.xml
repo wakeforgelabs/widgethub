@@ -8,6 +8,6 @@
     android:initialLayout="@layout/widget_line_clock"
     android:previewImage="@drawable/preview_clock_line"
     android:resizeMode="horizontal|vertical"
-    android:widgetCategory="home_screen"
+    android:widgetCategory="home_screen|keyguard"
     android:description="@string/widget_line_clock_label"
     />

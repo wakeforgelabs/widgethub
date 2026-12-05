@@ -8,6 +8,6 @@
     android:initialLayout="@layout/widget_music_yt"
     android:previewImage="@drawable/preview_music_yt"
     android:resizeMode="horizontal|vertical"
-    android:widgetCategory="home_screen"
+    android:widgetCategory="home_screen|keyguard"
     android:description="@string/widget_music_yt_label"
     />

@@ -8,6 +8,6 @@
     android:initialLayout="@layout/widget_notes"
     android:previewImage="@drawable/preview_notes_todo"
     android:resizeMode="horizontal|vertical"
-    android:widgetCategory="home_screen"
+    android:widgetCategory="home_screen|keyguard"
     android:description="@string/widget_notes_label"
     />

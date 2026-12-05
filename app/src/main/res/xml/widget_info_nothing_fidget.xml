@@ -8,6 +8,6 @@
     android:initialLayout="@layout/widget_nothing_fidget"
     android:previewImage="@drawable/preview_nothing_fidget"
     android:resizeMode="horizontal|vertical"
-    android:widgetCategory="home_screen"
+    android:widgetCategory="home_screen|keyguard"
     android:description="@string/widget_nothing_fidget_label"
     />

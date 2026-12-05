@@ -3,7 +3,6 @@ package com.widgethub.app.widgets
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
-import android.util.TypedValue
 import android.widget.RemoteViews
 import com.widgethub.app.R
 import com.widgethub.app.WeatherRepository
@@ -11,7 +10,11 @@ import com.widgethub.app.WidgetHubPrefs
 import com.widgethub.app.WidgetUpdateScheduler
 import kotlin.math.roundToInt
 
-/** 5. Wind Compass Minimal — 2×2. Compass with a wind needle + speed/direction.
+/** 5. Wind Compass — 2×2. Bold frosted compass with a filled-arrow needle
+ *  + speed/direction. v1.2 FIX: the old layout used a 0dp + weight
+ *  ImageView that collapsed to 0 on some launchers, and the old face was
+ *  thin black lines on transparent — invisible on busy wallpapers. Now
+ *  the whole widget is ONE bitmap on ONE full-size ImageView.
  *  Live from Open-Meteo, sample fallback labelled as sample when offline. */
 class WindCompassWidget : AppWidgetProvider() {
 
@@ -34,10 +37,6 @@ class WindCompassWidget : AppWidgetProvider() {
             val weather = WeatherRepository.cached(context)
             val accent = WidgetHubPrefs.accent(context)
             val views = RemoteViews(context.packageName, R.layout.widget_wind_compass)
-            val bitmap = WidgetUtils.drawCompass(
-                context, 512, weather.windDirDeg.toFloat(), accent,
-            )
-            views.setImageViewBitmap(R.id.compass_face, bitmap)
             val point = WeatherRepository.windCompassPoint(weather.windDirDeg)
             val speedText = "${weather.windSpeedKmh.roundToInt()} km/h"
             val dirText = if (weather.isSample) {
@@ -45,18 +44,12 @@ class WindCompassWidget : AppWidgetProvider() {
             } else {
                 "Wind $point · ${weather.windDirDeg.roundToInt()}°"
             }
-            views.setTextViewText(R.id.wind_speed_text, speedText)
-            views.setTextViewText(R.id.wind_dir_text, dirText)
-            views.setTextColor(R.id.wind_speed_text, WidgetUtils.inkColor())
-            views.setTextColor(R.id.wind_dir_text, WidgetUtils.inkSecondary())
-            views.setTextViewTextSize(
-                R.id.wind_speed_text, TypedValue.COMPLEX_UNIT_SP,
-                WidgetUtils.scaledSp(context, 20f),
+            // One bitmap, whole widget — no weight-based views to collapse.
+            val bitmap = WidgetUtils.drawWindCompassFull(
+                context, 512, 512, weather.windDirDeg.toFloat(), accent,
+                speedText, dirText,
             )
-            views.setTextViewTextSize(
-                R.id.wind_dir_text, TypedValue.COMPLEX_UNIT_SP,
-                WidgetUtils.scaledSp(context, 13f),
-            )
+            views.setImageViewBitmap(R.id.compass_full, bitmap)
             views.setOnClickPendingIntent(
                 R.id.widget_root,
                 WidgetUtils.openAppTabPendingIntent(context, "settings"),

@@ -11,10 +11,12 @@ import com.widgethub.app.R
 
 /**
  * Music 11. YT Music style — 4×2. Big thumbnail banner, song + artist,
- * progress, prev / play / next / stop. Red (#FF0000) accent.
+ * progress, prev / BIG play-pause / next / stop. Red (#FF0000) accent.
  * STYLE ONLY — same honest limit as the Spotify-style widget: it controls
- * WidgetHub's own player (or the active external session), it is not the
- * YouTube Music app and cannot browse its library.
+ * whatever is ALREADY playing in another app via notification access
+ * (MediaControlService); it is not the YouTube Music app and cannot
+ * browse its library. When nothing is playing, tapping the widget opens
+ * the phone's local music app. WidgetHub plays nothing itself any more.
  */
 class YtMusicWidget : AppWidgetProvider() {
 
@@ -37,8 +39,8 @@ class YtMusicWidget : AppWidgetProvider() {
         fun refresh(context: Context) {
             val state = WidgetUtils.musicUiState(context)
             val views = RemoteViews(context.packageName, R.layout.widget_music_yt)
-            val art = state.art?.let { WidgetUtils.centerCrop(it, 512, 200) }
-                ?: WidgetUtils.drawAlbumPlaceholder(context, 512, 200, RED)
+            val art = state.art?.let { WidgetUtils.centerCrop(it, 512, 220) }
+                ?: WidgetUtils.drawAlbumPlaceholder(context, 512, 220, RED)
             views.setImageViewBitmap(R.id.banner_art, art)
             views.setTextViewText(R.id.song_title, state.title)
             views.setTextViewText(R.id.song_artist, state.artist)
@@ -60,10 +62,19 @@ class YtMusicWidget : AppWidgetProvider() {
                 if (state.isPlaying) R.drawable.ic_pause_white else R.drawable.ic_play_white,
             )
             SpotifyMusicWidget.wireButtons(context, views, YtMusicWidget::class.java, 221)
-            views.setOnClickPendingIntent(
-                R.id.song_title,
-                WidgetUtils.openAppTabPendingIntent(context, "music"),
-            )
+            // Empty state: tapping the widget body opens the phone's music
+            // app. While a session is playing, the title opens the Music tab.
+            if (!state.hasSongs) {
+                views.setOnClickPendingIntent(
+                    R.id.widget_root,
+                    WidgetUtils.openMusicAppPendingIntent(context, 229),
+                )
+            } else {
+                views.setOnClickPendingIntent(
+                    R.id.song_title,
+                    WidgetUtils.openAppTabPendingIntent(context, "music"),
+                )
+            }
             WidgetUtils.updateAll(context, YtMusicWidget::class.java, views)
         }
     }

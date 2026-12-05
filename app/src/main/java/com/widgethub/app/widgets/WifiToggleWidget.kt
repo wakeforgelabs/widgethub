@@ -13,6 +13,7 @@ import android.provider.Settings
 import android.util.TypedValue
 import android.widget.RemoteViews
 import com.widgethub.app.R
+import com.widgethub.app.WidgetHubPrefs
 
 /**
  * Tools 5. Wi-Fi — 2×1. Shows the real Wi-Fi state (Off / On / Connected).
@@ -46,11 +47,22 @@ class WifiToggleWidget : AppWidgetProvider() {
 
         fun refresh(context: Context) {
             val views = RemoteViews(context.packageName, R.layout.widget_wifi)
-            views.setTextViewText(R.id.wifi_state, state(context))
+            val stateText = state(context)
+            views.setTextViewText(R.id.wifi_state, stateText)
             views.setTextColor(R.id.wifi_state, WidgetUtils.inkColor())
             views.setTextViewTextSize(
                 R.id.wifi_state, TypedValue.COMPLEX_UNIT_SP,
-                WidgetUtils.scaledSp(context, 14f),
+                WidgetUtils.scaledSp(context, 15f),
+            )
+            // Raised glossy disc: orange when Wi-Fi is on, grey when off.
+            val on = stateText != "Wi-Fi off"
+            views.setImageViewBitmap(
+                R.id.wifi_disc,
+                WidgetUtils.drawGlossyButton(
+                    256,
+                    if (on) WidgetHubPrefs.accent(context)
+                    else android.graphics.Color.parseColor("#BDBDBD"),
+                ),
             )
             val panelIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 Intent(Settings.Panel.ACTION_WIFI)

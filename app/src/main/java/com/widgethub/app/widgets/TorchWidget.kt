@@ -86,6 +86,18 @@ class TorchWidget : AppWidgetProvider() {
                 R.id.torch_icon,
                 if (on) R.drawable.ic_flashlight_on else R.drawable.ic_flashlight,
             )
+            // Raised glossy disc behind the bolt: dark when ON (the orange
+            // bolt pops on it), grey when OFF. The bolt icon itself is
+            // orange when on, dark when off — so the disc must contrast
+            // with it, not match it.
+            views.setImageViewBitmap(
+                R.id.torch_disc,
+                WidgetUtils.drawGlossyButton(
+                    256,
+                    if (on) android.graphics.Color.parseColor("#222222")
+                    else android.graphics.Color.parseColor("#BDBDBD"),
+                ),
+            )
             views.setTextViewText(
                 R.id.torch_state,
                 when {
@@ -97,7 +109,7 @@ class TorchWidget : AppWidgetProvider() {
             views.setTextColor(R.id.torch_state, WidgetUtils.inkColor())
             views.setTextViewTextSize(
                 R.id.torch_state, TypedValue.COMPLEX_UNIT_SP,
-                WidgetUtils.scaledSp(context, 14f),
+                WidgetUtils.scaledSp(context, 15f),
             )
             if (hasPermission(context)) {
                 views.setOnClickPendingIntent(

@@ -13,7 +13,9 @@ import com.widgethub.app.WidgetHubPrefs
  * Music 14. Vinyl / disc player — 2×2. A round vinyl disc (grooves, centre
  * label from the album art or the accent colour), song + artist below,
  * prev / play / next / stop. The disc is a still image — a home-screen
- * widget cannot animate, so it does not spin.
+ * widget cannot animate, so it does not spin. External-only: controls the
+ * active session via MediaControlService; when nothing is playing,
+ * tapping the widget opens the phone's music app.
  */
 class VinylMusicWidget : AppWidgetProvider() {
 
@@ -54,10 +56,19 @@ class VinylMusicWidget : AppWidgetProvider() {
                 if (state.isPlaying) R.drawable.ic_pause else R.drawable.ic_play,
             )
             SpotifyMusicWidget.wireButtons(context, views, VinylMusicWidget::class.java, 251)
-            views.setOnClickPendingIntent(
-                R.id.song_title,
-                WidgetUtils.openAppTabPendingIntent(context, "music"),
-            )
+            // Empty state: tapping the widget opens the phone's music app.
+            // While a session is playing, the title opens the Music tab.
+            if (!state.hasSongs) {
+                views.setOnClickPendingIntent(
+                    R.id.song_title,
+                    WidgetUtils.openMusicAppPendingIntent(context, 259),
+                )
+            } else {
+                views.setOnClickPendingIntent(
+                    R.id.song_title,
+                    WidgetUtils.openAppTabPendingIntent(context, "music"),
+                )
+            }
             WidgetUtils.updateAll(context, VinylMusicWidget::class.java, views)
         }
     }

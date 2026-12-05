@@ -118,15 +118,24 @@ object WidgetUtils {
      *  the app comes back to the foreground). */
     fun refreshAll(context: Context) {
         LineClockWidget.refresh(context)
-        DigitalClockWidget.refresh(context)
         DateDayWidget.refresh(context)
         PixelSignatureWidget.refresh(context)
         PixelOutlineWidget.refresh(context)
+        PixelSignatureBlueWidget.refresh(context)
+        PixelSignaturePinkWidget.refresh(context)
+        PixelSignatureWhiteWidget.refresh(context)
+        PixelSignatureMintWidget.refresh(context)
+        ActivityWidget.refresh(context)
+        RetroPixelClockWidget.refresh(context)
+        WaterIntakeWidget.refresh(context)
+        ScreenTimeWidget.refresh(context)
+        QuickDialWidget.refresh(context)
+        TodayScheduleWidget.refresh(context)
+        HabitStreakWidget.refresh(context)
         AnalogWhiteWidget.refresh(context)
         AnalogDarkWidget.refresh(context)
         AnalogScallopedDarkWidget.refresh(context)
         AnalogScallopedMintWidget.refresh(context)
-        DigitalDateWidget.refresh(context)
         AnalogDateWidget.refresh(context)
         NothingDotClockWidget.refresh(context)
         NothingCpuWidget.refresh(context)
@@ -453,8 +462,22 @@ fun drawPixelOutlineDigital(context: Context, sizePx: Int, accent: Int): Bitmap 
     return bitmap
 }
 
-/** Minimal compass: thin circle, N/E/S/W letters, wind needle pointing where
- *  the wind is blowing TO (direction the wind comes from + 180). */
+/**
+     * BOLD compass (v1.2 redo - the old one was invisible on the home
+     * screen). Two real bugs fixed:
+     *  1. The old face was thin black strokes on a transparent bitmap - no
+     *     fill, no contrast - so on a busy or dark wallpaper it vanished.
+     *     The new face has a frosted white filled circle behind it
+     *     (semi-transparent white, so the wallpaper still shows through
+     *     faintly), a thick ring, big bold N/E/S/W, degree tick marks, and
+     *     a thick needle with a FILLED triangle arrowhead.
+     *  2. The old layout used a 0dp + layout_weight ImageView, which
+     *     collapses to 0 size on some launchers - only the two TextViews
+     *     below it ever showed. The new layout is ONE full-size ImageView
+     *     (see drawWindCompassFull): face + speed + direction are all drawn
+     *     on a single bitmap, so there is nothing to collapse or squeeze.
+     * Needle points where the wind blows TO (from-direction + 180).
+     */
     fun drawCompass(context: Context, sizePx: Int, windFromDeg: Float, accent: Int): Bitmap {
         val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -463,18 +486,36 @@ fun drawPixelOutlineDigital(context: Context, sizePx: Int, accent: Int): Bitmap 
         val radius = sizePx * 0.42f
         val thin = sizePx * 0.012f
 
-        canvas.drawCircle(cx, cy, radius, paint(Color.BLACK, thin * 1.4f, Paint.Style.STROKE))
+        // Frosted face: translucent white fill + thick dark ring.
+        canvas.drawCircle(cx, cy, radius, paint(Color.parseColor("#E6FFFFFF"), 0f, Paint.Style.FILL))
+        canvas.drawCircle(cx, cy, radius, paint(Color.BLACK, thin * 2.6f, Paint.Style.STROKE))
+        // Inner hairline ring for depth.
+        canvas.drawCircle(cx, cy, radius * 0.86f, paint(Color.parseColor("#33000000"), thin * 0.8f, Paint.Style.STROKE))
 
+        // Degree tick marks: long at 0/90/180/270, short elsewhere.
+        for (i in 0 until 36) {
+            val angle = Math.toRadians((i * 10).toDouble())
+            val long = i % 9 == 0
+            val r1 = radius - if (long) sizePx * 0.075f else sizePx * 0.045f
+            val r2 = radius - sizePx * 0.012f
+            canvas.drawLine(
+                (cx + r1 * sin(angle)).toFloat(), (cy - r1 * cos(angle)).toFloat(),
+                (cx + r2 * sin(angle)).toFloat(), (cy - r2 * cos(angle)).toFloat(),
+                paint(Color.BLACK, if (long) thin * 1.8f else thin, Paint.Style.STROKE),
+            )
+        }
+
+        // Big bold N / E / S / W, inside the ring.
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.BLACK
-            textSize = sizePx * 0.085f
+            textSize = sizePx * 0.115f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
         val labels = listOf("N" to 0.0, "E" to 90.0, "S" to 180.0, "W" to 270.0)
         for ((label, deg) in labels) {
             val a = Math.toRadians(deg)
-            val r = radius + sizePx * 0.075f
+            val r = radius * 0.70f
             canvas.drawText(
                 label,
                 (cx + r * sin(a)).toFloat(),
@@ -483,28 +524,351 @@ fun drawPixelOutlineDigital(context: Context, sizePx: Int, accent: Int): Bitmap 
             )
         }
 
-        // Needle: points in the direction the wind blows towards.
+        // Needle: thick accent shaft + FILLED triangle arrowhead, pointing
+        // where the wind blows towards.
         val toDeg = (windFromDeg + 180f) % 360f
         val a = Math.toRadians(toDeg.toDouble())
-        val tipX = (cx + radius * 0.8f * sin(a)).toFloat()
-        val tipY = (cy - radius * 0.8f * cos(a)).toFloat()
-        val tailX = (cx - radius * 0.35f * sin(a)).toFloat()
-        val tailY = (cy + radius * 0.35f * cos(a)).toFloat()
-        canvas.drawLine(tipX, tipY, tailX, tailY, paint(accent, thin * 2.0f, Paint.Style.STROKE))
-        // Arrowhead.
-        val head = sizePx * 0.06f
-        val left = Math.toRadians(toDeg - 150.0)
-        val right = Math.toRadians(toDeg + 150.0)
-        canvas.drawLine(tipX, tipY, (tipX + head * sin(left)).toFloat(), (tipY - head * cos(left)).toFloat(), paint(accent, thin * 2.0f, Paint.Style.STROKE))
-        canvas.drawLine(tipX, tipY, (tipX + head * sin(right)).toFloat(), (tipY - head * cos(right)).toFloat(), paint(accent, thin * 2.0f, Paint.Style.STROKE))
-        canvas.drawCircle(cx, cy, thin * 1.6f, paint(Color.BLACK, 0f, Paint.Style.FILL))
+        val tipX = (cx + radius * 0.78f * sin(a)).toFloat()
+        val tipY = (cy - radius * 0.78f * cos(a)).toFloat()
+        val tailX = (cx - radius * 0.38f * sin(a)).toFloat()
+        val tailY = (cy + radius * 0.38f * cos(a)).toFloat()
+        canvas.drawLine(tipX, tipY, tailX, tailY, paint(accent, thin * 3.4f, Paint.Style.STROKE))
+        // Filled arrowhead: tip + two base corners perpendicular to the shaft.
+        val headLen = sizePx * 0.11f
+        val headHalf = sizePx * 0.045f
+        val perp = toDeg + 90.0
+        val pa = Math.toRadians(perp)
+        val backX = (tipX - headLen * sin(a)).toFloat()
+        val backY = (tipY + headLen * cos(a)).toFloat()
+        val path = android.graphics.Path().apply {
+            moveTo(tipX, tipY)
+            lineTo((backX + headHalf * sin(pa)).toFloat(), (backY - headHalf * cos(pa)).toFloat())
+            lineTo((backX - headHalf * sin(pa)).toFloat(), (backY + headHalf * cos(pa)).toFloat())
+            close()
+        }
+        canvas.drawPath(path, paint(accent, 0f, Paint.Style.FILL))
+        // Tail: small white dot at the back end.
+        canvas.drawCircle(tailX, tailY, thin * 1.8f, paint(Color.WHITE, 0f, Paint.Style.FILL))
+        canvas.drawCircle(tailX, tailY, thin * 1.8f, paint(accent, thin * 0.9f, Paint.Style.STROKE))
+        // Big centre dot.
+        canvas.drawCircle(cx, cy, thin * 2.6f, paint(Color.BLACK, 0f, Paint.Style.FILL))
+        canvas.drawCircle(cx, cy, thin * 1.2f, paint(Color.WHITE, 0f, Paint.Style.FILL))
         return bitmap
+    }
+
+    /**
+     * Whole Wind Compass widget on ONE bitmap: bold face on top, speed and
+     * direction text below it - so the layout is a single full-size
+     * ImageView and nothing can collapse to 0 size (the v1.1 bug). The
+     * preview generator draws the same thing (tools/gen_previews.py).
+     */
+    fun drawWindCompassFull(
+        context: Context,
+        widthPx: Int,
+        heightPx: Int,
+        windFromDeg: Float,
+        accent: Int,
+        speedText: String,
+        dirText: String,
+    ): Bitmap {
+        val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        // Face occupies the top ~72%, text lines below.
+        val faceSize = minOf(minOf(widthPx, heightPx), (heightPx * 0.72f).toInt())
+        val face = drawCompass(context, faceSize, windFromDeg, accent)
+        val faceX = (widthPx - faceSize) / 2f
+        canvas.drawBitmap(face, faceX, 0f, null)
+        val speedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.BLACK
+            textSize = heightPx * 0.085f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        val dirPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#555555")
+            textSize = heightPx * 0.058f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText(speedText, widthPx / 2f, heightPx * 0.82f, speedPaint)
+        canvas.drawText(dirText, widthPx / 2f, heightPx * 0.93f, dirPaint)
+        return bitmap
+    }
+
+    /**
+     * Pixel Signature stacked digital (v1.2): huge bold HH over MM, drawn on
+     * a transparent bitmap so the wallpaper shows through — no box, no
+     * block. [fillColor] is the digit fill; [outlineColor] (optional) draws
+     * a stroke around each digit first (Crystal Blue = light-blue fill +
+     * white outline). Same constants as tools/gen_previews.py.
+     */
+    /**
+     * Retro 8-bit pixel clock — stacked HH over MM drawn as chunky SQUARE
+     * pixels from the same 5x7 DOT_FONT grid (Pixel Widgets retro pack
+     * style, research 2026-12-05). Amber phosphor on transparent, with a
+     * soft offset shadow so the blocks look raised. No box, no colon.
+     */
+    fun drawRetroPixelClock(sizePx: Int, pixelColor: Int): Bitmap {
+        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val now = Calendar.getInstance()
+        val hour = "%02d".format(now.get(Calendar.HOUR_OF_DAY))
+        val minute = "%02d".format(now.get(Calendar.MINUTE))
+        val pitch = sizePx * 0.062f
+        val dot = pitch * 0.82f
+        val half = dot / 2f
+        val lineW = 11f * pitch
+        val startX = (sizePx - lineW) / 2f
+        val topHour = sizePx * 0.06f
+        val topMinute = topHour + 7f * pitch + sizePx * 0.05f
+        fun drawLine(text: String, topY: Float, color: Int, dx: Float, dy: Float) {
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = color
+                style = Paint.Style.FILL
+            }
+            var x = startX + dx
+            for (ch in text) {
+                val glyph = DOT_FONT[ch] ?: DOT_FONT[' ']!!
+                for (row in 0 until 7) {
+                    for (col in 0 until 5) {
+                        if (glyph[row][col] == '1') {
+                            val cx = x + col * pitch
+                            val cy = topY + row * pitch + dy
+                            canvas.drawRect(cx - half, cy - half, cx + half, cy + half, paint)
+                        }
+                    }
+                }
+                x += 6f * pitch
+            }
+        }
+        val shadow = Color.argb(70, 0, 0, 0)
+        val dx = sizePx * 0.012f
+        val dy = sizePx * 0.014f
+        drawLine(hour, topHour, shadow, dx, dy)
+        drawLine(minute, topMinute, shadow, dx, dy)
+        drawLine(hour, topHour, pixelColor, 0f, 0f)
+        drawLine(minute, topMinute, pixelColor, 0f, 0f)
+        return bitmap
+    }
+
+    /**
+     * Pixel Signature stacked HH over MM digits. Style "3d" (default):
+     * soft drop shadow behind the digits + a faint top-light gloss so the
+     * digits look raised off the wallpaper; "simple": flat, no shadow or
+     * outline, slightly smaller with more whitespace; "minimal": flat,
+     * regular weight, smaller still, lots of whitespace. Transparent
+     * background in every style — the wallpaper always shows through.
+     */
+    fun drawPixelSignature(
+        context: Context,
+        sizePx: Int,
+        fillColor: Int,
+        outlineColor: Int? = null,
+        style: String = com.widgethub.app.WidgetHubPrefs.STYLE_3D,
+    ): Bitmap {
+        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val now = Calendar.getInstance()
+        val hour = "%02d".format(now.get(Calendar.HOUR_OF_DAY))
+        val minute = "%02d".format(now.get(Calendar.MINUTE))
+        val hourY = sizePx * 0.44f
+        val minuteY = sizePx * 0.86f
+        val cx = sizePx / 2f
+        val textSize = when (style) {
+            com.widgethub.app.WidgetHubPrefs.STYLE_SIMPLE -> sizePx * 0.38f
+            com.widgethub.app.WidgetHubPrefs.STYLE_MINIMAL -> sizePx * 0.34f
+            else -> sizePx * 0.40f
+        }
+        val weight = if (style == com.widgethub.app.WidgetHubPrefs.STYLE_MINIMAL) {
+            Typeface.NORMAL
+        } else {
+            Typeface.BOLD
+        }
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = fillColor
+            this.textSize = textSize
+            typeface = Typeface.create(Typeface.DEFAULT, weight)
+            textAlign = Paint.Align.CENTER
+        }
+        val is3d = style == com.widgethub.app.WidgetHubPrefs.STYLE_3D
+        if (is3d) {
+            // Soft drop shadow: same glyphs, dark, offset down-right.
+            val shadowPaint = Paint(textPaint).apply {
+                color = android.graphics.Color.argb(150, 0, 0, 0)
+            }
+            val dy = sizePx * 0.014f
+            val dx = sizePx * 0.006f
+            canvas.drawText(hour, cx + dx, hourY + dy, shadowPaint)
+            canvas.drawText(minute, cx + dx, minuteY + dy, shadowPaint)
+        }
+        if (outlineColor != null && style != com.widgethub.app.WidgetHubPrefs.STYLE_MINIMAL) {
+            val strokePaint = Paint(textPaint).apply {
+                color = outlineColor
+                style = Paint.Style.STROKE
+                strokeWidth = sizePx * 0.022f
+                strokeJoin = Paint.Join.ROUND
+            }
+            canvas.drawText(hour, cx, hourY, strokePaint)
+            canvas.drawText(minute, cx, minuteY, strokePaint)
+        }
+        canvas.drawText(hour, cx, hourY, textPaint)
+        canvas.drawText(minute, cx, minuteY, textPaint)
+        if (is3d) {
+            // Faint top-light gloss: same glyphs, white at low alpha,
+            // nudged up a hair so the tops catch light.
+            val glossPaint = Paint(textPaint).apply {
+                color = android.graphics.Color.argb(30, 255, 255, 255)
+            }
+            val gy = sizePx * 0.006f
+            canvas.drawText(hour, cx, hourY - gy, glossPaint)
+            canvas.drawText(minute, cx, minuteY - gy, glossPaint)
+        }
+        return bitmap
+    }
+
+    /**
+     * Bitmap size for a Nothing widget from the launcher's real widget
+     * options (minWidth/minHeight in dp) — so the black face fills the
+     * widget exactly instead of letterboxing (the v1.1 Nothing Music bug:
+     * a square bitmap in a wider-than-tall widget left transparent bands
+     * and the buttons landed outside the black block). Falls back to the
+     * given defaults when no options exist yet.
+     */
+    fun nothingWidgetSizePx(
+        context: Context,
+        appWidgetId: Int,
+        defaultWdp: Int,
+        defaultHdp: Int,
+    ): Pair<Int, Int> {
+        val manager = AppWidgetManager.getInstance(context)
+        val options = manager.getAppWidgetOptions(appWidgetId)
+        val density = context.resources.displayMetrics.density
+        val wDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, defaultWdp)
+        val hDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, defaultHdp)
+        val wPx = (wDp * density).toInt().coerceAtLeast(200)
+        val hPx = (hDp * density).toInt().coerceAtLeast(200)
+        return wPx to hPx
     }
 
     /**
      * Thin progress ring on a transparent bitmap.
      * @param fraction 0..1 filled portion (accent arc), the rest is a faint track.
      */
+    /**
+     * 3D donut ring: soft drop shadow behind the ring, a glossy highlight
+     * on the top-left of the progress arc, and a big centre value with a
+     * small sub-label — so ring widgets (Storage, Steps, Battery) look
+     * raised and premium instead of flat. Transparent background.
+     * Used colour = [usedColor] arc, rest = light track.
+     */
+    fun drawDonut3D(
+        sizePx: Int,
+        fraction: Float,
+        usedColor: Int,
+        trackColor: Int = Color.parseColor("#22000000"),
+        centerText: String,
+        centerSubtext: String = "",
+        accent: Int = usedColor,
+    ): Bitmap {
+        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val stroke = sizePx * 0.075f
+        val inset = stroke * 0.9f
+        val rect = RectF(inset, inset, sizePx - inset, sizePx - inset)
+        val shadowRect = RectF(inset, inset + sizePx * 0.012f, sizePx - inset, sizePx - inset + sizePx * 0.012f)
+        val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(70, 0, 0, 0)
+            style = Paint.Style.STROKE
+            this.strokeWidth = stroke
+            strokeCap = Paint.Cap.ROUND
+        }
+        // Soft drop shadow (whole ring, offset down a hair).
+        canvas.drawArc(shadowRect, 0f, 360f, false, shadowPaint)
+        // Track.
+        val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = trackColor
+            style = Paint.Style.STROKE
+            this.strokeWidth = stroke
+            strokeCap = Paint.Cap.ROUND
+        }
+        canvas.drawArc(rect, 0f, 360f, false, trackPaint)
+        // Used arc from 12 o'clock.
+        val clamped = fraction.coerceIn(0f, 1f)
+        if (clamped > 0f) {
+            val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = usedColor
+                style = Paint.Style.STROKE
+                this.strokeWidth = stroke
+                strokeCap = Paint.Cap.ROUND
+            }
+            canvas.drawArc(rect, -90f, 360f * clamped, false, arcPaint)
+            // Glossy highlight: thin white arc over the top of the used arc.
+            val glossPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(90, 255, 255, 255)
+                style = Paint.Style.STROKE
+                this.strokeWidth = stroke * 0.32f
+                strokeCap = Paint.Cap.ROUND
+            }
+            val glossRect = RectF(
+                rect.left, rect.top - stroke * 0.28f,
+                rect.right, rect.bottom - stroke * 0.28f,
+            )
+            canvas.drawArc(glossRect, -90f, (360f * clamped).coerceAtMost(120f), false, glossPaint)
+        }
+        // Centre value.
+        val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.BLACK
+            textSize = sizePx * 0.20f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#666666")
+            textSize = sizePx * 0.075f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+            textAlign = Paint.Align.CENTER
+        }
+        val cy = sizePx * (if (centerSubtext.isEmpty()) 0.57f else 0.52f)
+        canvas.drawText(centerText, sizePx / 2f, cy, valuePaint)
+        if (centerSubtext.isNotEmpty()) {
+            canvas.drawText(centerSubtext, sizePx / 2f, sizePx * 0.66f, subPaint)
+        }
+        return bitmap
+    }
+
+    /**
+     * Raised glossy circular button (e.g. music play/pause, torch):
+     * solid accent disc, soft shadow underneath, white gloss arc across
+     * the top — reads as a physical button, not a flat circle.
+     */
+    fun drawGlossyButton(sizePx: Int, accent: Int): Bitmap {
+        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val cx = sizePx / 2f
+        val cy = sizePx / 2f
+        val r = sizePx * 0.44f
+        // Shadow.
+        val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(80, 0, 0, 0)
+        }
+        canvas.drawCircle(cx, cy + sizePx * 0.03f, r, shadowPaint)
+        // Disc.
+        val discPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent }
+        canvas.drawCircle(cx, cy, r, discPaint)
+        // Top gloss: soft white ellipse clipped to the top of the disc.
+        val glossPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(70, 255, 255, 255)
+        }
+        canvas.save()
+        canvas.clipRect(0f, 0f, sizePx.toFloat(), cy)
+        canvas.drawOval(
+            RectF(cx - r * 0.85f, cy - r * 1.15f, cx + r * 0.85f, cy + r * 0.25f),
+            glossPaint,
+        )
+        canvas.restore()
+        return bitmap
+    }
+
     fun drawRing(context: Context, sizePx: Int, fraction: Float, accent: Int): Bitmap {
         val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -559,18 +923,25 @@ fun drawPixelOutlineDigital(context: Context, sizePx: Int, accent: Int): Bitmap 
         'G' to arrayOf("01110", "10001", "10000", "10111", "10001", "10001", "01111"),
         'H' to arrayOf("10001", "10001", "10001", "11111", "10001", "10001", "10001"),
         'I' to arrayOf("01110", "00100", "00100", "00100", "00100", "00100", "01110"),
+        'J' to arrayOf("00001", "00001", "00001", "00001", "10001", "10001", "01110"),
         'K' to arrayOf("10001", "10010", "10100", "11000", "10100", "10010", "10001"),
         'L' to arrayOf("10000", "10000", "10000", "10000", "10000", "10000", "11111"),
         'M' to arrayOf("10001", "11011", "10101", "10101", "10001", "10001", "10001"),
         'N' to arrayOf("10001", "11001", "10101", "10011", "10001", "10001", "10001"),
         'O' to arrayOf("01110", "10001", "10001", "10001", "10001", "10001", "01110"),
         'P' to arrayOf("11110", "10001", "10001", "11110", "10000", "10000", "10000"),
+        'Q' to arrayOf("01110", "10001", "10001", "10001", "10101", "10010", "01101"),
         'R' to arrayOf("11110", "10001", "10001", "11110", "10100", "10010", "10001"),
         'S' to arrayOf("01111", "10000", "10000", "01110", "00001", "00001", "11110"),
         'T' to arrayOf("11111", "00100", "00100", "00100", "00100", "00100", "00100"),
         'U' to arrayOf("10001", "10001", "10001", "10001", "10001", "10001", "01110"),
+        'V' to arrayOf("10001", "10001", "10001", "10001", "01010", "01010", "00100"),
         'W' to arrayOf("10001", "10001", "10001", "10101", "10101", "11011", "10001"),
+        'X' to arrayOf("10001", "10001", "01010", "00100", "01010", "10001", "10001"),
         'Y' to arrayOf("10001", "10001", "01010", "00100", "00100", "00100", "00100"),
+        'Z' to arrayOf("11111", "00001", "00010", "00100", "01000", "10000", "11111"),
+        '\'' to arrayOf("00100", "00100", "01000", "00000", "00000", "00000", "00000"),
+        ',' to arrayOf("00000", "00000", "00000", "00000", "01100", "00100", "01000"),
         ' ' to arrayOf("00000", "00000", "00000", "00000", "00000", "00000", "00000"),
     )
 
@@ -652,12 +1023,12 @@ fun drawPixelOutlineDigital(context: Context, sizePx: Int, accent: Int): Bitmap 
 
     /** 1. Nothing Dot Clock — black circle, dot-matrix HH:MM. */
     fun drawNothingDotClock(context: Context, sizePx: Int): Bitmap {
-        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
+        // v1.2: rounded-square face like the approved preview image (was a
+        // circle). The root layout also carries the same black background,
+        // so the face always fills the widget.
+        val (bitmap, canvas) = nothingFace(sizePx, sizePx, sizePx * 0.08f)
         val cx = sizePx / 2f
         val cy = sizePx / 2f
-        val radius = sizePx * 0.44f
-        canvas.drawCircle(cx, cy, radius, paint(nothingBlack(), 0f, Paint.Style.FILL))
         val now = Calendar.getInstance()
         val time = "%02d:%02d".format(now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE))
         val pitch = sizePx * 0.030f
@@ -808,12 +1179,11 @@ fun drawPixelOutlineDigital(context: Context, sizePx: Int, accent: Int): Bitmap 
      *  The time is computed, not fixed: see SunriseCalculator (solar
      *  algorithm from the stored weather latitude/longitude, ±~10 min). */
     fun drawNothingSunrise(context: Context, sizePx: Int, sunriseText: String): Bitmap {
-        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
+        // v1.2: rounded-square face like the approved preview image.
+        val (bitmap, canvas) = nothingFace(sizePx, sizePx, sizePx * 0.08f)
         val cx = sizePx / 2f
         val cy = sizePx / 2f
         val radius = sizePx * 0.44f
-        canvas.drawCircle(cx, cy, radius, paint(nothingBlack(), 0f, Paint.Style.FILL))
         val white = Color.WHITE
         // Sun icon: filled circle + 8 rays.
         val sunCy = cy - radius * 0.32f
@@ -964,12 +1334,11 @@ fun drawPixelOutlineDigital(context: Context, sizePx: Int, accent: Int): Bitmap 
     /** 9. Nothing Fidget Spinner — black circle, 3 grey lobes with bearings,
      *  rotated by [angleDeg]. Tap spins it +120° (see NothingFidgetWidget). */
     fun drawFidget(context: Context, sizePx: Int, angleDeg: Float): Bitmap {
-        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
+        // v1.2: rounded-square face like the approved preview image.
+        val (bitmap, canvas) = nothingFace(sizePx, sizePx, sizePx * 0.08f)
         val cx = sizePx / 2f
         val cy = sizePx / 2f
         val radius = sizePx * 0.44f
-        canvas.drawCircle(cx, cy, radius, paint(nothingBlack(), 0f, Paint.Style.FILL))
         val lobe = Color.parseColor("#8A8A8A")
         val bearing = Color.parseColor("#3A3A3A")
         val lobeR = sizePx * 0.155f
@@ -988,33 +1357,55 @@ fun drawPixelOutlineDigital(context: Context, sizePx: Int, accent: Int): Bitmap 
     }
 
     // ------------------------------------------------------- music players
-    // Shared by every music widget (old MusicWidget, the 5 new styles and
-    // Nothing Music) so they all control the same player and show the same
-    // "stopped" state. Two sources exist:
-    //  - "local": WidgetHub's own player (MediaStore songs, MusicPlaybackService)
-    //  - "external": whatever is playing in another app (Spotify, YT Music…)
-    //    via MediaControlService (notification access). External mode only
-    //    applies when the user picked it AND a session is actually active;
-    //    otherwise the buttons fall back to the local player so they are
-    //    never dead.
+    // v1.2: WidgetHub NO LONGER plays music itself. The in-app local player
+    // (MusicPlaybackService + MusicRepository) is deleted. Music widgets
+    // only control what is ALREADY playing in another app (Spotify,
+    // YT Music, ...) via MediaControlService (notification access).
+    // When NOTHING is playing anywhere, tapping a music widget opens the
+    // phone's default/local music app (CATEGORY_APP_MUSIC) so the song
+    // plays from there — never a dead "NO SONGS" widget, never a fake
+    // player. Honest limit (unchanged): widgets can only control what is
+    // already playing; they cannot browse Spotify's library or start an
+    // arbitrary song — that needs the Spotify Web API + Premium.
 
-    /** Which source the music widgets currently control ("local" default). */
-    fun musicSource(context: Context): String =
-        com.widgethub.app.WidgetHubPrefs.prefs(context)
-            .getString(com.widgethub.app.WidgetHubPrefs.KEY_MUSIC_SOURCE, "local")
-            ?: "local"
-
-    /** True when the widgets should drive the external session right now. */
+    /** True when an external app has an active media session right now. */
     fun useExternal(context: Context): Boolean =
-        musicSource(context) == "external" &&
-            com.widgethub.app.MediaControlService.hasActiveSession()
+        com.widgethub.app.MediaControlService.hasActiveSession()
 
-    /** One PendingIntent for a music button: local → the playback service,
-     *  external → a broadcast back to the widget provider, which forwards
-     *  it to the active media session (see MusicWidgetActions). */
+    /**
+     * Intent that opens the phone's default/local music app. Falls back to
+     * a generic audio view intent when no app handles CATEGORY_APP_MUSIC.
+     * Used as the tap action whenever nothing is playing anywhere.
+     */
+    fun openMusicAppIntent(context: Context): Intent {
+        val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC)
+        main.flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        val pm = context.packageManager
+        if (main.resolveActivity(pm) != null) return main
+        val view = Intent(Intent.ACTION_VIEW).apply {
+            type = "audio/*"
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+        if (view.resolveActivity(pm) != null) return view
+        return Intent(context, com.widgethub.app.MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(com.widgethub.app.MainActivity.EXTRA_TAB, "music")
+        }
+    }
+
+    /** Activity PendingIntent that opens the local music app. */
+    fun openMusicAppPendingIntent(context: Context, requestCode: Int): PendingIntent =
+        PendingIntent.getActivity(
+            context, requestCode, openMusicAppIntent(context),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+    /** One PendingIntent for a music button: session active -> a broadcast
+     *  back to the widget provider, which forwards it to the active media
+     *  session (see MusicWidgetActions); nothing playing -> open the
+     *  phone's music app so the song plays from there. */
     fun musicButtonIntent(
         context: Context,
-        localAction: String,
         extAction: String,
         requestCode: Int,
         providerClass: Class<*>,
@@ -1022,86 +1413,46 @@ fun drawPixelOutlineDigital(context: Context, sizePx: Int, accent: Int): Bitmap 
         return if (useExternal(context)) {
             broadcastPendingIntent(context, extAction, requestCode, providerClass)
         } else {
-            val intent = Intent(context, com.widgethub.app.MusicPlaybackService::class.java).apply {
-                action = localAction
-            }
-            PendingIntent.getService(
-                context, requestCode, intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
+            openMusicAppPendingIntent(context, requestCode)
         }
     }
 
-    /** Everything a music widget needs to draw, from either source. */
+    /** Everything a music widget needs to draw, from the active session. */
     data class MusicUiState(
         val title: String,
         val artist: String,
         val isPlaying: Boolean,
-        val progress: Int,          // 0..100
-        val positionText: String,   // "1:23 / 3:45" (local only)
+        val progress: Int,          // 0..100 (external sessions report no position yet)
+        val positionText: String,   // app name of the playing app
         val art: Bitmap?,
         val external: Boolean,
-        val hasSongs: Boolean,
+        val hasSongs: Boolean,      // false = nothing playing anywhere
     )
 
     fun musicUiState(context: Context): MusicUiState {
-        if (useExternal(context)) {
-            val ext = com.widgethub.app.MediaControlService.state()
-            if (ext != null) {
-                return MusicUiState(
-                    title = ext.title,
-                    artist = ext.artist,
-                    isPlaying = ext.isPlaying,
-                    progress = 0,
-                    positionText = ext.appName,
-                    art = ext.art,
-                    external = true,
-                    hasSongs = true,
-                )
-            }
-        }
-        val service = com.widgethub.app.MusicPlaybackService
-        val songs = service.playlist.ifEmpty {
-            com.widgethub.app.MusicRepository.getSongs(context)
-        }
-        val index = service.currentIndex
-        val song = if (index in songs.indices) songs[index] else null
-        if (songs.isEmpty()) {
+        val ext = com.widgethub.app.MediaControlService.state()
+        if (ext != null) {
             return MusicUiState(
-                title = "No songs on this phone",
-                artist = "Add music files first",
-                isPlaying = false, progress = 0, positionText = "",
-                art = null, external = false, hasSongs = false,
+                title = ext.title,
+                artist = ext.artist,
+                isPlaying = ext.isPlaying,
+                progress = 0,
+                positionText = ext.appName,
+                art = ext.art,
+                external = true,
+                hasSongs = true,
             )
         }
-        if (song == null) {
-            return MusicUiState(
-                title = "${songs.size} songs found",
-                artist = "Tap play to start",
-                isPlaying = false, progress = 0, positionText = "",
-                art = null, external = false, hasSongs = true,
-            )
-        }
-        val duration = service.lastDurationMs.takeIf { it > 0 } ?: song.durationMs
-        val position = service.lastPositionMs
-        val progress = if (duration > 0) {
-            ((position * 100) / duration).toInt().coerceIn(0, 100)
-        } else 0
         return MusicUiState(
-            title = song.title,
-            artist = song.artist,
-            isPlaying = service.isPlaying,
-            progress = progress,
-            positionText = "${com.widgethub.app.MusicRepository.formatDuration(position)} / " +
-                com.widgethub.app.MusicRepository.formatDuration(duration),
-            art = com.widgethub.app.MusicRepository.albumArt(context, song),
-            external = false,
-            hasSongs = true,
+            title = "Tap to open your music app",
+            artist = "Nothing playing right now",
+            isPlaying = false, progress = 0, positionText = "",
+            art = null, external = false, hasSongs = false,
         )
     }
 
-    /** Re-draw every music widget (used by the playback service on every
-     *  state change, and after Stop so all of them show "stopped"). */
+    /** Re-draw every music widget (used by MediaControlService on every
+     *  session change, and after Stop so all of them show "stopped"). */
     fun refreshMusicWidgets(context: Context) {
         MusicWidget.refresh(context)
         SpotifyMusicWidget.refresh(context)
@@ -1161,6 +1512,11 @@ fun drawPixelOutlineDigital(context: Context, sizePx: Int, accent: Int): Bitmap 
         val cx = sizePx / 2f
         val cy = sizePx / 2f
         val radius = sizePx * 0.46f
+        // Soft drop shadow so the record looks raised off the widget.
+        canvas.drawCircle(
+            cx + sizePx * 0.008f, cy + sizePx * 0.016f, radius,
+            paint(Color.argb(70, 0, 0, 0), 0f, Paint.Style.FILL),
+        )
         canvas.drawCircle(cx, cy, radius, paint(Color.parseColor("#111111"), 0f, Paint.Style.FILL))
         // Grooves: faint concentric rings.
         val groove = paint(Color.parseColor("#33FFFFFF"), sizePx * 0.004f, Paint.Style.STROKE)
@@ -1183,6 +1539,17 @@ fun drawPixelOutlineDigital(context: Context, sizePx: Int, accent: Int): Bitmap 
             canvas.drawCircle(cx, cy, labelR, paint(accent, 0f, Paint.Style.FILL))
         }
         canvas.restore()
+        // Top gloss: light catching the vinyl (no animation — a spinning
+        // record redrawn every second would cost battery; the research
+        // flags per-second animation as a top complaint).
+        val glossPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(50, 255, 255, 255)
+            style = Paint.Style.STROKE
+            strokeWidth = sizePx * 0.02f
+            strokeCap = Paint.Cap.ROUND
+        }
+        val glossRect = RectF(cx - radius * 0.96f, cy - radius * 0.96f, cx + radius * 0.96f, cy + radius * 0.96f)
+        canvas.drawArc(glossRect, 195f, 110f, false, glossPaint)
         canvas.drawCircle(cx, cy, sizePx * 0.02f, paint(Color.WHITE, 0f, Paint.Style.FILL))
         return bitmap
     }

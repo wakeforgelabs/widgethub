@@ -10,8 +10,6 @@ import com.widgethub.app.widgets.AnalogScallopedMintWidget
 import com.widgethub.app.widgets.AnalogWhiteWidget
 import com.widgethub.app.widgets.CalendarWidget
 import com.widgethub.app.widgets.DateDayWidget
-import com.widgethub.app.widgets.DigitalClockWidget
-import com.widgethub.app.widgets.DigitalDateWidget
 import com.widgethub.app.widgets.LineClockWidget
 import com.widgethub.app.widgets.NothingCountdownWidget
 import com.widgethub.app.widgets.NothingDotClockWidget
@@ -20,6 +18,12 @@ import com.widgethub.app.widgets.NothingWorldClockWidget
 import com.widgethub.app.widgets.DailyQuoteWidget
 import com.widgethub.app.widgets.MoonPhaseWidget
 import com.widgethub.app.widgets.PixelOutlineWidget
+import com.widgethub.app.widgets.PixelSignatureBlueWidget
+import com.widgethub.app.widgets.PixelSignaturePinkWidget
+import com.widgethub.app.widgets.PixelSignatureWhiteWidget
+import com.widgethub.app.widgets.PixelSignatureMintWidget
+import com.widgethub.app.widgets.ActivityWidget
+import com.widgethub.app.widgets.RetroPixelClockWidget
 import com.widgethub.app.widgets.PixelSignatureWidget
 import com.widgethub.app.widgets.TodayAlarmWidget
 
@@ -44,15 +48,19 @@ class ClockTickReceiver : BroadcastReceiver() {
             }
         }
         LineClockWidget.refresh(context)
-        DigitalClockWidget.refresh(context)
         DateDayWidget.refresh(context)
         PixelSignatureWidget.refresh(context)
         PixelOutlineWidget.refresh(context)
+        PixelSignatureBlueWidget.refresh(context)
+        PixelSignaturePinkWidget.refresh(context)
+        PixelSignatureWhiteWidget.refresh(context)
+        PixelSignatureMintWidget.refresh(context)
+        ActivityWidget.refresh(context)
+        RetroPixelClockWidget.refresh(context)
         AnalogWhiteWidget.refresh(context)
         AnalogDarkWidget.refresh(context)
         AnalogScallopedDarkWidget.refresh(context)
         AnalogScallopedMintWidget.refresh(context)
-        DigitalDateWidget.refresh(context)
         AnalogDateWidget.refresh(context)
         NothingDotClockWidget.refresh(context)
         NothingWorldClockWidget.refresh(context)

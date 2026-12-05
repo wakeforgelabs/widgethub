@@ -2,6 +2,7 @@ package com.widgethub.app
 
 import android.content.ComponentName
 import android.content.Context
+import com.widgethub.app.widgets.ActivityWidget
 import com.widgethub.app.widgets.AnalogDarkWidget
 import com.widgethub.app.widgets.BannerMusicWidget
 import com.widgethub.app.widgets.BluetoothToggleWidget
@@ -17,8 +18,7 @@ import com.widgethub.app.widgets.BatteryWidget
 import com.widgethub.app.widgets.CalendarWidget
 import com.widgethub.app.widgets.CountdownWidget
 import com.widgethub.app.widgets.DateDayWidget
-import com.widgethub.app.widgets.DigitalClockWidget
-import com.widgethub.app.widgets.DigitalDateWidget
+import com.widgethub.app.widgets.HabitStreakWidget
 import com.widgethub.app.widgets.LineClockWidget
 import com.widgethub.app.widgets.MinimalMusicWidget
 import com.widgethub.app.widgets.MoonPhaseWidget
@@ -35,7 +35,13 @@ import com.widgethub.app.widgets.NothingPomodoroWidget
 import com.widgethub.app.widgets.NothingSunriseWidget
 import com.widgethub.app.widgets.NothingWorldClockWidget
 import com.widgethub.app.widgets.PixelOutlineWidget
+import com.widgethub.app.widgets.PixelSignatureBlueWidget
+import com.widgethub.app.widgets.PixelSignatureMintWidget
+import com.widgethub.app.widgets.PixelSignaturePinkWidget
+import com.widgethub.app.widgets.PixelSignatureWhiteWidget
 import com.widgethub.app.widgets.PixelSignatureWidget
+import com.widgethub.app.widgets.QuickDialWidget
+import com.widgethub.app.widgets.ScreenTimeWidget
 import com.widgethub.app.widgets.SearchWidget
 import com.widgethub.app.widgets.ShortcutsWidget
 import com.widgethub.app.widgets.SoundModeWidget
@@ -46,13 +52,108 @@ import com.widgethub.app.widgets.StepsWidget
 import com.widgethub.app.widgets.QuickNoteWidget
 import com.widgethub.app.widgets.TimerWidget
 import com.widgethub.app.widgets.TodayAlarmWidget
+import com.widgethub.app.widgets.TodayScheduleWidget
 import com.widgethub.app.widgets.ToolsClipboardWidget
 import com.widgethub.app.widgets.TorchWidget
+import com.widgethub.app.widgets.WaterIntakeWidget
 import com.widgethub.app.widgets.WeatherWidget
 import com.widgethub.app.widgets.WifiToggleWidget
 import com.widgethub.app.widgets.WindCompassWidget
 import com.widgethub.app.widgets.YtMusicWidget
 import com.widgethub.app.widgets.VinylMusicWidget
+
+/**
+ * Permission-first Add flow (v1.2): every widget declares what it needs,
+ * in ONE place — this file. The detail screen lists them before adding,
+ * and the Add button asks for them FIRST; the widget is only pinned after
+ * everything is granted. Deny = no widget + a clear message saying which
+ * permission is missing and why it is needed.
+ *
+ * Kinds:
+ *  - RUNTIME: normal runtime permission (Activity Result API prompt).
+ *  - SPECIAL: system special access — opens the system settings page for
+ *    it (notification access, write settings, exact alarm, usage access);
+ *    re-checked when the user comes back.
+ *  - INFO_ONLY: declared in the manifest, never prompted (e.g. the
+ *    foreground-service type for step counting). Shown in the list only.
+ *  - optional = true: shown in the list but NEVER blocks adding (e.g.
+ *    weather location — only needed if the user picks "Use my location").
+ */
+enum class PermissionKind { RUNTIME, SPECIAL, INFO_ONLY }
+
+data class WidgetPermission(
+    val permission: String? = null,   // Manifest permission (RUNTIME)
+    val specialAction: String? = null, // Settings.ACTION_* (SPECIAL)
+    val label: String,
+    val reason: String,
+    val minSdk: Int = 1,
+    val maxSdk: Int = Int.MAX_VALUE,
+    val kind: PermissionKind = PermissionKind.RUNTIME,
+    val optional: Boolean = false,
+)
+
+private fun runtimePerm(
+    permission: String,
+    label: String,
+    reason: String,
+    minSdk: Int = 1,
+    maxSdk: Int = Int.MAX_VALUE,
+    optional: Boolean = false,
+) = WidgetPermission(
+    permission = permission, label = label, reason = reason,
+    minSdk = minSdk, maxSdk = maxSdk, kind = PermissionKind.RUNTIME,
+    optional = optional,
+)
+
+private fun specialPerm(action: String, label: String, reason: String) =
+    WidgetPermission(
+        specialAction = action, label = label, reason = reason,
+        kind = PermissionKind.SPECIAL,
+    )
+
+private fun infoPerm(label: String, reason: String) =
+    WidgetPermission(
+        label = label, reason = reason, kind = PermissionKind.INFO_ONLY,
+    )
+
+/** Shared permission sets (one definition, used by every widget that needs them). */
+private val STEP_PERMISSIONS = listOf(
+    runtimePerm(
+        android.Manifest.permission.ACTIVITY_RECOGNITION,
+        "Step counting",
+        "Android 10+ only delivers step events with this permission — without it the counter stays at 0.",
+        minSdk = 29,
+    ),
+    infoPerm(
+        "Background step service",
+        "Declared in the manifest so steps keep counting — no prompt needed.",
+    ),
+)
+
+private val MUSIC_CONTROL_PERMISSIONS = listOf(
+    specialPerm(
+        android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS,
+        "Notification access",
+        "Lets the widgets control Spotify / YT Music that is ALREADY playing (play/pause, next, previous, stop, track name and art).",
+    ),
+)
+
+private val WEATHER_LOCATION_OPTIONAL = listOf(
+    runtimePerm(
+        android.Manifest.permission.ACCESS_FINE_LOCATION,
+        "Location (optional)",
+        "Only if you choose “Use my location” in the detail screen — the default city (New Delhi) needs no permission.",
+        optional = true,
+    ),
+)
+
+private val EXACT_ALARM_PERMISSION = listOf(
+    specialPerm(
+        android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+        "Exact alarms",
+        "Needed so the timer / countdown rings at the exact minute you set.",
+    ),
+)
 
 /** One entry in the in-app widget catalogue. */
 data class WidgetInfo(
@@ -64,35 +165,39 @@ data class WidgetInfo(
     val previewRes: Int,        // drawable used in-app AND as picker previewImage
     val providerClass: Class<*>,
     val needsConfig: Boolean = false,
+    val permissions: List<WidgetPermission> = emptyList(),
+    val rating: Float = 0f,     // > 0 = shown in "Popular Widgets"
 ) {
     fun componentName(context: Context) = ComponentName(context, providerClass)
 }
 
 /**
- * Five categories, so the catalogue stays scannable:
- * Clocks is the biggest, then Weather, Music, Tools (everything else —
- * search, battery, steps, notes, calendar, countdown, calculators…),
- * and the Nothing section last.
+ * Nine categories (v1.2, matching the reference app UI): Clocks is the
+ * biggest, then Weather, Calendar, Battery, Health, Steps, Music, More
+ * (tools), and the Nothing section last — kept separate, never merged.
  */
 enum class Category(val label: String) {
-    CLOCK("Clocks"),
+    CLOCK("Clock"),
     WEATHER("Weather"),
+    CALENDAR("Calendar"),
+    BATTERY("Battery"),
+    HEALTH("Health"),
+    STEPS("Steps"),
     MUSIC("Music"),
-    TOOLS("Tools"),
+    MORE("More"),
     NOTHING("Nothing"),
 }
 
 /**
- * The 51 widgets, in catalogue order (Clocks first — the biggest category,
- * then Weather, Music, Tools, and the Nothing section last).
- * Preview drawables live in res/drawable and are generated from the same
- * drawing code / layout values as the live widget, so the preview in the
- * picker and the widget on the home screen look the same. See
- * tools/gen_previews.py.
+ * The 60 widgets, in catalogue order. Preview drawables live in
+ * res/drawable and are generated from the same drawing code / layout
+ * values as the live widget, so the preview in the picker and the widget
+ * on the home screen look the same. See tools/gen_previews.py.
  */
 object WidgetCatalog {
 
     val all: List<WidgetInfo> = listOf(
+        // ---------------------------------------------------------- Clocks (14)
         WidgetInfo(
             id = "line_clock",
             name = "Line Clock",
@@ -101,15 +206,6 @@ object WidgetCatalog {
             category = Category.CLOCK,
             previewRes = R.drawable.preview_clock_line,
             providerClass = LineClockWidget::class.java,
-        ),
-        WidgetInfo(
-            id = "digital_clock",
-            name = "Digital Clock",
-            description = "Clean HH:mm time with the day and date underneath. Updates every minute.",
-            sizeLabel = "2 × 1",
-            category = Category.CLOCK,
-            previewRes = R.drawable.preview_clock_digital,
-            providerClass = DigitalClockWidget::class.java,
         ),
         WidgetInfo(
             id = "date_day",
@@ -128,6 +224,53 @@ object WidgetCatalog {
             category = Category.CLOCK,
             previewRes = R.drawable.preview_clock_pixel_signature,
             providerClass = PixelSignatureWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "pixel_sig_blue",
+            name = "Pixel Signature · Crystal Blue",
+            description = "Huge bold stacked digits — light-blue fill with a white outline, like Pixel's signature clock on a dark crystal wallpaper. Transparent, no block.",
+            sizeLabel = "2 × 2",
+            category = Category.CLOCK,
+            previewRes = R.drawable.preview_pixel_sig_blue,
+            providerClass = PixelSignatureBlueWidget::class.java,
+            rating = 4.8f,
+        ),
+        WidgetInfo(
+            id = "pixel_sig_pink",
+            name = "Pixel Signature · Crimson Pink",
+            description = "Huge bold stacked digits in soft pink — Pixel's signature clock, now yours. Transparent, no block.",
+            sizeLabel = "2 × 2",
+            category = Category.CLOCK,
+            previewRes = R.drawable.preview_pixel_sig_pink,
+            providerClass = PixelSignaturePinkWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "pixel_sig_white",
+            name = "Pixel Signature · Midnight White",
+            description = "Huge bold stacked digits in white on dark night wallpapers. Transparent, no block.",
+            sizeLabel = "2 × 2",
+            category = Category.CLOCK,
+            previewRes = R.drawable.preview_pixel_sig_white,
+            providerClass = PixelSignatureWhiteWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "pixel_sig_mint",
+            name = "Pixel Signature · Forest Mint",
+            description = "Huge bold stacked digits in mint green. Transparent, no block.",
+            sizeLabel = "2 × 2",
+            category = Category.CLOCK,
+            previewRes = R.drawable.preview_pixel_sig_mint,
+            providerClass = PixelSignatureMintWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "retro_pixel",
+            name = "Retro Pixel",
+            description = "Stacked time in chunky 8-bit square pixels, amber phosphor. Transparent, no block.",
+            sizeLabel = "2 × 2",
+            category = Category.CLOCK,
+            previewRes = R.drawable.preview_retro_pixel,
+            providerClass = RetroPixelClockWidget::class.java,
+            rating = 4.7f,
         ),
         WidgetInfo(
             id = "pixel_outline",
@@ -175,15 +318,6 @@ object WidgetCatalog {
             providerClass = AnalogScallopedMintWidget::class.java,
         ),
         WidgetInfo(
-            id = "digital_date",
-            name = "Digital + Date",
-            description = "Big white time with the day and date below, fully transparent — no sky photo, no block. Reads best on darker wallpapers.",
-            sizeLabel = "2 × 1",
-            category = Category.CLOCK,
-            previewRes = R.drawable.preview_clock_digital_date,
-            providerClass = DigitalDateWidget::class.java,
-        ),
-        WidgetInfo(
             id = "analog_date",
             name = "Analog + Date",
             description = "The thin line-clock face with the day and date underneath it.",
@@ -192,15 +326,7 @@ object WidgetCatalog {
             previewRes = R.drawable.preview_clock_analog_date,
             providerClass = AnalogDateWidget::class.java,
         ),
-        WidgetInfo(
-            id = "today_alarm",
-            name = "Today + Next Alarm",
-            description = "Today's date and your next real alarm (from the system, whatever app set it). Tap to open the Clock app.",
-            sizeLabel = "2 × 1",
-            category = Category.CLOCK,
-            previewRes = R.drawable.preview_today_alarm,
-            providerClass = TodayAlarmWidget::class.java,
-        ),
+        // --------------------------------------------------------- Weather (3)
         WidgetInfo(
             id = "weather_minimal",
             name = "Weather",
@@ -209,15 +335,18 @@ object WidgetCatalog {
             category = Category.WEATHER,
             previewRes = R.drawable.preview_weather_minimal,
             providerClass = WeatherWidget::class.java,
+            permissions = WEATHER_LOCATION_OPTIONAL,
+            rating = 4.7f,
         ),
         WidgetInfo(
             id = "wind_compass",
             name = "Wind Compass",
-            description = "Minimal compass with a wind needle, speed and direction. Live from Open-Meteo, sample fallback offline.",
+            description = "Bold frosted compass with a filled-arrow wind needle, speed and direction. Live from Open-Meteo, sample fallback offline.",
             sizeLabel = "2 × 2",
             category = Category.WEATHER,
             previewRes = R.drawable.preview_wind_compass,
             providerClass = WindCompassWidget::class.java,
+            permissions = WEATHER_LOCATION_OPTIONAL,
         ),
         WidgetInfo(
             id = "moon_phase",
@@ -228,69 +357,143 @@ object WidgetCatalog {
             previewRes = R.drawable.preview_moon_phase,
             providerClass = MoonPhaseWidget::class.java,
         ),
-        WidgetInfo(
-            id = "countdown",
-            name = "Countdown",
-            description = "Days left to your date — birthday, exam, trip. Pick the date when you add it.",
-            sizeLabel = "2 × 1",
-            category = Category.TOOLS,
-            previewRes = R.drawable.preview_countdown,
-            providerClass = CountdownWidget::class.java,
-            needsConfig = true,
-        ),
+        // -------------------------------------------------------- Calendar (4)
         WidgetInfo(
             id = "calendar_mini",
             name = "Calendar Mini",
             description = "This month at a glance. Today is highlighted with your accent colour.",
             sizeLabel = "3 × 2",
-            category = Category.TOOLS,
+            category = Category.CALENDAR,
             previewRes = R.drawable.preview_calendar_mini,
             providerClass = CalendarWidget::class.java,
         ),
+        WidgetInfo(
+            id = "countdown",
+            name = "Countdown",
+            description = "Days left to your date — birthday, exam, trip. Pick the date when you add it.",
+            sizeLabel = "2 × 1",
+            category = Category.CALENDAR,
+            previewRes = R.drawable.preview_countdown,
+            providerClass = CountdownWidget::class.java,
+            needsConfig = true,
+            permissions = EXACT_ALARM_PERMISSION,
+        ),
+        WidgetInfo(
+            id = "today_alarm",
+            name = "Today + Next Alarm",
+            description = "Today's date and your next real alarm (from the system, whatever app set it). Tap to open the Clock app.",
+            sizeLabel = "2 × 1",
+            category = Category.CALENDAR,
+            previewRes = R.drawable.preview_today_alarm,
+            providerClass = TodayAlarmWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "today_schedule",
+            name = "Today's Schedule",
+            description = "Today's real calendar events with times — straight from the phone's calendar. Empty days say so honestly.",
+            sizeLabel = "2 × 2",
+            category = Category.CALENDAR,
+            previewRes = R.drawable.preview_today_schedule,
+            providerClass = TodayScheduleWidget::class.java,
+            permissions = listOf(
+                runtimePerm(
+                    android.Manifest.permission.READ_CALENDAR,
+                    "Calendar access",
+                    "Needed to read today's events from the phone's calendar.",
+                ),
+            ),
+        ),
+        // --------------------------------------------------------- Battery (1)
         WidgetInfo(
             id = "battery_ring",
             name = "Battery Ring",
             description = "Battery percentage in a thin ring. Reads the real battery level — no fake numbers.",
             sizeLabel = "2 × 2",
-            category = Category.TOOLS,
+            category = Category.BATTERY,
             previewRes = R.drawable.preview_battery_ring,
             providerClass = BatteryWidget::class.java,
         ),
+        // ---------------------------------------------------------- Health (3)
+        WidgetInfo(
+            id = "activity",
+            name = "Activity",
+            description = "Today's steps, distance and calories in one widget — all estimated from the real step sensor, never faked.",
+            sizeLabel = "2 × 2",
+            category = Category.HEALTH,
+            previewRes = R.drawable.preview_activity,
+            providerClass = ActivityWidget::class.java,
+            permissions = STEP_PERMISSIONS,
+        ),
+        WidgetInfo(
+            id = "water_intake",
+            name = "Water Intake",
+            description = "Tap a glass every time you drink — real count saved on the phone, daily target of 8 glasses, resets every morning.",
+            sizeLabel = "2 × 2",
+            category = Category.HEALTH,
+            previewRes = R.drawable.preview_water_intake,
+            providerClass = WaterIntakeWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "habit_streak",
+            name = "Habit Streak",
+            description = "One habit, one tap a day. The streak counts real consecutive days — miss a day and it restarts honestly.",
+            sizeLabel = "2 × 2",
+            category = Category.HEALTH,
+            previewRes = R.drawable.preview_habit_streak,
+            providerClass = HabitStreakWidget::class.java,
+            needsConfig = true,
+        ),
+        // ----------------------------------------------------------- Steps (1)
+        WidgetInfo(
+            id = "steps_ring",
+            name = "Steps Ring",
+            description = "Today's steps in a ring towards your daily goal. Needs a step-counter sensor — if this phone has none, it says so instead of faking a number.",
+            sizeLabel = "2 × 2",
+            category = Category.STEPS,
+            previewRes = R.drawable.preview_steps_ring,
+            providerClass = StepsWidget::class.java,
+            permissions = STEP_PERMISSIONS,
+        ),
+        // ----------------------------------------------------------- Music (6)
         WidgetInfo(
             id = "music_player",
             name = "Music Player",
-            description = "Song title, artist, progress and prev / play / next. Plays songs that are actually on this phone (MediaStore).",
+            description = "Song title, artist, progress and prev / play / next / stop. Controls whatever is playing in Spotify, YT Music or any player — tap when nothing is playing and your music app opens.",
             sizeLabel = "4 × 1",
             category = Category.MUSIC,
             previewRes = R.drawable.preview_music_player,
             providerClass = MusicWidget::class.java,
+            permissions = MUSIC_CONTROL_PERMISSIONS,
         ),
         WidgetInfo(
             id = "music_spotify",
             name = "Music · Spotify Style",
-            description = "Big album-art banner, song + artist, progress bar, prev / play / next / stop. Green accent. Style only — it plays this phone's songs, not the Spotify app.",
+            description = "Big album-art banner, song + artist, progress bar, prev / play / next / stop. Green accent. Controls the Spotify app that is already playing — tap when nothing is playing and your music app opens.",
             sizeLabel = "4 × 2",
             category = Category.MUSIC,
             previewRes = R.drawable.preview_music_spotify,
             providerClass = SpotifyMusicWidget::class.java,
+            permissions = MUSIC_CONTROL_PERMISSIONS,
         ),
         WidgetInfo(
             id = "music_yt",
             name = "Music · YT Music Style",
-            description = "Big thumbnail banner, song + artist, progress, controls. Red accent. Style only — it plays this phone's songs, not the YouTube Music app.",
+            description = "Big thumbnail banner, song + artist, progress, controls. Red accent. Controls the YT Music app that is already playing — tap when nothing is playing and your music app opens.",
             sizeLabel = "4 × 2",
             category = Category.MUSIC,
             previewRes = R.drawable.preview_music_yt,
             providerClass = YtMusicWidget::class.java,
+            permissions = MUSIC_CONTROL_PERMISSIONS,
         ),
         WidgetInfo(
             id = "music_minimal",
             name = "Music · Minimal",
-            description = "Small transparent player — just the song name and prev / play / next / stop. No banner, no progress bar.",
+            description = "Small transparent player — just the song name and prev / play / next / stop. Controls the app that is already playing.",
             sizeLabel = "4 × 1",
             category = Category.MUSIC,
             previewRes = R.drawable.preview_music_minimal,
             providerClass = MinimalMusicWidget::class.java,
+            permissions = MUSIC_CONTROL_PERMISSIONS,
         ),
         WidgetInfo(
             id = "music_banner",
@@ -300,6 +503,7 @@ object WidgetCatalog {
             category = Category.MUSIC,
             previewRes = R.drawable.preview_music_banner,
             providerClass = BannerMusicWidget::class.java,
+            permissions = MUSIC_CONTROL_PERMISSIONS,
         ),
         WidgetInfo(
             id = "music_vinyl",
@@ -309,31 +513,24 @@ object WidgetCatalog {
             category = Category.MUSIC,
             previewRes = R.drawable.preview_music_vinyl,
             providerClass = VinylMusicWidget::class.java,
+            permissions = MUSIC_CONTROL_PERMISSIONS,
         ),
+        // ------------------------------------------------------------- More (19)
         WidgetInfo(
             id = "search_bar",
             name = "Search Bar",
             description = "Tap and search Google. Nothing else — just a clean transparent bar.",
             sizeLabel = "4 × 1",
-            category = Category.TOOLS,
+            category = Category.MORE,
             previewRes = R.drawable.preview_search_bar,
             providerClass = SearchWidget::class.java,
-        ),
-        WidgetInfo(
-            id = "steps_ring",
-            name = "Steps Ring",
-            description = "Today's steps in a ring towards your daily goal. Needs a step-counter sensor — if this phone has none, it says so instead of faking a number.",
-            sizeLabel = "2 × 2",
-            category = Category.TOOLS,
-            previewRes = R.drawable.preview_steps_ring,
-            providerClass = StepsWidget::class.java,
         ),
         WidgetInfo(
             id = "notes_todo",
             name = "Notes / To-do",
             description = "Three quick notes on your home screen. Edit them in the app — the widget follows.",
             sizeLabel = "2 × 2",
-            category = Category.TOOLS,
+            category = Category.MORE,
             previewRes = R.drawable.preview_notes_todo,
             providerClass = NotesWidget::class.java,
         ),
@@ -342,7 +539,7 @@ object WidgetCatalog {
             name = "Quick Note",
             description = "One big note on the home screen. Tap anywhere to open the editor and write.",
             sizeLabel = "2 × 2",
-            category = Category.TOOLS,
+            category = Category.MORE,
             previewRes = R.drawable.preview_tools_quick_note,
             providerClass = QuickNoteWidget::class.java,
         ),
@@ -351,7 +548,7 @@ object WidgetCatalog {
             name = "Checklist",
             description = "Three tickable items. Tapping a row really ticks or unticks it.",
             sizeLabel = "2 × 2",
-            category = Category.TOOLS,
+            category = Category.MORE,
             previewRes = R.drawable.preview_tools_checklist,
             providerClass = ChecklistWidget::class.java,
         ),
@@ -360,25 +557,32 @@ object WidgetCatalog {
             name = "Calculator",
             description = "A real working calculator on the home screen — digits, + − × ÷, =, C, backspace.",
             sizeLabel = "3 × 3",
-            category = Category.TOOLS,
+            category = Category.MORE,
             previewRes = R.drawable.preview_tools_calculator,
             providerClass = CalculatorWidget::class.java,
         ),
         WidgetInfo(
             id = "torch",
             name = "Torch",
-            description = "One tap turns the flashlight on/off for real. Needs the camera permission — tap opens Settings to allow it.",
+            description = "One tap turns the flashlight on/off for real. Needs the camera permission — asked before adding.",
             sizeLabel = "2 × 1",
-            category = Category.TOOLS,
+            category = Category.MORE,
             previewRes = R.drawable.preview_tools_torch,
             providerClass = TorchWidget::class.java,
+            permissions = listOf(
+                runtimePerm(
+                    android.Manifest.permission.CAMERA,
+                    "Camera",
+                    "The flashlight is part of the camera — Android only switches it on with the camera permission.",
+                ),
+            ),
         ),
         WidgetInfo(
             id = "wifi",
             name = "Wi-Fi",
             description = "Shows the real Wi-Fi state. Android 10+ won't let an app switch Wi-Fi directly, so tapping opens the real Wi-Fi panel — no fake toggle.",
             sizeLabel = "2 × 1",
-            category = Category.TOOLS,
+            category = Category.MORE,
             previewRes = R.drawable.preview_tools_wifi,
             providerClass = WifiToggleWidget::class.java,
         ),
@@ -387,7 +591,7 @@ object WidgetCatalog {
             name = "Bluetooth",
             description = "Shows the real Bluetooth state. Android 13+ won't let an app switch it directly, so tapping opens the real Bluetooth panel — no fake toggle.",
             sizeLabel = "2 × 1",
-            category = Category.TOOLS,
+            category = Category.MORE,
             previewRes = R.drawable.preview_tools_bluetooth,
             providerClass = BluetoothToggleWidget::class.java,
         ),
@@ -396,7 +600,7 @@ object WidgetCatalog {
             name = "Stopwatch",
             description = "Start / pause / reset with live time — the launcher ticks it every second by itself.",
             sizeLabel = "2 × 2",
-            category = Category.TOOLS,
+            category = Category.MORE,
             previewRes = R.drawable.preview_tools_stopwatch,
             providerClass = StopwatchWidget::class.java,
         ),
@@ -405,34 +609,42 @@ object WidgetCatalog {
             name = "Timer",
             description = "Set minutes, start the countdown — the phone's alarm sound plays when it hits zero.",
             sizeLabel = "2 × 2",
-            category = Category.TOOLS,
+            category = Category.MORE,
             previewRes = R.drawable.preview_tools_timer,
             providerClass = TimerWidget::class.java,
+            permissions = EXACT_ALARM_PERMISSION,
         ),
         WidgetInfo(
             id = "sound_mode",
             name = "Sound Mode",
             description = "One tap cycles Ring → Vibrate → Silent → Ring, for real. Always shows the phone's actual mode.",
             sizeLabel = "2 × 1",
-            category = Category.TOOLS,
+            category = Category.MORE,
             previewRes = R.drawable.preview_tools_sound_mode,
             providerClass = SoundModeWidget::class.java,
         ),
         WidgetInfo(
             id = "brightness",
             name = "Brightness",
-            description = "Real screen brightness % with − / + buttons. Needs 'modify system settings' — if not granted, tapping opens that page.",
+            description = "Real screen brightness % with − / + buttons. Asked before adding — needs “modify system settings”, granted on the system page.",
             sizeLabel = "2 × 1",
-            category = Category.TOOLS,
+            category = Category.MORE,
             previewRes = R.drawable.preview_tools_brightness,
             providerClass = BrightnessWidget::class.java,
+            permissions = listOf(
+                specialPerm(
+                    android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                    "Modify system settings",
+                    "Needed to change the screen brightness from the widget — granted on the system settings page.",
+                ),
+            ),
         ),
         WidgetInfo(
             id = "shortcuts",
             name = "Quick Shortcuts",
             description = "Camera, Gallery, Settings and Clock — one tap each, real system intents.",
             sizeLabel = "4 × 1",
-            category = Category.TOOLS,
+            category = Category.MORE,
             previewRes = R.drawable.preview_tools_shortcuts,
             providerClass = ShortcutsWidget::class.java,
         ),
@@ -441,7 +653,7 @@ object WidgetCatalog {
             name = "Clipboard",
             description = "Shows the last text you copied (captured while the app is open). Tap to save it as a note.",
             sizeLabel = "2 × 1",
-            category = Category.TOOLS,
+            category = Category.MORE,
             previewRes = R.drawable.preview_tools_clipboard,
             providerClass = ToolsClipboardWidget::class.java,
         ),
@@ -450,32 +662,80 @@ object WidgetCatalog {
             name = "Storage",
             description = "Real internal storage from the phone — used / total and free space. Tap opens storage settings.",
             sizeLabel = "2 × 2",
-            category = Category.TOOLS,
+            category = Category.MORE,
             previewRes = R.drawable.preview_storage,
             providerClass = StorageWidget::class.java,
         ),
         WidgetInfo(
             id = "photo_frame",
             name = "Photo Frame",
-            description = "Your own newest photo on the home screen. Tap cycles to the next one. Needs photo access.",
+            description = "Your own newest photo on the home screen. Tap cycles to the next one. Needs photo access — asked before adding.",
             sizeLabel = "2 × 2",
-            category = Category.TOOLS,
+            category = Category.MORE,
             previewRes = R.drawable.preview_photo_frame,
             providerClass = PhotoFrameWidget::class.java,
+            permissions = listOf(
+                runtimePerm(
+                    android.Manifest.permission.READ_MEDIA_IMAGES,
+                    "Photo access",
+                    "Needed to show your gallery photos on the home screen.",
+                    minSdk = 33,
+                ),
+                runtimePerm(
+                    android.Manifest.permission.READ_EXTERNAL_STORAGE,
+                    "Photo access",
+                    "Needed to show your gallery photos on the home screen.",
+                    maxSdk = 32,
+                ),
+            ),
         ),
         WidgetInfo(
             id = "daily_quote",
             name = "Daily Quote",
             description = "One Hindi thought a day (Roman script), offline. Tap for the next one.",
             sizeLabel = "2 × 1",
-            category = Category.TOOLS,
+            category = Category.MORE,
             previewRes = R.drawable.preview_daily_quote,
             providerClass = DailyQuoteWidget::class.java,
         ),
         WidgetInfo(
+            id = "screen_time",
+            name = "Screen Time",
+            description = "Today's real screen-on time from the phone's usage stats — no estimates. Needs usage access, asked before adding.",
+            sizeLabel = "2 × 2",
+            category = Category.MORE,
+            previewRes = R.drawable.preview_screen_time,
+            providerClass = ScreenTimeWidget::class.java,
+            permissions = listOf(
+                specialPerm(
+                    android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS,
+                    "Usage access",
+                    "Needed to read today's real screen time from usage stats.",
+                ),
+            ),
+        ),
+        WidgetInfo(
+            id = "quick_dial",
+            name = "Quick Dial",
+            description = "One tap calls your favourite contact. Pick the contact when you add it.",
+            sizeLabel = "2 × 1",
+            category = Category.MORE,
+            previewRes = R.drawable.preview_quick_dial,
+            providerClass = QuickDialWidget::class.java,
+            needsConfig = true,
+            permissions = listOf(
+                runtimePerm(
+                    android.Manifest.permission.READ_CONTACTS,
+                    "Contacts",
+                    "Needed to pick the contact to call.",
+                ),
+            ),
+        ),
+        // ---------------------------------------------------------- Nothing (9)
+        WidgetInfo(
             id = "nothing_dot_clock",
             name = "Nothing Dot Clock",
-            description = "Black circle, current time in Nothing's white dot-matrix digits. No background block.",
+            description = "Black face, current time in Nothing's white dot-matrix digits. Everything stays inside the black block.",
             sizeLabel = "2 × 2",
             category = Category.NOTHING,
             previewRes = R.drawable.preview_nothing_dot_clock,
@@ -502,7 +762,7 @@ object WidgetCatalog {
         WidgetInfo(
             id = "nothing_sunrise",
             name = "Nothing Sunrise",
-            description = "Black circle with a sun icon and today's sunrise time in dot digits — computed for your city, not a fixed sample.",
+            description = "Black face with a sun icon and today's sunrise time in dot digits — computed for your city, not a fixed sample.",
             sizeLabel = "2 × 2",
             category = Category.NOTHING,
             previewRes = R.drawable.preview_nothing_sunrise,
@@ -520,11 +780,12 @@ object WidgetCatalog {
         WidgetInfo(
             id = "nothing_music",
             name = "Nothing Music",
-            description = "Black minimal player with a dot-matrix song title and one big red round play button. Plays this phone's songs.",
+            description = "Black minimal player with a readable dot-matrix song title and play / pause / stop buttons INSIDE the black block. Controls the app that is already playing.",
             sizeLabel = "2 × 2",
             category = Category.NOTHING,
             previewRes = R.drawable.preview_nothing_music,
             providerClass = NothingMusicWidget::class.java,
+            permissions = MUSIC_CONTROL_PERMISSIONS,
         ),
         WidgetInfo(
             id = "nothing_clipboard",
@@ -544,6 +805,7 @@ object WidgetCatalog {
             previewRes = R.drawable.preview_nothing_countdown,
             providerClass = NothingCountdownWidget::class.java,
             needsConfig = true,
+            permissions = EXACT_ALARM_PERMISSION,
         ),
         WidgetInfo(
             id = "nothing_fidget",
@@ -560,4 +822,8 @@ object WidgetCatalog {
 
     fun byCategory(category: Category): List<WidgetInfo> =
         all.filter { it.category == category }
+
+    /** Widgets with a rating, highest first — the "Popular Widgets" row. */
+    fun popular(): List<WidgetInfo> =
+        all.filter { it.rating > 0f }.sortedByDescending { it.rating }
 }

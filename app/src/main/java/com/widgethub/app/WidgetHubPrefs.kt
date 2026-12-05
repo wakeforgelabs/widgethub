@@ -37,6 +37,34 @@ object WidgetHubPrefs {
     const val KEY_NOTE_1 = "note_1"
     const val KEY_NOTE_2 = "note_2"
 
+    // Favorites (hearted widget ids) + bokeh theme (v1.2).
+    const val KEY_FAVORITES = "favorite_widget_ids" // StringSet of catalog ids
+    const val KEY_THEME = "bokeh_theme"             // "lavender" | "peach" | "mint"
+
+    // Water intake (v1.2): glasses drunk today + date, so the count resets daily.
+    const val KEY_WATER_DATE = "water_date"         // yyyy-MM-dd
+    const val KEY_WATER_GLASSES = "water_glasses"
+    const val KEY_WATER_TARGET = "water_target"     // glasses per day, default 8
+
+    // Habit streak (v1.2): habit name + last day marked done + current streak.
+    const val KEY_HABIT_NAME = "habit_name"
+    const val KEY_HABIT_LAST_DONE = "habit_last_done" // yyyy-MM-dd
+    const val KEY_HABIT_STREAK = "habit_streak"
+
+    // Quick Dial (v1.2): contact picked in the config activity (per widget id).
+    // Per-widget display style: "3d" (depth/shadow, default), "simple", "minimal".
+    const val STYLE_3D = "3d"
+    const val STYLE_SIMPLE = "simple"
+    const val STYLE_MINIMAL = "minimal"
+    fun widgetStyleKey(widgetId: String) = "widget_style_$widgetId"
+    fun widgetStyle(context: Context, widgetId: String): String =
+        prefs(context).getString(widgetStyleKey(widgetId), STYLE_3D) ?: STYLE_3D
+    fun setWidgetStyle(context: Context, widgetId: String, style: String) =
+        prefs(context).edit { putString(widgetStyleKey(widgetId), style) }
+
+    fun quickDialNameKey(id: Int) = "quick_dial_name_$id"
+    fun quickDialNumberKey(id: Int) = "quick_dial_number_$id"
+
     // Steps (today's count, persisted so the widget survives a reboot)
     const val KEY_STEPS_DATE = "steps_date"       // yyyy-MM-dd
     const val KEY_STEPS_TODAY = "steps_today"
@@ -44,9 +72,9 @@ object WidgetHubPrefs {
     const val KEY_STEPS_AVAILABLE = "steps_available"
     const val KEY_STEPS_GOAL = "steps_goal"
 
-    // Music source: "local" (WidgetHub's own player, phone songs) or
-    // "external" (Spotify / YT Music via notification access).
-    const val KEY_MUSIC_SOURCE = "music_source"
+    // Music source key REMOVED in v1.2: WidgetHub no longer plays music
+    // itself — widgets only control the active external session, and open
+    // the phone's music app when nothing is playing (see WidgetUtils).
 
     // Nothing widgets: CPU samples (last 12, comma-separated), Pomodoro
     // session end (epoch ms, 0 = not running), fidget spinner angle.
@@ -96,8 +124,46 @@ object WidgetHubPrefs {
         0xFF0891B2.toInt(), // Teal
     )
 
+    /** Bokeh themes (v1.2): soft pastel backgrounds for the app screens
+     *  and the widget-preview area. Home-screen widgets themselves stay
+     *  transparent — the theme never puts a block behind a widget. */
+    val THEMES: List<Triple<String, String, Int>> = listOf(
+        Triple("lavender", "Lavender Purple Bokeh", 0xFFF3F0FF.toInt()),
+        Triple("peach", "Warm Peach-Pink Bokeh", 0xFFFFF1EC.toInt()),
+        Triple("mint", "Mint Breeze Bokeh", 0xFFECF8F1.toInt()),
+    )
+    const val DEFAULT_THEME = "lavender"
+
+    fun themeId(context: Context): String =
+        prefs(context).getString(KEY_THEME, DEFAULT_THEME) ?: DEFAULT_THEME
+
+    fun setTheme(context: Context, id: String) =
+        prefs(context).edit { putString(KEY_THEME, id) }
+
+    fun themeBackground(themeId: String): Int =
+        THEMES.firstOrNull { it.first == themeId }?.third
+            ?: THEMES[0].third
+
+    /** Hearted widget ids (Favorites tab). */
+    fun favorites(context: Context): Set<String> =
+        prefs(context).getStringSet(KEY_FAVORITES, emptySet()) ?: emptySet()
+
+    fun isFavorite(context: Context, widgetId: String): Boolean =
+        favorites(context).contains(widgetId)
+
+    fun setFavorite(context: Context, widgetId: String, favorite: Boolean) {
+        val current = favorites(context).toMutableSet()
+        if (favorite) current.add(widgetId) else current.remove(widgetId)
+        prefs(context).edit { putStringSet(KEY_FAVORITES, current) }
+    }
+
     fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+
+    // Stored accent 0 = follow the system (Material You dynamic colour,
+    // Android 12+; older phones fall back to DEFAULT_ACCENT). MainActivity
+    // resolves it; the app never stores a real colour 0.
+    const val ACCENT_SYSTEM = 0
 
     fun accent(context: Context): Int =
         prefs(context).getInt(KEY_ACCENT, DEFAULT_ACCENT)

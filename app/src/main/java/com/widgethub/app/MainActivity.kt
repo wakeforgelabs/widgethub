@@ -1,15 +1,20 @@
 package com.widgethub.app
 
 import android.content.Context
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material3.Icon
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -22,9 +27,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.edit
+import com.widgethub.app.ui.DetailScreen
+import com.widgethub.app.ui.FavoritesScreen
 import com.widgethub.app.ui.HomeScreen
 import com.widgethub.app.ui.MusicScreen
+import com.widgethub.app.ui.MyWidgetsScreen
+import com.widgethub.app.ui.ProfileScreen
 import com.widgethub.app.ui.SettingsScreen
+import com.widgethub.app.ui.WallpapersScreen
 import com.widgethub.app.ui.WidgetHubTheme
 import com.widgethub.app.widgets.WidgetUtils
 
@@ -35,59 +45,130 @@ class MainActivity : ComponentActivity() {
         const val TAB_HOME = "home"
         const val TAB_MUSIC = "music"
         const val TAB_SETTINGS = "settings"
+
+        private const val TAB_INDEX_HOME = 0
+        private const val TAB_INDEX_MY_WIDGETS = 1
+        private const val TAB_INDEX_FAVORITES = 2
+        private const val TAB_INDEX_PROFILE = 3
+        private const val TAB_INDEX_WALLPAPERS = 4
     }
 
     private var selectedTab by mutableIntStateOf(0)
     private var accent by mutableStateOf(Color(WidgetHubPrefs.DEFAULT_ACCENT))
     private var textScale by mutableStateOf(WidgetHubPrefs.DEFAULT_TEXT_SCALE)
+    private var themeId by mutableStateOf(WidgetHubPrefs.DEFAULT_THEME)
+    private var detailWidget by mutableStateOf<WidgetInfo?>(null)
+    private var settingsOpen by mutableStateOf(false)
+    private var musicOpen by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         accent = Color(WidgetHubPrefs.accent(this))
         textScale = WidgetHubPrefs.textScale(this)
+        themeId = WidgetHubPrefs.themeId(this)
         when (intent?.getStringExtra(EXTRA_TAB)) {
-            TAB_MUSIC -> selectedTab = 1
-            TAB_SETTINGS -> selectedTab = 2
-            else -> selectedTab = 0
+            TAB_MUSIC -> musicOpen = true
+            TAB_SETTINGS -> settingsOpen = true
+            else -> selectedTab = TAB_INDEX_HOME
         }
         setContent {
-            WidgetHubTheme(accent = accent) {
+            val themeBg = Color(WidgetHubPrefs.themeBackground(themeId))
+            // Material 3 Expressive dynamic colour (research 2026-12-05):
+            // when the user picks the "System" accent (stored 0), the app
+            // follows the wallpaper/system palette on Android 12+ instead
+            // of a fixed accent. Older phones fall back to the default.
+            val effectiveAccent = if (accent == Color.Transparent) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    dynamicLightColorScheme(this).primary
+                } else {
+                    Color(WidgetHubPrefs.DEFAULT_ACCENT)
+                }
+            } else {
+                accent
+            }
+            WidgetHubTheme(accent = effectiveAccent, themeBackground = themeBg) {
+                // Back: detail -> close detail; settings/music overlay -> Home.
+                BackHandler(enabled = detailWidget != null) { detailWidget = null }
+                BackHandler(enabled = detailWidget == null && settingsOpen) {
+                    settingsOpen = false
+                }
+                BackHandler(enabled = detailWidget == null && !settingsOpen && musicOpen) {
+                    musicOpen = false
+                    selectedTab = TAB_INDEX_HOME
+                }
+
                 Scaffold(
                     bottomBar = {
-                        NavigationBar {
-                            val items = listOf(
-                                Triple("Widgets", Icons.Filled.Home, TAB_HOME),
-                                Triple("Music", Icons.Filled.MusicNote, TAB_MUSIC),
-                                Triple("Settings", Icons.Filled.Settings, TAB_SETTINGS),
-                            )
-                            items.forEachIndexed { index, (label, icon, _) ->
-                                NavigationBarItem(
-                                    selected = selectedTab == index,
-                                    onClick = { selectedTab = index },
-                                    icon = { Icon(icon, contentDescription = label) },
-                                    label = { Text(label) },
+                        // No bottom bar on the full-screen detail / settings /
+                        // music screens — they have their own back action.
+                        if (detailWidget == null && !settingsOpen && !musicOpen) {
+                            NavigationBar {
+                                val items = listOf(
+                                    Triple("Home", Icons.Filled.Home, TAB_INDEX_HOME),
+                                    Triple("My Widgets", Icons.Filled.GridView, TAB_INDEX_MY_WIDGETS),
+                                    Triple("Favorites", Icons.Filled.Favorite, TAB_INDEX_FAVORITES),
+                                    Triple("Profile", Icons.Filled.Person, TAB_INDEX_PROFILE),
+                                    Triple("Wallpapers", Icons.Filled.Wallpaper, TAB_INDEX_WALLPAPERS),
                                 )
+                                items.forEach { (label, icon, index) ->
+                                    NavigationBarItem(
+                                        selected = selectedTab == index,
+                                        onClick = { selectedTab = index },
+                                        icon = { Icon(icon, contentDescription = label) },
+                                        label = { Text(label) },
+                                    )
+                                }
                             }
                         }
                     },
                 ) { innerPadding ->
                     val modifier = Modifier.padding(innerPadding)
-                    when (selectedTab) {
-                        0 -> HomeScreen(
+                    when {
+                        detailWidget != null -> DetailScreen(
+                            widget = detailWidget!!,
+                            accent = effectiveAccent,
+                            themeBg = themeBg,
+                            onBack = { detailWidget = null },
                             modifier = modifier,
-                            accent = accent,
+                        )
+                        settingsOpen -> SettingsScreen(
+                            modifier = modifier,
+                            accent = effectiveAccent,
                             textScale = textScale,
                             onAccentChange = ::applyAccent,
                             onTextScaleChange = ::applyTextScale,
+                            themeId = themeId,
+                            onThemeChange = ::applyTheme,
                         )
-                        1 -> MusicScreen(modifier = modifier)
-                        else -> SettingsScreen(
-                            modifier = modifier,
-                            accent = accent,
-                            textScale = textScale,
-                            onAccentChange = ::applyAccent,
-                            onTextScaleChange = ::applyTextScale,
-                        )
+                        musicOpen -> MusicScreen(modifier = modifier)
+                        else -> when (selectedTab) {
+                            TAB_INDEX_HOME -> HomeScreen(
+                                modifier = modifier,
+                                accent = effectiveAccent,
+                                themeBg = themeBg,
+                                onOpenSettings = { settingsOpen = true },
+                                onWidgetClick = { detailWidget = it },
+                            )
+                            TAB_INDEX_MY_WIDGETS -> MyWidgetsScreen(
+                                themeBg = themeBg,
+                                onWidgetClick = { detailWidget = it },
+                                modifier = modifier,
+                            )
+                            TAB_INDEX_FAVORITES -> FavoritesScreen(
+                                themeBg = themeBg,
+                                onWidgetClick = { detailWidget = it },
+                                modifier = modifier,
+                            )
+                            TAB_INDEX_PROFILE -> ProfileScreen(
+                                themeBg = themeBg,
+                                onOpenSettings = { settingsOpen = true },
+                                modifier = modifier,
+                            )
+                            else -> WallpapersScreen(
+                                themeBg = themeBg,
+                                modifier = modifier,
+                            )
+                        }
                     }
                 }
             }
@@ -98,9 +179,22 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         when (intent.getStringExtra(EXTRA_TAB)) {
-            TAB_MUSIC -> selectedTab = 1
-            TAB_SETTINGS -> selectedTab = 2
-            TAB_HOME -> selectedTab = 0
+            TAB_MUSIC -> {
+                musicOpen = true
+                settingsOpen = false
+                detailWidget = null
+            }
+            TAB_SETTINGS -> {
+                settingsOpen = true
+                musicOpen = false
+                detailWidget = null
+            }
+            TAB_HOME -> {
+                selectedTab = TAB_INDEX_HOME
+                musicOpen = false
+                settingsOpen = false
+                detailWidget = null
+            }
         }
     }
 
@@ -140,6 +234,12 @@ class MainActivity : ComponentActivity() {
     private fun applyTextScale(scale: Float) {
         textScale = scale
         WidgetHubPrefs.setTextScale(this, scale)
+        WidgetUtils.refreshAll(this)
+    }
+
+    private fun applyTheme(id: String) {
+        themeId = id
+        WidgetHubPrefs.setTheme(this, id)
         WidgetUtils.refreshAll(this)
     }
 }

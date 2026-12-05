@@ -10,6 +10,7 @@ import android.widget.RemoteViews
 import androidx.core.content.edit
 import com.widgethub.app.R
 import com.widgethub.app.WidgetHubPrefs
+import com.widgethub.app.WidgetUpdateScheduler
 
 /**
  * Network Speed — 2x2. Live download / upload rate from TrafficStats.
@@ -28,6 +29,12 @@ class NetworkSpeedWidget : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
+        refresh(context)
+    }
+
+    override fun onEnabled(context: Context) {
+        WidgetUpdateScheduler.startClockTicks(context)
+        WidgetUpdateScheduler.startClockWork(context)
         refresh(context)
     }
 

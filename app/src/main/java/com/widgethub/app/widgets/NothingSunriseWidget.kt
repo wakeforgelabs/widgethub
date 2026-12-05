@@ -8,6 +8,7 @@ import android.widget.RemoteViews
 import com.widgethub.app.R
 import com.widgethub.app.SunriseCalculator
 import com.widgethub.app.WidgetHubPrefs
+import com.widgethub.app.WidgetUpdateScheduler
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -27,6 +28,12 @@ class NothingSunriseWidget : AppWidgetProvider() {
         appWidgetIds: IntArray,
     ) {
         for (id in appWidgetIds) refreshOne(context, id)
+    }
+
+    override fun onEnabled(context: Context) {
+        WidgetUpdateScheduler.startClockTicks(context)
+        WidgetUpdateScheduler.startClockWork(context)
+        refresh(context)
     }
 
     override fun onAppWidgetOptionsChanged(

@@ -4,14 +4,18 @@ import android.content.Context
 import com.widgethub.app.MediaControlService
 
 /**
- * Shared handling for music-widget buttons when the widgets are driving an
- * EXTERNAL session (Spotify, YT Music, …) instead of WidgetHub's own
- * player. Each music provider's onReceive() delegates here first: if the
- * action is an external one, it is executed and the widgets are refreshed;
- * otherwise the provider falls through to super.onReceive().
+ * Shared handling for music-widget buttons. WidgetHub no longer plays
+ * music itself (the local MusicPlaybackService is deleted): EVERY music
+ * button is an external action. Each music provider's onReceive()
+ * delegates here first: if the action is an external one, it is executed
+ * against the active media session (MediaControlService) and the widgets
+ * are refreshed; otherwise the provider falls through to
+ * super.onReceive().
  *
- * Local (own-player) buttons never reach this object — they go straight to
- * MusicPlaybackService as getService PendingIntents.
+ * When nothing is playing anywhere, the buttons never reach this object
+ * at all — WidgetUtils.musicButtonIntent() hands out a PendingIntent
+ * that opens the phone's local music app instead, so the song plays
+ * from there.
  */
 object MusicWidgetActions {
 

@@ -10,6 +10,7 @@ import android.provider.Settings
 import android.util.TypedValue
 import android.widget.RemoteViews
 import com.widgethub.app.R
+import com.widgethub.app.WidgetHubPrefs
 
 /**
  * Tools 10. Brightness — 2×1. Shows the real screen brightness % with
@@ -75,12 +76,26 @@ class BrightnessWidget : AppWidgetProvider() {
             )
             val percent = (value * 100 / 255).coerceIn(0, 100)
             val views = RemoteViews(context.packageName, R.layout.widget_brightness)
+            // Raised glossy disc behind the sun: orange when the widget
+            // can write brightness, grey when it still needs permission.
+            views.setImageViewBitmap(
+                R.id.brightness_disc,
+                WidgetUtils.drawGlossyButton(
+                    256,
+                    if (Settings.System.canWrite(context)) {
+                        WidgetHubPrefs.accent(context)
+                    } else {
+                        android.graphics.Color.parseColor("#BDBDBD")
+                    },
+                ),
+            )
             views.setTextViewText(R.id.brightness_value, "$percent%")
             views.setTextColor(R.id.brightness_value, WidgetUtils.inkColor())
             views.setTextViewTextSize(
                 R.id.brightness_value, TypedValue.COMPLEX_UNIT_SP,
-                WidgetUtils.scaledSp(context, 16f),
+                WidgetUtils.scaledSp(context, 18f),
             )
+            views.setProgressBar(R.id.brightness_bar, 100, percent, false)
             views.setTextViewText(
                 R.id.brightness_hint,
                 if (Settings.System.canWrite(context)) "Screen brightness" else "Tap to allow",

@@ -14,6 +14,9 @@ import com.widgethub.app.widgets.LineClockWidget
 import com.widgethub.app.widgets.NothingCountdownWidget
 import com.widgethub.app.widgets.NothingDotClockWidget
 import com.widgethub.app.widgets.NothingPomodoroWidget
+import com.widgethub.app.widgets.NothingRedAnalogWidget
+import com.widgethub.app.widgets.NothingRedDotClockWidget
+import com.widgethub.app.widgets.NothingRedOutlineDateWidget
 import com.widgethub.app.widgets.NothingWorldClockWidget
 import com.widgethub.app.widgets.DailyQuoteWidget
 import com.widgethub.app.widgets.MoonPhaseWidget
@@ -32,6 +35,25 @@ import com.widgethub.app.widgets.DigitalGlass3DWidget
 import com.widgethub.app.widgets.DigitalMetal3DWidget
 import com.widgethub.app.widgets.DigitalClay3DWidget
 import com.widgethub.app.widgets.DigitalMinimal3DWidget
+import com.widgethub.app.widgets.DigitalAurora3DWidget
+import com.widgethub.app.widgets.DigitalGold3DWidget
+import com.widgethub.app.widgets.DigitalOutlineNeon3DWidget
+import com.widgethub.app.widgets.DigitalWood3DWidget
+import com.widgethub.app.widgets.AnalogRoman3DWidget
+import com.widgethub.app.widgets.AnalogSunset3DWidget
+import com.widgethub.app.widgets.AodAnalogClockWidget
+import com.widgethub.app.widgets.AodBinaryClockWidget
+import com.widgethub.app.widgets.AodBlobAnalogWidget
+import com.widgethub.app.widgets.AodBoldCondensedDateWidget
+import com.widgethub.app.widgets.AodChunkyNumeralsWidget
+import com.widgethub.app.widgets.AodDateClockWidget
+import com.widgethub.app.widgets.AodDigitalClockWidget
+import com.widgethub.app.widgets.AodEdgeClockWidget
+import com.widgethub.app.widgets.AodMoonRingWidget
+import com.widgethub.app.widgets.AodPlayfulHanddrawnWidget
+import com.widgethub.app.widgets.AodSerifStackedWidget
+import com.widgethub.app.widgets.AodWordClockWidget
+import com.widgethub.app.widgets.MoonPhaseProWidget
 import com.widgethub.app.widgets.RamMemoryWidget
 import com.widgethub.app.widgets.NetworkSpeedWidget
 import com.widgethub.app.widgets.DataUsageWidget
@@ -78,17 +100,39 @@ class ClockTickReceiver : BroadcastReceiver() {
         DigitalMetal3DWidget.refresh(context)
         DigitalClay3DWidget.refresh(context)
         DigitalMinimal3DWidget.refresh(context)
+        DigitalAurora3DWidget.refresh(context)
+        DigitalGold3DWidget.refresh(context)
+        DigitalOutlineNeon3DWidget.refresh(context)
+        DigitalWood3DWidget.refresh(context)
+        AnalogRoman3DWidget.refresh(context)
+        AnalogSunset3DWidget.refresh(context)
         RamMemoryWidget.refresh(context)
         NetworkSpeedWidget.refresh(context)
         DataUsageWidget.refresh(context)
         VolumeControlWidget.refresh(context)
         NothingDotClockWidget.refresh(context)
+        NothingRedDotClockWidget.refresh(context)
+        NothingRedOutlineDateWidget.refresh(context)
+        NothingRedAnalogWidget.refresh(context)
         NothingWorldClockWidget.refresh(context)
         NothingCountdownWidget.refresh(context)
         NothingPomodoroWidget.refresh(context)
         CalendarWidget.refresh(context)
         TodayAlarmWidget.refresh(context)
         MoonPhaseWidget.refresh(context)
+        MoonPhaseProWidget.refresh(context)
         DailyQuoteWidget.refresh(context)
+        AodDigitalClockWidget.refresh(context)
+        AodAnalogClockWidget.refresh(context)
+        AodDateClockWidget.refresh(context)
+        AodMoonRingWidget.refresh(context)
+        AodBlobAnalogWidget.refresh(context)
+        AodBoldCondensedDateWidget.refresh(context)
+        AodPlayfulHanddrawnWidget.refresh(context)
+        AodSerifStackedWidget.refresh(context)
+        AodChunkyNumeralsWidget.refresh(context)
+        AodBinaryClockWidget.refresh(context)
+        AodWordClockWidget.refresh(context)
+        AodEdgeClockWidget.refresh(context)
     }
 }

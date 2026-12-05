@@ -11,9 +11,26 @@ import com.widgethub.app.widgets.CalculatorWidget
 import com.widgethub.app.widgets.ChecklistWidget
 import com.widgethub.app.widgets.DailyQuoteWidget
 import com.widgethub.app.widgets.AnalogDateWidget
+import com.widgethub.app.widgets.AnalogRoman3DWidget
+import com.widgethub.app.widgets.AnalogSunset3DWidget
 import com.widgethub.app.widgets.AnalogScallopedDarkWidget
 import com.widgethub.app.widgets.AnalogScallopedMintWidget
 import com.widgethub.app.widgets.AnalogWhiteWidget
+import com.widgethub.app.widgets.AodAnalogClockWidget
+import com.widgethub.app.widgets.AodBatteryWidget
+import com.widgethub.app.widgets.AodBinaryClockWidget
+import com.widgethub.app.widgets.AodBlobAnalogWidget
+import com.widgethub.app.widgets.AodBoldCondensedDateWidget
+import com.widgethub.app.widgets.AodChunkyNumeralsWidget
+import com.widgethub.app.widgets.AodDateClockWidget
+import com.widgethub.app.widgets.AodDigitalClockWidget
+import com.widgethub.app.widgets.AodEdgeClockWidget
+import com.widgethub.app.widgets.AodMoonRingWidget
+import com.widgethub.app.widgets.AodMusicWidget
+import com.widgethub.app.widgets.AodNotesWidget
+import com.widgethub.app.widgets.AodPlayfulHanddrawnWidget
+import com.widgethub.app.widgets.AodSerifStackedWidget
+import com.widgethub.app.widgets.AodWordClockWidget
 import com.widgethub.app.widgets.BatteryWidget
 import com.widgethub.app.widgets.CalendarWidget
 import com.widgethub.app.widgets.CountdownWidget
@@ -24,11 +41,16 @@ import com.widgethub.app.widgets.DigitalClay3DWidget
 import com.widgethub.app.widgets.DigitalGlass3DWidget
 import com.widgethub.app.widgets.DigitalMetal3DWidget
 import com.widgethub.app.widgets.DigitalMinimal3DWidget
+import com.widgethub.app.widgets.DigitalAurora3DWidget
+import com.widgethub.app.widgets.DigitalGold3DWidget
+import com.widgethub.app.widgets.DigitalOutlineNeon3DWidget
+import com.widgethub.app.widgets.DigitalWood3DWidget
 import com.widgethub.app.widgets.DigitalNeon3DWidget
 import com.widgethub.app.widgets.HabitStreakWidget
 import com.widgethub.app.widgets.LineClockWidget
 import com.widgethub.app.widgets.MinimalMusicWidget
 import com.widgethub.app.widgets.MoonPhaseWidget
+import com.widgethub.app.widgets.MoonPhaseProWidget
 import com.widgethub.app.widgets.MusicWidget
 import com.widgethub.app.widgets.NetworkSpeedWidget
 import com.widgethub.app.widgets.PhotoFrameWidget
@@ -40,6 +62,12 @@ import com.widgethub.app.widgets.NothingDotClockWidget
 import com.widgethub.app.widgets.NothingFidgetWidget
 import com.widgethub.app.widgets.NothingMusicWidget
 import com.widgethub.app.widgets.NothingPomodoroWidget
+import com.widgethub.app.widgets.NothingRedAnalogWidget
+import com.widgethub.app.widgets.NothingRedBatteryWidget
+import com.widgethub.app.widgets.NothingRedDotClockWidget
+import com.widgethub.app.widgets.NothingRedOutlineDateWidget
+import com.widgethub.app.widgets.NothingRedStepsWidget
+import com.widgethub.app.widgets.NothingRedWeatherWidget
 import com.widgethub.app.widgets.NothingSunriseWidget
 import com.widgethub.app.widgets.NothingWorldClockWidget
 import com.widgethub.app.widgets.PixelOutlineWidget
@@ -57,6 +85,7 @@ import com.widgethub.app.widgets.SketchChecklistWidget
 import com.widgethub.app.widgets.SoundModeWidget
 import com.widgethub.app.widgets.SpotifyMusicWidget
 import com.widgethub.app.widgets.StorageWidget
+import com.widgethub.app.widgets.SunriseSunsetWidget
 import com.widgethub.app.widgets.StopwatchWidget
 import com.widgethub.app.widgets.StepsWidget
 import com.widgethub.app.widgets.QuickNoteWidget
@@ -184,9 +213,10 @@ data class WidgetInfo(
 }
 
 /**
- * Nine categories (v1.2, matching the reference app UI): Clocks is the
+ * Ten categories (v1.2, matching the reference app UI): Clocks is the
  * biggest, then Weather, Calendar, Battery, Health, Steps, Music, More
- * (tools), and the Nothing section last — kept separate, never merged.
+ * (tools), the Nothing section, and the AOD section last — kept separate,
+ * never merged.
  */
 enum class Category(val label: String) {
     CLOCK("Clock"),
@@ -198,10 +228,11 @@ enum class Category(val label: String) {
     MUSIC("Music"),
     MORE("More"),
     NOTHING("Nothing"),
+    AOD("AOD"),
 }
 
 /**
- * The 71 widgets, in catalogue order. Preview drawables live in
+ * The 100 widgets, in catalogue order. Preview drawables live in
  * res/drawable and are generated from the same drawing code / layout
  * values as the live widget, so the preview in the picker and the widget
  * on the home screen look the same. See tools/gen_previews.py.
@@ -209,7 +240,7 @@ enum class Category(val label: String) {
 object WidgetCatalog {
 
     val all: List<WidgetInfo> = listOf(
-        // ---------------------------------------------------------- Clocks (20)
+        // ---------------------------------------------------------- Clocks (26)
         WidgetInfo(
             id = "line_clock",
             name = "Line Clock",
@@ -398,7 +429,64 @@ object WidgetCatalog {
             providerClass = DigitalMinimal3DWidget::class.java,
             rating = 4.6f,
         ),
-        // --------------------------------------------------------- Weather (3)
+        WidgetInfo(
+            id = "digital_aurora_3d",
+            name = "Aurora 3D Digital",
+            description = "Digits with an aurora gradient face — cyan over violet over pink — and deep-violet extrusion. Bright on dark wallpapers.",
+            sizeLabel = "2 × 2",
+            category = Category.CLOCK,
+            previewRes = R.drawable.preview_digital_aurora_3d,
+            providerClass = DigitalAurora3DWidget::class.java,
+            rating = 4.8f,
+        ),
+        WidgetInfo(
+            id = "digital_gold_3d",
+            name = "Gold 3D Digital",
+            description = "Gold digits with a pale-to-deep gold gradient face and dark-gold extrusion — premium, warm, clearly 3D.",
+            sizeLabel = "2 × 2",
+            category = Category.CLOCK,
+            previewRes = R.drawable.preview_digital_gold_3d,
+            providerClass = DigitalGold3DWidget::class.java,
+            rating = 4.7f,
+        ),
+        WidgetInfo(
+            id = "digital_outline_neon_3d",
+            name = "Outline Neon 3D Digital",
+            description = "Cyan neon outline digits with a glow halo and extrusion — all outline, no fill. Bright and light at the same time.",
+            sizeLabel = "2 × 2",
+            category = Category.CLOCK,
+            previewRes = R.drawable.preview_digital_outline_neon_3d,
+            providerClass = DigitalOutlineNeon3DWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "digital_wood_3d",
+            name = "Wood 3D Digital",
+            description = "Warm wood-tone digits — light-to-deep wood gradient, darker wood edge, brown extrusion. Natural and clearly 3D.",
+            sizeLabel = "2 × 2",
+            category = Category.CLOCK,
+            previewRes = R.drawable.preview_digital_wood_3d,
+            providerClass = DigitalWood3DWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "analog_roman_3d",
+            name = "Roman 3D Analog",
+            description = "Ivory face, gold ring, Roman numerals XII / III / VI / IX, dark hands with 3D shadows and a gold second hand.",
+            sizeLabel = "2 × 2",
+            category = Category.CLOCK,
+            previewRes = R.drawable.preview_clock_analog_roman_3d,
+            providerClass = AnalogRoman3DWidget::class.java,
+            rating = 4.7f,
+        ),
+        WidgetInfo(
+            id = "analog_sunset_3d",
+            name = "Sunset 3D Analog",
+            description = "Warm gradient face — amber over rose over dusk violet — with white hands and a gold second hand. The only gradient analog.",
+            sizeLabel = "2 × 2",
+            category = Category.CLOCK,
+            previewRes = R.drawable.preview_clock_analog_sunset_3d,
+            providerClass = AnalogSunset3DWidget::class.java,
+        ),
+        // --------------------------------------------------------- Weather (5)
         WidgetInfo(
             id = "weather_minimal",
             name = "Weather",
@@ -428,6 +516,25 @@ object WidgetCatalog {
             category = Category.WEATHER,
             previewRes = R.drawable.preview_moon_phase,
             providerClass = MoonPhaseWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "moon_phase_pro",
+            name = "Moon Phase Pro",
+            description = "The fuller moon widget — a large moon disc plus phase name, illumination % and moon age in days, all computed from the real lunar cycle. No internet needed.",
+            sizeLabel = "4 × 2",
+            category = Category.WEATHER,
+            previewRes = R.drawable.preview_moon_phase_pro,
+            providerClass = MoonPhaseProWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "sunrise_sunset",
+            name = "Sunrise / Sunset",
+            description = "A sun arc over the horizon with the sun's position right now, today's sunrise and sunset times and the daylight length — computed on-device for your city, no internet needed.",
+            sizeLabel = "4 × 2",
+            category = Category.WEATHER,
+            previewRes = R.drawable.preview_sunrise_sunset,
+            providerClass = SunriseSunsetWidget::class.java,
+            permissions = WEATHER_LOCATION_OPTIONAL,
         ),
         // -------------------------------------------------------- Calendar (4)
         WidgetInfo(
@@ -849,7 +956,7 @@ object WidgetCatalog {
                 ),
             ),
         ),
-        // ---------------------------------------------------------- Nothing (9)
+        // ---------------------------------------------------------- Nothing (15)
         WidgetInfo(
             id = "nothing_dot_clock",
             name = "Nothing Dot Clock",
@@ -933,6 +1040,199 @@ object WidgetCatalog {
             category = Category.NOTHING,
             previewRes = R.drawable.preview_nothing_fidget,
             providerClass = NothingFidgetWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "nothing_red_dot_clock",
+            name = "Nothing Red Dot Clock",
+            description = "Big white dot-matrix time with the date underneath and a red dot divider, on a black card.",
+            sizeLabel = "4 × 2",
+            category = Category.NOTHING,
+            previewRes = R.drawable.preview_nothing_red_dot_clock,
+            providerClass = NothingRedDotClockWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "nothing_red_outline_date",
+            name = "Nothing Red Outline Date",
+            description = "Date in thin white outline type, time in solid red — THU 31ST 02:30 AM style.",
+            sizeLabel = "4 × 2",
+            category = Category.NOTHING,
+            previewRes = R.drawable.preview_nothing_red_outline_date,
+            providerClass = NothingRedOutlineDateWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "nothing_red_analog",
+            name = "Nothing Red Analog",
+            description = "Black face, white ticks, red second hand, date in small white dots at the bottom.",
+            sizeLabel = "2 × 2",
+            category = Category.NOTHING,
+            previewRes = R.drawable.preview_nothing_red_analog,
+            providerClass = NothingRedAnalogWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "nothing_red_battery",
+            name = "Nothing Red Battery",
+            description = "Real battery percent in big white dots, a red battery icon filled to the level, and the STILL GOING STRONG tagline.",
+            sizeLabel = "2 × 2",
+            category = Category.NOTHING,
+            previewRes = R.drawable.preview_nothing_red_battery,
+            providerClass = NothingRedBatteryWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "nothing_red_steps",
+            name = "Nothing Red Steps",
+            description = "A dotted running figure with todays total steps in big white dots. Needs a step sensor — says so if the phone has none.",
+            sizeLabel = "2 × 2",
+            category = Category.NOTHING,
+            previewRes = R.drawable.preview_nothing_red_steps,
+            providerClass = NothingRedStepsWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "nothing_red_weather",
+            name = "Nothing Red Weather",
+            description = "Temperature in big red dots with a dotted sun icon, city and condition in white dots. Live when online, labelled sample when offline.",
+            sizeLabel = "4 × 2",
+            category = Category.NOTHING,
+            previewRes = R.drawable.preview_nothing_red_weather,
+            providerClass = NothingRedWeatherWidget::class.java,
+        ),
+        // -------------------------------------------------------------- AOD (15)
+        // Always On Display style (v1.4): pure BLACK faces, thin white
+        // lines/text, red only as a small accent — AMOLED-friendly.
+        WidgetInfo(
+            id = "aod_digital_clock",
+            name = "AOD Digital Clock",
+            description = "Big thin white digits on pure black, small date line underneath — the classic Always On Display look.",
+            sizeLabel = "4 × 2",
+            category = Category.AOD,
+            previewRes = R.drawable.preview_aod_digital_clock,
+            providerClass = AodDigitalClockWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "aod_analog_clock",
+            name = "AOD Analog Clock",
+            description = "Black face, thin white ring and hands, red second hand — minimal AOD analog.",
+            sizeLabel = "2 × 2",
+            category = Category.AOD,
+            previewRes = R.drawable.preview_aod_analog_clock,
+            providerClass = AodAnalogClockWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "aod_date_clock",
+            name = "AOD Date Clock",
+            description = "Big thin white outline digits on pure black, date line underneath.",
+            sizeLabel = "4 × 2",
+            category = Category.AOD,
+            previewRes = R.drawable.preview_aod_date_clock,
+            providerClass = AodDateClockWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "aod_music",
+            name = "AOD Music",
+            description = "Black minimal player — song title, thin progress bar with a red fill, white controls. Controls the app that is already playing.",
+            sizeLabel = "4 × 1",
+            category = Category.AOD,
+            previewRes = R.drawable.preview_aod_music,
+            providerClass = AodMusicWidget::class.java,
+            permissions = MUSIC_CONTROL_PERMISSIONS,
+        ),
+        WidgetInfo(
+            id = "aod_battery",
+            name = "AOD Battery",
+            description = "Thin white ring with a red progress arc and the real battery % in white on pure black.",
+            sizeLabel = "2 × 2",
+            category = Category.AOD,
+            previewRes = R.drawable.preview_aod_battery,
+            providerClass = AodBatteryWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "aod_notes",
+            name = "AOD Notes",
+            description = "Your first three notes in thin white text inside a hairline frame on pure black. Tap to edit.",
+            sizeLabel = "2 × 2",
+            category = Category.AOD,
+            previewRes = R.drawable.preview_aod_notes,
+            providerClass = AodNotesWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "aod_moon_ring",
+            name = "AOD Moon Ring",
+            description = "Tonight's real moon inside a thin white date-dial ring on pure black, with phase name and illumination.",
+            sizeLabel = "2 × 2",
+            category = Category.AOD,
+            previewRes = R.drawable.preview_aod_moon_ring,
+            providerClass = AodMoonRingWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "aod_blob_analog",
+            name = "AOD Blob Analog",
+            description = "Dark navy scalloped blob with 'Sat 05' on top, thick white hour hand and light-grey minute hand.",
+            sizeLabel = "2 × 2",
+            category = Category.AOD,
+            previewRes = R.drawable.preview_aod_blob_analog,
+            providerClass = AodBlobAnalogWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "aod_bold_condensed_date",
+            name = "AOD Bold Condensed Date",
+            description = "Very large condensed bold digits — hour white, minute grey-blue — with SATURDAY and 12/5 stacked below, all left-aligned.",
+            sizeLabel = "2 × 2",
+            category = Category.AOD,
+            previewRes = R.drawable.preview_aod_bold_condensed_date,
+            providerClass = AodBoldCondensedDateWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "aod_playful_handdrawn",
+            name = "AOD Playful Hand-Drawn",
+            description = "Big cream hand-drawn digits tilted on black, DECEMBER top right, the date in a circle, TODAY IS SATURDAY in a tilted pill.",
+            sizeLabel = "4 × 2",
+            category = Category.AOD,
+            previewRes = R.drawable.preview_aod_playful_handdrawn,
+            providerClass = AodPlayfulHanddrawnWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "aod_serif_stacked",
+            name = "AOD Serif Stacked",
+            description = "Elegant serif digits stacked — 10 in light blue-grey, 08 in light beige-pink — with 'Sat, 5 Dec' top left.",
+            sizeLabel = "2 × 2",
+            category = Category.AOD,
+            previewRes = R.drawable.preview_aod_serif_stacked,
+            providerClass = AodSerifStackedWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "aod_chunky_numerals",
+            name = "AOD Chunky Numerals",
+            description = "Big chunky rounded 12 / 3 / 6 / 9 in light grey with a soft shadow, thick white hands, thin cream second hand.",
+            sizeLabel = "2 × 2",
+            category = Category.AOD,
+            previewRes = R.drawable.preview_aod_chunky_numerals,
+            providerClass = AodChunkyNumeralsWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "aod_binary_clock",
+            name = "AOD Binary Clock",
+            description = "HH:MM as dots — four columns of binary (8/4/2/1). Lit dots are solid white, the rest dim outlines. Pure black.",
+            sizeLabel = "2 × 2",
+            category = Category.AOD,
+            previewRes = R.drawable.preview_aod_binary_clock,
+            providerClass = AodBinaryClockWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "aod_word_clock",
+            name = "AOD Word Clock",
+            description = "The time in words — IT IS TEN PAST TEN — in a word grid on pure black. The words of the current time glow white, the rest stay dim.",
+            sizeLabel = "4 × 2",
+            category = Category.AOD,
+            previewRes = R.drawable.preview_aod_word_clock,
+            providerClass = AodWordClockWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "aod_edge_clock",
+            name = "AOD Edge Clock",
+            description = "Big thin-line time left-aligned edge to edge on pure black, with the date and the real battery % underneath.",
+            sizeLabel = "4 × 2",
+            category = Category.AOD,
+            previewRes = R.drawable.preview_aod_edge_clock,
+            providerClass = AodEdgeClockWidget::class.java,
         ),
     )
 

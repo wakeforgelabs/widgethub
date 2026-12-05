@@ -48,11 +48,12 @@ object WidgetUpdateScheduler {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && alarmManager.canScheduleExactAlarms()) {
             alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextMinute, pending)
         } else {
-            // Inexact repeating is the fallback when exact alarms are not allowed;
-            // the tick still lands roughly once a minute.
-            alarmManager.setInexactRepeating(
-                AlarmManager.RTC_WAKEUP, nextMinute, 60_000L, pending,
-            )
+            // Exact alarms are off by default on Android 14, and the old
+            // setInexactRepeating fallback gets batched/deferred for hours
+            // under battery optimisation / Doze — that is what froze the
+            // clocks. A chained setAndAllowWhileIdle fires even in Doze and
+            // the chain re-schedules the next minute on every tick.
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextMinute, pending)
         }
     }
 

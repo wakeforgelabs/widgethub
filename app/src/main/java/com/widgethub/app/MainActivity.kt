@@ -14,7 +14,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material3.Icon
-import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -36,6 +36,7 @@ import com.widgethub.app.ui.ProfileScreen
 import com.widgethub.app.ui.SettingsScreen
 import com.widgethub.app.ui.WallpapersScreen
 import com.widgethub.app.ui.WidgetHubTheme
+import com.widgethub.app.ui.darkTintOf
 import com.widgethub.app.widgets.WidgetUtils
 
 class MainActivity : ComponentActivity() {
@@ -63,6 +64,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Re-arm the per-minute clock tick on every app open: the tick is
+        // otherwise armed only when a clock widget is first added or on
+        // reboot, so an app update / force-stop / broken chain left every
+        // clock frozen until a widget was re-added.
+        WidgetUpdateScheduler.startClockTicks(this)
         accent = Color(WidgetHubPrefs.accent(this))
         textScale = WidgetHubPrefs.textScale(this)
         themeId = WidgetHubPrefs.themeId(this)
@@ -72,14 +78,18 @@ class MainActivity : ComponentActivity() {
             else -> selectedTab = TAB_INDEX_HOME
         }
         setContent {
-            val themeBg = Color(WidgetHubPrefs.themeBackground(themeId))
+            // v1.4: the app is dark by default — the pastel bokeh theme
+            // background is converted to its dark twin (same hue, near-black)
+            // so the lavender / peach / mint picker still works as a tint.
+            val themeBg = darkTintOf(Color(WidgetHubPrefs.themeBackground(themeId)))
             // Material 3 Expressive dynamic colour (research 2026-12-05):
             // when the user picks the "System" accent (stored 0), the app
             // follows the wallpaper/system palette on Android 12+ instead
             // of a fixed accent. Older phones fall back to the default.
+            // v1.4: dark dynamic scheme, to match the dark theme.
             val effectiveAccent = if (accent == Color.Transparent) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    dynamicLightColorScheme(this).primary
+                    dynamicDarkColorScheme(this).primary
                 } else {
                     Color(WidgetHubPrefs.DEFAULT_ACCENT)
                 }

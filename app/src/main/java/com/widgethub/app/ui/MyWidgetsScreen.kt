@@ -2,7 +2,7 @@ package com.widgethub.app.ui
 
 import android.Manifest
 import android.app.AppOpsManager
-import android.app.AppWidgetManager
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager

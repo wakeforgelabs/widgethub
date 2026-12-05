@@ -704,7 +704,7 @@ fun drawPixelOutlineDigital(context: Context, sizePx: Int, accent: Int): Bitmap 
         if (outlineColor != null && style != com.widgethub.app.WidgetHubPrefs.STYLE_MINIMAL) {
             val strokePaint = Paint(textPaint).apply {
                 color = outlineColor
-                style = Paint.Style.STROKE
+                this.style = Paint.Style.STROKE
                 strokeWidth = sizePx * 0.022f
                 strokeJoin = Paint.Join.ROUND
             }

@@ -61,4 +61,15 @@
     <string name="widget_quick_dial_label">Quick Dial</string>
     <string name="widget_today_schedule_label">Today\'s Schedule</string>
     <string name="widget_habit_streak_label">Habit Streak</string>
+    <string name="widget_digital_3d_block_label">3D Block Digital</string>
+    <string name="widget_digital_neon_3d_label">Neon 3D Digital</string>
+    <string name="widget_digital_glass_3d_label">Glass 3D Digital</string>
+    <string name="widget_digital_metal_3d_label">Metal 3D Digital</string>
+    <string name="widget_digital_clay_3d_label">Clay 3D Digital</string>
+    <string name="widget_digital_minimal_3d_label">Minimal 3D Digital</string>
+    <string name="widget_ram_memory_label">RAM / Memory</string>
+    <string name="widget_network_speed_label">Network Speed</string>
+    <string name="widget_data_usage_label">Data Usage</string>
+    <string name="widget_volume_control_label">Volume Control</string>
+    <string name="widget_sketch_checklist_label">Sketch Checklist</string>
 </resources>

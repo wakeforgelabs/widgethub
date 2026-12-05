@@ -30,7 +30,7 @@ class AnalogScallopedMintWidget : AppWidgetProvider() {
     companion object {
         fun refresh(context: Context) {
             val views = RemoteViews(context.packageName, R.layout.widget_analog_scalloped_mint)
-            val bitmap = WidgetUtils.drawAnalogScallopedMint(context, 512)
+            val bitmap = WidgetUtils.drawAnalogScallopedMint(context, 512, WidgetHubPrefs.widgetStyle(context, "analog_scalloped_mint"))
             views.setImageViewBitmap(R.id.clock_face, bitmap)
             views.setOnClickPendingIntent(
                 R.id.widget_root,

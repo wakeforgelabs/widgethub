@@ -493,6 +493,73 @@
         </receiver>
 
         <receiver
+            android:name=".widgets.NothingRedDotClockWidget"
+            android:exported="true"
+            android:label="@string/widget_nothing_red_dot_clock_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_nothing_red_dot_clock" />
+        </receiver>
+        <receiver
+            android:name=".widgets.NothingRedOutlineDateWidget"
+            android:exported="true"
+            android:label="@string/widget_nothing_red_outline_date_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_nothing_red_outline_date" />
+        </receiver>
+        <receiver
+            android:name=".widgets.NothingRedAnalogWidget"
+            android:exported="true"
+            android:label="@string/widget_nothing_red_analog_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_nothing_red_analog" />
+        </receiver>
+        <receiver
+            android:name=".widgets.NothingRedBatteryWidget"
+            android:exported="true"
+            android:label="@string/widget_nothing_red_battery_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_nothing_red_battery" />
+        </receiver>
+        <receiver
+            android:name=".widgets.NothingRedStepsWidget"
+            android:exported="true"
+            android:label="@string/widget_nothing_red_steps_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_nothing_red_steps" />
+        </receiver>
+        <receiver
+            android:name=".widgets.NothingRedWeatherWidget"
+            android:exported="true"
+            android:label="@string/widget_nothing_red_weather_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_nothing_red_weather" />
+        </receiver>
+
+        <receiver
             android:name=".widgets.NothingCpuWidget"
             android:exported="true"
             android:label="@string/widget_nothing_cpu_label">
@@ -947,6 +1014,78 @@
         </receiver>
 
         <receiver
+            android:name=".widgets.DigitalAurora3DWidget"
+            android:exported="true"
+            android:label="@string/widget_digital_aurora_3d_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_digital_aurora_3d" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.DigitalGold3DWidget"
+            android:exported="true"
+            android:label="@string/widget_digital_gold_3d_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_digital_gold_3d" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.DigitalOutlineNeon3DWidget"
+            android:exported="true"
+            android:label="@string/widget_digital_outline_neon_3d_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_digital_outline_neon_3d" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.DigitalWood3DWidget"
+            android:exported="true"
+            android:label="@string/widget_digital_wood_3d_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_digital_wood_3d" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.AnalogRoman3DWidget"
+            android:exported="true"
+            android:label="@string/widget_analog_roman_3d_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_analog_roman_3d" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.AnalogSunset3DWidget"
+            android:exported="true"
+            android:label="@string/widget_analog_sunset_3d_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_analog_sunset_3d" />
+        </receiver>
+
+        <receiver
             android:name=".widgets.RamMemoryWidget"
             android:exported="true"
             android:label="@string/widget_ram_memory_label">
@@ -996,6 +1135,213 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info_volume_control" />
+        </receiver>
+
+        <!-- AOD section (v1.4) — pure black faces, thin white lines/text,
+             red only as a small accent. Same registration pattern. -->
+
+        <receiver
+            android:name=".widgets.AodDigitalClockWidget"
+            android:exported="true"
+            android:label="@string/widget_aod_digital_clock_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_aod_digital_clock" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.AodAnalogClockWidget"
+            android:exported="true"
+            android:label="@string/widget_aod_analog_clock_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_aod_analog_clock" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.AodDateClockWidget"
+            android:exported="true"
+            android:label="@string/widget_aod_date_clock_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_aod_date_clock" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.AodMusicWidget"
+            android:exported="true"
+            android:label="@string/widget_aod_music_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_aod_music" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.AodBatteryWidget"
+            android:exported="true"
+            android:label="@string/widget_aod_battery_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_aod_battery" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.AodNotesWidget"
+            android:exported="true"
+            android:label="@string/widget_aod_notes_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_aod_notes" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.AodMoonRingWidget"
+            android:exported="true"
+            android:label="@string/widget_aod_moon_ring_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_aod_moon_ring" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.AodBlobAnalogWidget"
+            android:exported="true"
+            android:label="@string/widget_aod_blob_analog_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_aod_blob_analog" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.AodBoldCondensedDateWidget"
+            android:exported="true"
+            android:label="@string/widget_aod_bold_condensed_date_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_aod_bold_condensed_date" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.AodPlayfulHanddrawnWidget"
+            android:exported="true"
+            android:label="@string/widget_aod_playful_handdrawn_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_aod_playful_handdrawn" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.AodSerifStackedWidget"
+            android:exported="true"
+            android:label="@string/widget_aod_serif_stacked_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_aod_serif_stacked" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.AodChunkyNumeralsWidget"
+            android:exported="true"
+            android:label="@string/widget_aod_chunky_numerals_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_aod_chunky_numerals" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.AodBinaryClockWidget"
+            android:exported="true"
+            android:label="@string/widget_aod_binary_clock_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_aod_binary_clock" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.AodWordClockWidget"
+            android:exported="true"
+            android:label="@string/widget_aod_word_clock_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_aod_word_clock" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.AodEdgeClockWidget"
+            android:exported="true"
+            android:label="@string/widget_aod_edge_clock_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_aod_edge_clock" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.SunriseSunsetWidget"
+            android:exported="true"
+            android:label="@string/widget_sunrise_sunset_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_sunrise_sunset" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.MoonPhaseProWidget"
+            android:exported="true"
+            android:label="@string/widget_moon_phase_pro_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_moon_phase_pro" />
         </receiver>
 
         <receiver

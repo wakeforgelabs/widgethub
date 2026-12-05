@@ -44,6 +44,9 @@ class StorageWidget : AppWidgetProvider() {
             val used = total - free
             val usedPct = if (total > 0) (used * 100 / total).toInt() else 0
             val views = RemoteViews(context.packageName, R.layout.widget_storage)
+            // The layout is shared with the RAM widget — set the label
+            // explicitly so this one always says STORAGE.
+            views.setTextViewText(R.id.storage_label, "STORAGE")
             // 3D donut: orange arc, red when nearly full, % in the centre.
             val ringColor = if (usedPct > 90) Color.parseColor("#E5484D")
             else WidgetHubPrefs.accent(context)

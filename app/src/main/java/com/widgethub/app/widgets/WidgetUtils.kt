@@ -9,12 +9,15 @@ import android.content.ContentUris
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.provider.MediaStore
 import androidx.core.content.ContextCompat
@@ -137,6 +140,17 @@ object WidgetUtils {
         AnalogScallopedDarkWidget.refresh(context)
         AnalogScallopedMintWidget.refresh(context)
         AnalogDateWidget.refresh(context)
+        Digital3DBlockWidget.refresh(context)
+        DigitalNeon3DWidget.refresh(context)
+        DigitalGlass3DWidget.refresh(context)
+        DigitalMetal3DWidget.refresh(context)
+        DigitalClay3DWidget.refresh(context)
+        DigitalMinimal3DWidget.refresh(context)
+        RamMemoryWidget.refresh(context)
+        NetworkSpeedWidget.refresh(context)
+        DataUsageWidget.refresh(context)
+        VolumeControlWidget.refresh(context)
+        SketchChecklistWidget.refresh(context)
         NothingDotClockWidget.refresh(context)
         NothingCpuWidget.refresh(context)
         NothingWorldClockWidget.refresh(context)
@@ -197,8 +211,16 @@ object WidgetUtils {
             strokeCap = Paint.Cap.ROUND
         }
 
-    /** Thin line-clock face: outer circle, 12 tick marks, hour + minute hands. */
-    fun drawLineClock(context: Context, sizePx: Int, accent: Int): Bitmap {
+    /** Thin line-clock face: outer circle, 12 tick marks, hour + minute hands.
+     *  Style "3d": the face casts a soft shadow and every hand casts its own
+     *  shadow, so the clock reads as raised off the wallpaper; "simple":
+     *  flat, as before; "minimal": thinner hands, no second hand. */
+    fun drawLineClock(
+        context: Context,
+        sizePx: Int,
+        accent: Int,
+        style: String = WidgetHubPrefs.STYLE_3D,
+    ): Bitmap {
         val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val cx = sizePx / 2f
@@ -206,6 +228,17 @@ object WidgetUtils {
         val radius = sizePx * 0.44f
         val thin = sizePx * 0.012f
         val now = Calendar.getInstance()
+        val is3d = style == WidgetHubPrefs.STYLE_3D
+        val isMinimal = style == WidgetHubPrefs.STYLE_MINIMAL
+
+        if (is3d) {
+            // Face drop shadow: soft dark disc offset down-right.
+            val faceShadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(60, 0, 0, 0)
+                maskFilter = BlurMaskFilter(sizePx * 0.01f, BlurMaskFilter.Blur.NORMAL)
+            }
+            canvas.drawCircle(cx + sizePx * 0.012f, cy + sizePx * 0.016f, radius, faceShadow)
+        }
 
         // Outer circle.
         canvas.drawCircle(cx, cy, radius, paint(Color.BLACK, thin * 1.4f, Paint.Style.STROKE))
@@ -229,16 +262,33 @@ object WidgetUtils {
 
         fun hand(angleDeg: Double, length: Float, width: Float, color: Int) {
             val a = Math.toRadians(angleDeg)
+            val x2 = (cx + length * sin(a)).toFloat()
+            val y2 = (cy - length * cos(a)).toFloat()
+            if (is3d) {
+                // Each hand casts its own soft shadow, down-right.
+                val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    this.color = Color.argb(80, 0, 0, 0)
+                    this.strokeWidth = width
+                    this.style = Paint.Style.STROKE
+                    strokeCap = Paint.Cap.ROUND
+                }
+                val sx = sizePx * 0.008f
+                val sy = sizePx * 0.010f
+                canvas.drawLine(cx + sx, cy + sy, x2 + sx, y2 + sy, shadowPaint)
+            }
             canvas.drawLine(
-                cx, cy,
-                (cx + length * sin(a)).toFloat(), (cy - length * cos(a)).toFloat(),
+                cx, cy, x2, y2,
                 paint(color, width, Paint.Style.STROKE),
             )
         }
         // Hour + minute hands (black), second hand (accent).
-        hand((hour + minute / 60.0) * 30.0, radius * 0.52f, thin * 2.2f, Color.BLACK)
-        hand((minute + second / 60.0) * 6.0, radius * 0.78f, thin * 1.6f, Color.BLACK)
-        hand(second * 6.0, radius * 0.82f, thin * 0.9f, accent)
+        val hw = if (isMinimal) thin * 1.6f else thin * 2.2f
+        val mw = if (isMinimal) thin * 1.2f else thin * 1.6f
+        hand((hour + minute / 60.0) * 30.0, radius * 0.52f, hw, Color.BLACK)
+        hand((minute + second / 60.0) * 6.0, radius * 0.78f, mw, Color.BLACK)
+        if (!isMinimal) {
+            hand(second * 6.0, radius * 0.82f, thin * 0.9f, accent)
+        }
 
         // Centre dot.
         canvas.drawCircle(cx, cy, thin * 1.6f, paint(Color.BLACK, 0f, Paint.Style.FILL))
@@ -261,6 +311,7 @@ private fun analogHands(
     hourWidth: Float,
     minuteWidth: Float,
     secondWidth: Float,
+    shadow: Boolean = false,
 ) {
     val now = Calendar.getInstance()
     val hour = now.get(Calendar.HOUR) % 12
@@ -268,9 +319,22 @@ private fun analogHands(
     val second = now.get(Calendar.SECOND)
     fun hand(angleDeg: Double, length: Float, width: Float, color: Int) {
         val a = Math.toRadians(angleDeg)
+        val x2 = (cx + length * sin(a)).toFloat()
+        val y2 = (cy - length * cos(a)).toFloat()
+        if (shadow) {
+            // Each hand casts its own soft shadow, down-right.
+            val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = Color.argb(80, 0, 0, 0)
+                this.strokeWidth = width
+                this.style = Paint.Style.STROKE
+                strokeCap = Paint.Cap.ROUND
+            }
+            val sx = radius * 0.02f
+            val sy = radius * 0.025f
+            canvas.drawLine(cx + sx, cy + sy, x2 + sx, y2 + sy, shadowPaint)
+        }
         canvas.drawLine(
-            cx, cy,
-            (cx + length * sin(a)).toFloat(), (cy - length * cos(a)).toFloat(),
+            cx, cy, x2, y2,
             paint(color, width, Paint.Style.STROKE),
         )
     }
@@ -341,24 +405,48 @@ private fun scallopedPath(
  * Pixel-style analogue: solid white face, accent-coloured 12/3/6/9,
  * black hands, accent second hand. Follows the user's accent colour.
  */
-fun drawAnalogWhite(context: Context, sizePx: Int, accent: Int): Bitmap {
+fun drawAnalogWhite(
+    context: Context,
+    sizePx: Int,
+    accent: Int,
+    style: String = WidgetHubPrefs.STYLE_3D,
+): Bitmap {
     val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val cx = sizePx / 2f
     val cy = sizePx / 2f
     val radius = sizePx * 0.44f
     val thin = sizePx * 0.012f
+    val is3d = style == WidgetHubPrefs.STYLE_3D
+    val isMinimal = style == WidgetHubPrefs.STYLE_MINIMAL
+    if (is3d) {
+        val faceShadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(60, 0, 0, 0)
+            maskFilter = BlurMaskFilter(sizePx * 0.01f, BlurMaskFilter.Blur.NORMAL)
+        }
+        canvas.drawCircle(cx + sizePx * 0.012f, cy + sizePx * 0.016f, radius, faceShadow)
+    }
     canvas.drawCircle(cx, cy, radius, paint(Color.WHITE, 0f, Paint.Style.FILL))
     canvas.drawCircle(cx, cy, radius, paint(Color.parseColor("#22000000"), thin, Paint.Style.STROKE))
     faceNumbers(canvas, cx, cy, radius * 0.72f, sizePx * 0.13f, accent)
-    analogHands(canvas, cx, cy, radius, Color.BLACK, Color.BLACK, accent, thin * 2.4f, thin * 1.8f, thin)
+    analogHands(
+        canvas, cx, cy, radius, Color.BLACK, Color.BLACK,
+        if (isMinimal) null else accent,
+        if (isMinimal) thin * 1.8f else thin * 2.4f,
+        if (isMinimal) thin * 1.4f else thin * 1.8f, thin,
+        shadow = is3d,
+    )
     canvas.drawCircle(cx, cy, thin * 1.6f, paint(Color.BLACK, 0f, Paint.Style.FILL))
     return bitmap
 }
 
 /** Dark round analogue: dark green-black face, light numbers and hands,
  *  mint second hand (Jeetu's reference image 3). */
-fun drawAnalogDark(context: Context, sizePx: Int): Bitmap {
+fun drawAnalogDark(
+    context: Context,
+    sizePx: Int,
+    style: String = WidgetHubPrefs.STYLE_3D,
+): Bitmap {
     val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val cx = sizePx / 2f
@@ -368,16 +456,35 @@ fun drawAnalogDark(context: Context, sizePx: Int): Bitmap {
     val face = Color.parseColor("#1F2A24")
     val light = Color.parseColor("#C9D6CC")
     val mint = Color.parseColor("#8FE3B0")
+    val is3d = style == WidgetHubPrefs.STYLE_3D
+    val isMinimal = style == WidgetHubPrefs.STYLE_MINIMAL
+    if (is3d) {
+        val faceShadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(70, 0, 0, 0)
+            maskFilter = BlurMaskFilter(sizePx * 0.01f, BlurMaskFilter.Blur.NORMAL)
+        }
+        canvas.drawCircle(cx + sizePx * 0.012f, cy + sizePx * 0.016f, radius, faceShadow)
+    }
     canvas.drawCircle(cx, cy, radius, paint(face, 0f, Paint.Style.FILL))
     faceNumbers(canvas, cx, cy, radius * 0.70f, sizePx * 0.16f, light)
-    analogHands(canvas, cx, cy, radius, light, light, mint, thin * 2.6f, thin * 2.0f, thin * 1.1f)
+    analogHands(
+        canvas, cx, cy, radius, light, light,
+        if (isMinimal) null else mint,
+        if (isMinimal) thin * 2.0f else thin * 2.6f,
+        if (isMinimal) thin * 1.6f else thin * 2.0f, thin * 1.1f,
+        shadow = is3d,
+    )
     canvas.drawCircle(cx, cy, thin * 1.6f, paint(mint, 0f, Paint.Style.FILL))
     return bitmap
 }
 
 /** Scalloped-edge dark analogue: dark face, grey-lavender scalloped rim,
  *  lavender hands, pink dot at 9 o'clock (Jeetu's reference image 4). */
-fun drawAnalogScallopedDark(context: Context, sizePx: Int): Bitmap {
+fun drawAnalogScallopedDark(
+    context: Context,
+    sizePx: Int,
+    style: String = WidgetHubPrefs.STYLE_3D,
+): Bitmap {
     val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val cx = sizePx / 2f
@@ -388,10 +495,28 @@ fun drawAnalogScallopedDark(context: Context, sizePx: Int): Bitmap {
     val lavender = Color.parseColor("#DCDCF2")
     val hourGrey = Color.parseColor("#9A9AB0")
     val pink = Color.parseColor("#F2A0B5")
+    val is3d = style == WidgetHubPrefs.STYLE_3D
+    val isMinimal = style == WidgetHubPrefs.STYLE_MINIMAL
     val path = scallopedPath(cx, cy, radius, 12, sizePx * 0.035f)
+    if (is3d) {
+        // Scalloped face shadow: same path, offset down-right, blurred dark.
+        canvas.save()
+        canvas.translate(sizePx * 0.012f, sizePx * 0.016f)
+        val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(70, 0, 0, 0)
+            maskFilter = BlurMaskFilter(sizePx * 0.01f, BlurMaskFilter.Blur.NORMAL)
+        }
+        canvas.drawPath(path, shadowPaint)
+        canvas.restore()
+    }
     canvas.drawPath(path, paint(Color.parseColor("#2A2A32"), 0f, Paint.Style.FILL))
     canvas.drawPath(path, paint(rim, thin * 1.6f, Paint.Style.STROKE))
-    analogHands(canvas, cx, cy, radius * 0.92f, hourGrey, lavender, null, thin * 2.6f, thin * 2.2f, thin)
+    analogHands(
+        canvas, cx, cy, radius * 0.92f, hourGrey, lavender, null,
+        if (isMinimal) thin * 2.0f else thin * 2.6f,
+        if (isMinimal) thin * 1.8f else thin * 2.2f, thin,
+        shadow = is3d,
+    )
     canvas.drawCircle(cx, cy, thin * 1.6f, paint(lavender, 0f, Paint.Style.FILL))
     // Pink dot at 9 o'clock.
     canvas.drawCircle(cx - radius * 0.72f, cy, sizePx * 0.035f, paint(pink, 0f, Paint.Style.FILL))
@@ -401,7 +526,11 @@ fun drawAnalogScallopedDark(context: Context, sizePx: Int): Bitmap {
 /** Scalloped mint-outline analogue: mint scalloped rim, pale mint fill,
  *  white hands with a mint edge, small ring dot at 6 o'clock
  *  (Jeetu's reference image 5). */
-fun drawAnalogScallopedMint(context: Context, sizePx: Int): Bitmap {
+fun drawAnalogScallopedMint(
+    context: Context,
+    sizePx: Int,
+    style: String = WidgetHubPrefs.STYLE_3D,
+): Bitmap {
     val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val cx = sizePx / 2f
@@ -410,7 +539,19 @@ fun drawAnalogScallopedMint(context: Context, sizePx: Int): Bitmap {
     val thin = sizePx * 0.012f
     val mint = Color.parseColor("#6FAF7E")
     val paleMint = Color.parseColor("#D9EDDC")
+    val is3d = style == WidgetHubPrefs.STYLE_3D
+    val isMinimal = style == WidgetHubPrefs.STYLE_MINIMAL
     val path = scallopedPath(cx, cy, radius, 12, sizePx * 0.035f)
+    if (is3d) {
+        canvas.save()
+        canvas.translate(sizePx * 0.012f, sizePx * 0.016f)
+        val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(70, 0, 0, 0)
+            maskFilter = BlurMaskFilter(sizePx * 0.01f, BlurMaskFilter.Blur.NORMAL)
+        }
+        canvas.drawPath(path, shadowPaint)
+        canvas.restore()
+    }
     canvas.drawPath(path, paint(paleMint, 0f, Paint.Style.FILL))
     canvas.drawPath(path, paint(mint, thin * 2.2f, Paint.Style.STROKE))
     // White hands with a mint edge: draw the mint line slightly wider first.
@@ -421,11 +562,22 @@ fun drawAnalogScallopedMint(context: Context, sizePx: Int): Bitmap {
         val a = Math.toRadians(angleDeg)
         val x2 = (cx + length * sin(a)).toFloat()
         val y2 = (cy - length * cos(a)).toFloat()
+        if (is3d) {
+            val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(80, 0, 0, 0)
+                strokeWidth = width + thin * 1.2f
+                this.style = Paint.Style.STROKE
+                strokeCap = Paint.Cap.ROUND
+            }
+            val sx = sizePx * 0.008f
+            val sy = sizePx * 0.010f
+            canvas.drawLine(cx + sx, cy + sy, x2 + sx, y2 + sy, shadowPaint)
+        }
         canvas.drawLine(cx, cy, x2, y2, paint(mint, width + thin * 1.2f, Paint.Style.STROKE))
         canvas.drawLine(cx, cy, x2, y2, paint(Color.WHITE, width, Paint.Style.STROKE))
     }
-    hand((hour + minute / 60.0) * 30.0, radius * 0.45f, thin * 2.2f)
-    hand(minute * 6.0, radius * 0.62f, thin * 1.8f)
+    hand((hour + minute / 60.0) * 30.0, radius * 0.45f, if (isMinimal) thin * 1.7f else thin * 2.2f)
+    hand(minute * 6.0, radius * 0.62f, if (isMinimal) thin * 1.4f else thin * 1.8f)
     canvas.drawCircle(cx, cy, thin * 1.6f, paint(Color.WHITE, 0f, Paint.Style.FILL))
     canvas.drawCircle(cx, cy, thin * 1.6f, paint(mint, thin * 0.8f, Paint.Style.STROKE))
     // Small ring dot at 6 o'clock.
@@ -440,25 +592,57 @@ fun drawAnalogScallopedMint(context: Context, sizePx: Int): Bitmap {
  * (Jeetu's reference image 8). RemoteViews TextViews cannot stroke text,
  * so this is drawn on a transparent bitmap.
  */
-fun drawPixelOutlineDigital(context: Context, sizePx: Int, accent: Int): Bitmap {
+fun drawPixelOutlineDigital(
+    context: Context,
+    sizePx: Int,
+    accent: Int,
+    style: String = WidgetHubPrefs.STYLE_3D,
+): Bitmap {
     val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val now = Calendar.getInstance()
     val hour = "%02d".format(now.get(Calendar.HOUR_OF_DAY))
     val minute = "%02d".format(now.get(Calendar.MINUTE))
+    val is3d = style == WidgetHubPrefs.STYLE_3D
+    val isMinimal = style == WidgetHubPrefs.STYLE_MINIMAL
+    val textSize = when {
+        isMinimal -> sizePx * 0.34f
+        style == WidgetHubPrefs.STYLE_SIMPLE -> sizePx * 0.38f
+        else -> sizePx * 0.40f
+    }
+    val strokeW = when {
+        isMinimal -> sizePx * 0.014f
+        style == WidgetHubPrefs.STYLE_SIMPLE -> sizePx * 0.018f
+        else -> sizePx * 0.022f
+    }
     val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = accent
-        textSize = sizePx * 0.40f
+        this.textSize = textSize
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         textAlign = Paint.Align.CENTER
-        style = Paint.Style.STROKE
-        strokeWidth = sizePx * 0.022f
+        this.style = Paint.Style.STROKE
+        strokeWidth = strokeW
         strokeJoin = Paint.Join.ROUND
     }
     val hourY = sizePx * 0.44f
     val minuteY = sizePx * 0.86f
-    canvas.drawText(hour, sizePx / 2f, hourY, textPaint)
-    canvas.drawText(minute, sizePx / 2f, minuteY, textPaint)
+    if (is3d) {
+        // Extruded outline: the stroke itself carries the depth — darker
+        // outline layers stacked down-right, bright outline face on top.
+        drawExtrudedText(canvas, hour, sizePx / 2f, hourY, textPaint, sizePx)
+        drawExtrudedText(canvas, minute, sizePx / 2f, minuteY, textPaint, sizePx)
+    } else {
+        if (style == WidgetHubPrefs.STYLE_SIMPLE) {
+            val shadowPaint = Paint(textPaint).apply {
+                color = Color.argb(80, 0, 0, 0)
+                maskFilter = BlurMaskFilter(sizePx * 0.008f, BlurMaskFilter.Blur.NORMAL)
+            }
+            canvas.drawText(hour, sizePx / 2f + sizePx * 0.006f, hourY + sizePx * 0.012f, shadowPaint)
+            canvas.drawText(minute, sizePx / 2f + sizePx * 0.006f, minuteY + sizePx * 0.012f, shadowPaint)
+        }
+        canvas.drawText(hour, sizePx / 2f, hourY, textPaint)
+        canvas.drawText(minute, sizePx / 2f, minuteY, textPaint)
+    }
     return bitmap
 }
 
@@ -608,7 +792,11 @@ fun drawPixelOutlineDigital(context: Context, sizePx: Int, accent: Int): Bitmap 
      * style, research 2026-12-05). Amber phosphor on transparent, with a
      * soft offset shadow so the blocks look raised. No box, no colon.
      */
-    fun drawRetroPixelClock(sizePx: Int, pixelColor: Int): Bitmap {
+    fun drawRetroPixelClock(
+        sizePx: Int,
+        pixelColor: Int,
+        style: String = WidgetHubPrefs.STYLE_3D,
+    ): Bitmap {
         val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val now = Calendar.getInstance()
@@ -624,7 +812,7 @@ fun drawPixelOutlineDigital(context: Context, sizePx: Int, accent: Int): Bitmap 
         fun drawLine(text: String, topY: Float, color: Int, dx: Float, dy: Float) {
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 this.color = color
-                style = Paint.Style.FILL
+                this.style = Paint.Style.FILL
             }
             var x = startX + dx
             for (ch in text) {
@@ -644,8 +832,23 @@ fun drawPixelOutlineDigital(context: Context, sizePx: Int, accent: Int): Bitmap 
         val shadow = Color.argb(70, 0, 0, 0)
         val dx = sizePx * 0.012f
         val dy = sizePx * 0.014f
-        drawLine(hour, topHour, shadow, dx, dy)
-        drawLine(minute, topMinute, shadow, dx, dy)
+        val is3d = style == WidgetHubPrefs.STYLE_3D
+        if (is3d) {
+            // REAL 3D pixels: soft shadow, then 3 darker-amber extrusion
+            // layers stacked down-right, then the bright amber face.
+            drawLine(hour, topHour, shadow, dx * 2f, dy * 2f)
+            drawLine(minute, topMinute, shadow, dx * 2f, dy * 2f)
+            val ex = sizePx * 0.006f
+            val ey = sizePx * 0.007f
+            for (i in 3 downTo 1) {
+                val layerColor = shadeColor(pixelColor, 1f - 0.16f * i)
+                drawLine(hour, topHour, layerColor, ex * i, ey * i)
+                drawLine(minute, topMinute, layerColor, ex * i, ey * i)
+            }
+        } else if (style == WidgetHubPrefs.STYLE_SIMPLE) {
+            drawLine(hour, topHour, shadow, dx, dy)
+            drawLine(minute, topMinute, shadow, dx, dy)
+        }
         drawLine(hour, topHour, pixelColor, 0f, 0f)
         drawLine(minute, topMinute, pixelColor, 0f, 0f)
         return bitmap
@@ -653,11 +856,12 @@ fun drawPixelOutlineDigital(context: Context, sizePx: Int, accent: Int): Bitmap 
 
     /**
      * Pixel Signature stacked HH over MM digits. Style "3d" (default):
-     * soft drop shadow behind the digits + a faint top-light gloss so the
-     * digits look raised off the wallpaper; "simple": flat, no shadow or
-     * outline, slightly smaller with more whitespace; "minimal": flat,
-     * regular weight, smaller still, lots of whitespace. Transparent
-     * background in every style — the wallpaper always shows through.
+     * REAL extrusion — soft shadow, stacked darker side layers, gradient
+     * top face, top highlight — so the digits read as raised blocks;
+     * "simple": flat, one soft shadow, slightly smaller with more
+     * whitespace; "minimal": flat, regular weight, smaller still, lots of
+     * whitespace. Transparent background in every style — the wallpaper
+     * always shows through.
      */
     fun drawPixelSignature(
         context: Context,
@@ -692,14 +896,25 @@ fun drawPixelOutlineDigital(context: Context, sizePx: Int, accent: Int): Bitmap 
         }
         val is3d = style == com.widgethub.app.WidgetHubPrefs.STYLE_3D
         if (is3d) {
-            // Soft drop shadow: same glyphs, dark, offset down-right.
-            val shadowPaint = Paint(textPaint).apply {
-                color = android.graphics.Color.argb(150, 0, 0, 0)
+            // REAL 3D (v1.3): extruded digits — soft shadow, stacked darker
+            // side layers, gradient top face, top highlight. Reads from the
+            // front, not just a flat shadow.
+            drawExtrudedText(canvas, hour, cx, hourY, textPaint, sizePx)
+            drawExtrudedText(canvas, minute, cx, minuteY, textPaint, sizePx)
+        } else {
+            if (style == com.widgethub.app.WidgetHubPrefs.STYLE_SIMPLE) {
+                // Simple: flat digits, one soft shadow, no extrusion.
+                val shadowPaint = Paint(textPaint).apply {
+                    color = android.graphics.Color.argb(90, 0, 0, 0)
+                    maskFilter = BlurMaskFilter(sizePx * 0.008f, BlurMaskFilter.Blur.NORMAL)
+                }
+                val dy = sizePx * 0.012f
+                val dx = sizePx * 0.006f
+                canvas.drawText(hour, cx + dx, hourY + dy, shadowPaint)
+                canvas.drawText(minute, cx + dx, minuteY + dy, shadowPaint)
             }
-            val dy = sizePx * 0.014f
-            val dx = sizePx * 0.006f
-            canvas.drawText(hour, cx + dx, hourY + dy, shadowPaint)
-            canvas.drawText(minute, cx + dx, minuteY + dy, shadowPaint)
+            canvas.drawText(hour, cx, hourY, textPaint)
+            canvas.drawText(minute, cx, minuteY, textPaint)
         }
         if (outlineColor != null && style != com.widgethub.app.WidgetHubPrefs.STYLE_MINIMAL) {
             val strokePaint = Paint(textPaint).apply {
@@ -711,17 +926,494 @@ fun drawPixelOutlineDigital(context: Context, sizePx: Int, accent: Int): Bitmap 
             canvas.drawText(hour, cx, hourY, strokePaint)
             canvas.drawText(minute, cx, minuteY, strokePaint)
         }
-        canvas.drawText(hour, cx, hourY, textPaint)
-        canvas.drawText(minute, cx, minuteY, textPaint)
-        if (is3d) {
-            // Faint top-light gloss: same glyphs, white at low alpha,
-            // nudged up a hair so the tops catch light.
-            val glossPaint = Paint(textPaint).apply {
-                color = android.graphics.Color.argb(30, 255, 255, 255)
+        return bitmap
+    }
+
+    /**
+     * Lighten (factor > 1) or darken (factor < 1) a colour, keeping alpha.
+     * Used for the extrusion side layers (each step a touch darker).
+     */
+    fun shadeColor(color: Int, factor: Float): Int {
+        val a = Color.alpha(color)
+        val r = (Color.red(color) * factor).toInt().coerceIn(0, 255)
+        val g = (Color.green(color) * factor).toInt().coerceIn(0, 255)
+        val b = (Color.blue(color) * factor).toInt().coerceIn(0, 255)
+        return Color.argb(a, r, g, b)
+    }
+
+    /**
+     * REAL 3D text (v1.3 — the core fix for "flat from the front"): draws
+     * [text] with depth that reads face-on — a soft blurred drop shadow,
+     * [layers] stacked extrusion steps down-right (each step darker, like
+     * the side of a raised block), a top face with a light-to-base
+     * vertical gradient, and a crisp white highlight along the top edge.
+     * [textPaint] is used as-is (fill or stroke), centred at ([cx],
+     * [baselineY]). [depthPx] is the total extrusion depth.
+     */
+    fun drawExtrudedText(
+        canvas: Canvas,
+        text: String,
+        cx: Float,
+        baselineY: Float,
+        textPaint: Paint,
+        sizePx: Int,
+        layers: Int = 4,
+        depthPx: Float = sizePx * 0.03f,
+        withShadow: Boolean = true,
+        withHighlight: Boolean = true,
+    ) {
+        val baseColor = textPaint.color
+        val textSize = textPaint.textSize
+        if (withShadow) {
+            val shadowPaint = Paint(textPaint).apply {
+                color = Color.argb(110, 0, 0, 0)
+                maskFilter = BlurMaskFilter(sizePx * 0.012f, BlurMaskFilter.Blur.NORMAL)
+                shader = null
             }
-            val gy = sizePx * 0.006f
-            canvas.drawText(hour, cx, hourY - gy, glossPaint)
-            canvas.drawText(minute, cx, minuteY - gy, glossPaint)
+            canvas.drawText(text, cx + depthPx * 1.6f, baselineY + depthPx * 1.6f, shadowPaint)
+        }
+        if (layers > 0) {
+            val dx = depthPx / layers
+            val dy = depthPx / layers
+            for (i in layers downTo 1) {
+                val layerPaint = Paint(textPaint).apply {
+                    color = shadeColor(baseColor, 1f - 0.10f * i)
+                    shader = null
+                    maskFilter = null
+                }
+                canvas.drawText(text, cx + dx * i, baselineY + dy * i, layerPaint)
+            }
+        }
+        val facePaint = Paint(textPaint).apply {
+            shader = LinearGradient(
+                0f, baselineY - textSize, 0f, baselineY,
+                shadeColor(baseColor, 1.25f), baseColor,
+                Shader.TileMode.CLAMP,
+            )
+            maskFilter = null
+        }
+        canvas.drawText(text, cx, baselineY, facePaint)
+        if (withHighlight) {
+            val hiPaint = Paint(textPaint).apply {
+                color = Color.argb(40, 255, 255, 255)
+                shader = null
+                maskFilter = null
+            }
+            canvas.drawText(text, cx, baselineY - sizePx * 0.008f, hiPaint)
+        }
+    }
+
+    /**
+     * 3D Block Digital — chunky white digits extruded off dark slate blocks,
+     * one block per row (HH over MM). The blocks themselves are bevelled:
+     * light top edge, dark bottom edge, soft shadow underneath.
+     */
+    fun drawDigital3DBlock(sizePx: Int, style: String = WidgetHubPrefs.STYLE_3D): Bitmap {
+        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val now = Calendar.getInstance()
+        val hour = "%02d".format(now.get(Calendar.HOUR_OF_DAY))
+        val minute = "%02d".format(now.get(Calendar.MINUTE))
+        val cx = sizePx / 2f
+        val is3d = style == WidgetHubPrefs.STYLE_3D
+        val isMinimal = style == WidgetHubPrefs.STYLE_MINIMAL
+        val textSize = when {
+            isMinimal -> sizePx * 0.26f
+            style == WidgetHubPrefs.STYLE_SIMPLE -> sizePx * 0.28f
+            else -> sizePx * 0.30f
+        }
+        val blockW = sizePx * 0.86f
+        val blockH = sizePx * 0.36f
+        val rows = listOf(
+            hour to sizePx * 0.08f,
+            minute to sizePx * 0.52f,
+        )
+        val digitPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            this.textSize = textSize
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        for ((text, top) in rows) {
+            val block = RectF(cx - blockW / 2f, top, cx + blockW / 2f, top + blockH)
+            if (!isMinimal) {
+                // Block shadow + bevelled dark slate block.
+                val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.argb(90, 0, 0, 0)
+                    maskFilter = BlurMaskFilter(sizePx * 0.01f, BlurMaskFilter.Blur.NORMAL)
+                }
+                canvas.drawRoundRect(
+                    RectF(block.left, block.top + sizePx * 0.02f, block.right, block.bottom + sizePx * 0.02f),
+                    sizePx * 0.05f, sizePx * 0.05f, shadowPaint,
+                )
+                val blockPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.parseColor("#222831")
+                }
+                canvas.drawRoundRect(block, sizePx * 0.05f, sizePx * 0.05f, blockPaint)
+                val bevelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.argb(110, 255, 255, 255)
+                    this.style = Paint.Style.STROKE
+                    strokeWidth = sizePx * 0.008f
+                }
+                canvas.drawRoundRect(
+                    RectF(block.left + sizePx * 0.008f, block.top + sizePx * 0.008f,
+                        block.right - sizePx * 0.008f, block.bottom - sizePx * 0.008f),
+                    sizePx * 0.045f, sizePx * 0.045f, bevelPaint,
+                )
+                // Accent base strip under the block.
+                val stripPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = WidgetHubPrefs.DEFAULT_ACCENT
+                }
+                canvas.drawRoundRect(
+                    RectF(block.left + sizePx * 0.06f, block.bottom - sizePx * 0.02f,
+                        block.right - sizePx * 0.06f, block.bottom + sizePx * 0.01f),
+                    sizePx * 0.01f, sizePx * 0.01f, stripPaint,
+                )
+            }
+            val baseline = top + blockH * 0.72f
+            if (is3d) {
+                drawExtrudedText(canvas, text, cx, baseline, digitPaint, sizePx, layers = 5)
+            } else if (style == WidgetHubPrefs.STYLE_SIMPLE) {
+                val shadowPaint = Paint(digitPaint).apply {
+                    color = Color.argb(80, 0, 0, 0)
+                    maskFilter = BlurMaskFilter(sizePx * 0.008f, BlurMaskFilter.Blur.NORMAL)
+                }
+                canvas.drawText(text, cx + sizePx * 0.006f, baseline + sizePx * 0.01f, shadowPaint)
+                canvas.drawText(text, cx, baseline, digitPaint)
+            } else {
+                val thinPaint = Paint(digitPaint).apply {
+                    color = Color.parseColor("#222831")
+                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+                }
+                canvas.drawText(text, cx, baseline, thinPaint)
+            }
+        }
+        return bitmap
+    }
+
+    /**
+     * Neon 3D Digital — hot-pink neon digits: a blurred glow halo, darker
+     * magenta extrusion layers, and a bright almost-white core.
+     */
+    fun drawNeon3DDigital(sizePx: Int, style: String = WidgetHubPrefs.STYLE_3D): Bitmap {
+        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val now = Calendar.getInstance()
+        val hour = "%02d".format(now.get(Calendar.HOUR_OF_DAY))
+        val minute = "%02d".format(now.get(Calendar.MINUTE))
+        val cx = sizePx / 2f
+        val hourY = sizePx * 0.44f
+        val minuteY = sizePx * 0.86f
+        val neon = Color.parseColor("#FF2E93")
+        val is3d = style == WidgetHubPrefs.STYLE_3D
+        val isMinimal = style == WidgetHubPrefs.STYLE_MINIMAL
+        val textSize = when {
+            isMinimal -> sizePx * 0.34f
+            style == WidgetHubPrefs.STYLE_SIMPLE -> sizePx * 0.38f
+            else -> sizePx * 0.40f
+        }
+        val corePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = neon
+            this.textSize = textSize
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        for ((text, y) in listOf(hour to hourY, minute to minuteY)) {
+            if (!isMinimal) {
+                // Glow halo: same glyphs, blurred, in neon, two passes.
+                for ((radius, alpha) in listOf(sizePx * 0.03f to 70, sizePx * 0.014f to 130)) {
+                    val glowPaint = Paint(corePaint).apply {
+                        color = Color.argb(alpha, Color.red(neon), Color.green(neon), Color.blue(neon))
+                        maskFilter = BlurMaskFilter(radius, BlurMaskFilter.Blur.NORMAL)
+                    }
+                    canvas.drawText(text, cx, y, glowPaint)
+                }
+            }
+            if (is3d) {
+                drawExtrudedText(canvas, text, cx, y, corePaint, sizePx, layers = 4, withShadow = false)
+            } else {
+                canvas.drawText(text, cx, y, corePaint)
+            }
+            // Bright core: thin white-pink pass on top so the digits burn.
+            val brightPaint = Paint(corePaint).apply {
+                color = Color.argb(if (isMinimal) 0 else 150, 255, 255, 255)
+            }
+            if (!isMinimal) {
+                canvas.drawText(text, cx, y - sizePx * 0.004f, brightPaint)
+            }
+        }
+        return bitmap
+    }
+
+    /**
+     * Glass 3D Digital — 4x2 frosted glass panel (translucent white, top
+     * gloss, bright rim, soft shadow) with raised glossy dark digits
+     * "10:09" on one line and the date underneath.
+     */
+    fun drawGlass3DDigital(widthPx: Int, heightPx: Int, style: String = WidgetHubPrefs.STYLE_3D): Bitmap {
+        val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val now = Calendar.getInstance()
+        val time = "%02d:%02d".format(now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE))
+        val date = java.text.SimpleDateFormat("EEEE, d MMMM", java.util.Locale.getDefault()).format(now.time)
+        val is3d = style == WidgetHubPrefs.STYLE_3D
+        val isMinimal = style == WidgetHubPrefs.STYLE_MINIMAL
+        val pad = widthPx * 0.03f
+        val panel = RectF(pad, heightPx * 0.08f, widthPx - pad, heightPx * 0.92f)
+        val radius = heightPx * 0.12f
+        if (!isMinimal) {
+            val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(90, 0, 0, 0)
+                maskFilter = BlurMaskFilter(heightPx * 0.04f, BlurMaskFilter.Blur.NORMAL)
+            }
+            canvas.drawRoundRect(
+                RectF(panel.left, panel.top + heightPx * 0.05f, panel.right, panel.bottom + heightPx * 0.05f),
+                radius, radius, shadowPaint,
+            )
+        }
+        val glassPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(if (isMinimal) 30 else 110, 255, 255, 255)
+        }
+        canvas.drawRoundRect(panel, radius, radius, glassPaint)
+        val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(170, 255, 255, 255)
+            this.style = Paint.Style.STROKE
+            strokeWidth = heightPx * 0.012f
+        }
+        canvas.drawRoundRect(panel, radius, radius, rimPaint)
+        // Top gloss: soft white band across the top of the panel.
+        canvas.save()
+        canvas.clipRect(panel.left, panel.top, panel.right, panel.top + panel.height() * 0.45f)
+        val glossPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(70, 255, 255, 255)
+        }
+        canvas.drawRoundRect(panel, radius, radius, glossPaint)
+        canvas.restore()
+        val digitPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#1F2430")
+            textSize = heightPx * 0.52f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        val timeY = heightPx * 0.58f
+        if (is3d) {
+            drawExtrudedText(canvas, time, widthPx / 2f, timeY, digitPaint, heightPx, layers = 4)
+        } else {
+            canvas.drawText(time, widthPx / 2f, timeY, digitPaint)
+        }
+        val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#555555")
+            textSize = heightPx * 0.13f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText(date, widthPx / 2f, heightPx * 0.80f, datePaint)
+        return bitmap
+    }
+
+    /**
+     * Metal 3D Digital — brushed-metal digits: silver vertical gradient,
+     * white top bevel, dark bottom edge, dark-grey extrusion behind.
+     */
+    fun drawMetal3DDigital(sizePx: Int, style: String = WidgetHubPrefs.STYLE_3D): Bitmap {
+        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val now = Calendar.getInstance()
+        val hour = "%02d".format(now.get(Calendar.HOUR_OF_DAY))
+        val minute = "%02d".format(now.get(Calendar.MINUTE))
+        val cx = sizePx / 2f
+        val hourY = sizePx * 0.44f
+        val minuteY = sizePx * 0.86f
+        val is3d = style == WidgetHubPrefs.STYLE_3D
+        val isMinimal = style == WidgetHubPrefs.STYLE_MINIMAL
+        val textSize = when {
+            isMinimal -> sizePx * 0.34f
+            style == WidgetHubPrefs.STYLE_SIMPLE -> sizePx * 0.38f
+            else -> sizePx * 0.40f
+        }
+        val metal = Color.parseColor("#B9BEC6")
+        val metalPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = metal
+            this.textSize = textSize
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        for ((text, y) in listOf(hour to hourY, minute to minuteY)) {
+            if (is3d) {
+                // Extrusion in dark steel, no black shadow (metal sits on light).
+                val depth = sizePx * 0.028f
+                for (i in 4 downTo 1) {
+                    val layerPaint = Paint(metalPaint).apply {
+                        color = shadeColor(Color.parseColor("#5A5F66"), 1f - 0.08f * i)
+                        shader = null
+                    }
+                    canvas.drawText(text, cx + depth / 4 * i, y + depth / 4 * i, layerPaint)
+                }
+                // Brushed face: silver gradient, then bevel edges.
+                val facePaint = Paint(metalPaint).apply {
+                    shader = LinearGradient(
+                        0f, y - textSize, 0f, y,
+                        Color.parseColor("#F2F3F5"), Color.parseColor("#8F959D"),
+                        Shader.TileMode.CLAMP,
+                    )
+                }
+                canvas.drawText(text, cx, y, facePaint)
+                val topBevel = Paint(metalPaint).apply {
+                    color = Color.argb(160, 255, 255, 255)
+                    shader = null
+                }
+                canvas.drawText(text, cx, y - sizePx * 0.006f, topBevel)
+                val bottomEdge = Paint(metalPaint).apply {
+                    color = Color.argb(120, 40, 42, 48)
+                    shader = null
+                }
+                canvas.drawText(text, cx, y + sizePx * 0.006f, bottomEdge)
+                // Re-draw the face so the bevels read as edges, not ghosts.
+                canvas.drawText(text, cx, y, facePaint)
+            } else if (style == WidgetHubPrefs.STYLE_SIMPLE) {
+                val facePaint = Paint(metalPaint).apply {
+                    shader = LinearGradient(
+                        0f, y - textSize, 0f, y,
+                        Color.parseColor("#EDEEF0"), Color.parseColor("#9AA0A8"),
+                        Shader.TileMode.CLAMP,
+                    )
+                }
+                canvas.drawText(text, cx, y, facePaint)
+            } else {
+                val thinPaint = Paint(metalPaint).apply {
+                    color = Color.parseColor("#6E737B")
+                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+                }
+                canvas.drawText(text, cx, y, thinPaint)
+            }
+        }
+        return bitmap
+    }
+
+    /**
+     * Clay 3D Digital — soft pastel clay digits: puffy thick outline in a
+     * lighter pastel, peach fill, darker-peach extrusion, big soft shadow.
+     */
+    fun drawClay3DDigital(sizePx: Int, style: String = WidgetHubPrefs.STYLE_3D): Bitmap {
+        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val now = Calendar.getInstance()
+        val hour = "%02d".format(now.get(Calendar.HOUR_OF_DAY))
+        val minute = "%02d".format(now.get(Calendar.MINUTE))
+        val cx = sizePx / 2f
+        val hourY = sizePx * 0.44f
+        val minuteY = sizePx * 0.86f
+        val is3d = style == WidgetHubPrefs.STYLE_3D
+        val isMinimal = style == WidgetHubPrefs.STYLE_MINIMAL
+        val textSize = when {
+            isMinimal -> sizePx * 0.34f
+            style == WidgetHubPrefs.STYLE_SIMPLE -> sizePx * 0.38f
+            else -> sizePx * 0.40f
+        }
+        val clay = Color.parseColor("#FFB59E")
+        val clayLight = Color.parseColor("#FFD9CC")
+        val clayDark = Color.parseColor("#E88A6D")
+        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = clay
+            this.textSize = textSize
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        for ((text, y) in listOf(hour to hourY, minute to minuteY)) {
+            if (is3d) {
+                // Big soft shadow under the puffy digits.
+                val shadowPaint = Paint(fillPaint).apply {
+                    color = Color.argb(70, 0, 0, 0)
+                    maskFilter = BlurMaskFilter(sizePx * 0.02f, BlurMaskFilter.Blur.NORMAL)
+                }
+                canvas.drawText(text, cx + sizePx * 0.02f, y + sizePx * 0.03f, shadowPaint)
+                // Puffy outline: thick lighter stroke behind the fill.
+                val puffPaint = Paint(fillPaint).apply {
+                    color = clayLight
+                    this.style = Paint.Style.STROKE
+                    strokeWidth = sizePx * 0.075f
+                    strokeJoin = Paint.Join.ROUND
+                }
+                // Extrusion in darker clay, then the puffy face on top.
+                val depth = sizePx * 0.026f
+                for (i in 3 downTo 1) {
+                    val layerPaint = Paint(puffPaint).apply {
+                        color = clayDark
+                        shader = null
+                    }
+                    canvas.drawText(text, cx + depth / 3 * i, y + depth / 3 * i, layerPaint)
+                }
+                canvas.drawText(text, cx, y, puffPaint)
+                canvas.drawText(text, cx, y, fillPaint)
+                // Soft top light on the clay.
+                val hiPaint = Paint(fillPaint).apply {
+                    color = Color.argb(60, 255, 255, 255)
+                }
+                canvas.drawText(text, cx, y - sizePx * 0.008f, hiPaint)
+            } else if (style == WidgetHubPrefs.STYLE_SIMPLE) {
+                val shadowPaint = Paint(fillPaint).apply {
+                    color = Color.argb(60, 0, 0, 0)
+                    maskFilter = BlurMaskFilter(sizePx * 0.01f, BlurMaskFilter.Blur.NORMAL)
+                }
+                canvas.drawText(text, cx + sizePx * 0.008f, y + sizePx * 0.014f, shadowPaint)
+                canvas.drawText(text, cx, y, fillPaint)
+            } else {
+                val thinPaint = Paint(fillPaint).apply {
+                    color = clayDark
+                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+                }
+                canvas.drawText(text, cx, y, thinPaint)
+            }
+        }
+        return bitmap
+    }
+
+    /**
+     * Minimal 3D Digital — thin digits with one LONG soft shadow stretching
+     * down-right (the whole look is the shadow). Even Minimal keeps a faint
+     * long shadow — that is the design of this clock.
+     */
+    fun drawMinimal3DDigital(sizePx: Int, style: String = WidgetHubPrefs.STYLE_3D): Bitmap {
+        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val now = Calendar.getInstance()
+        val hour = "%02d".format(now.get(Calendar.HOUR_OF_DAY))
+        val minute = "%02d".format(now.get(Calendar.MINUTE))
+        val cx = sizePx / 2f
+        val hourY = sizePx * 0.44f
+        val minuteY = sizePx * 0.86f
+        val isMinimal = style == WidgetHubPrefs.STYLE_MINIMAL
+        val shadowLen = when {
+            isMinimal -> sizePx * 0.045f
+            style == WidgetHubPrefs.STYLE_SIMPLE -> sizePx * 0.06f
+            else -> sizePx * 0.085f
+        }
+        val shadowAlpha = if (isMinimal) 45 else 70
+        val textSize = when {
+            isMinimal -> sizePx * 0.36f
+            style == WidgetHubPrefs.STYLE_SIMPLE -> sizePx * 0.38f
+            else -> sizePx * 0.40f
+        }
+        val thinPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#1F2430")
+            this.textSize = textSize
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+            textAlign = Paint.Align.CENTER
+        }
+        for ((text, y) in listOf(hour to hourY, minute to minuteY)) {
+            val shadowPaint = Paint(thinPaint).apply {
+                color = Color.argb(shadowAlpha, 0, 0, 0)
+                maskFilter = BlurMaskFilter(sizePx * 0.014f, BlurMaskFilter.Blur.NORMAL)
+            }
+            canvas.drawText(text, cx + shadowLen, y + shadowLen, shadowPaint)
+            if (style == WidgetHubPrefs.STYLE_3D) {
+                // One subtle extrusion step so the digits lift off the shadow.
+                val layerPaint = Paint(thinPaint).apply {
+                    color = Color.parseColor("#6E737B")
+                }
+                canvas.drawText(text, cx + sizePx * 0.006f, y + sizePx * 0.006f, layerPaint)
+            }
+            canvas.drawText(text, cx, y, thinPaint)
         }
         return bitmap
     }

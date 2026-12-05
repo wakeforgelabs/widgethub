@@ -3,17 +3,18 @@ package com.widgethub.app.widgets
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
-import android.util.TypedValue
 import android.widget.RemoteViews
 import com.widgethub.app.R
 import com.widgethub.app.WidgetHubPrefs
 import com.widgethub.app.WidgetUpdateScheduler
-import java.util.Calendar
 
 /**
  * 13. Pixel Signature — 2×2. Huge bold stacked HH over MM in the accent
- * colour, fully transparent (Jeetu's reference images 6 & 7 — "Pixel's
- * Signature Clock. Now Yours."). Updates every minute via the tick.
+ * colour, drawn on a transparent bitmap (Jeetu's reference images 6 & 7 —
+ * "Pixel's Signature Clock. Now Yours."). v1.3: drawn with REAL 3D
+ * extrusion (drawPixelSignature) and the live Style setting — the old
+ * TextView version could never show depth, which is why 3D never showed.
+ * Updates every minute via the tick.
  */
 class PixelSignatureWidget : AppWidgetProvider() {
 
@@ -32,24 +33,13 @@ class PixelSignatureWidget : AppWidgetProvider() {
 
     companion object {
         fun refresh(context: Context) {
-            val now = Calendar.getInstance()
-            val hour = "%02d".format(now.get(Calendar.HOUR_OF_DAY))
-            val minute = "%02d".format(now.get(Calendar.MINUTE))
             val accent = WidgetHubPrefs.accent(context)
-
-            val views = RemoteViews(context.packageName, R.layout.widget_pixel_signature)
-            views.setTextViewText(R.id.hour_text, hour)
-            views.setTextViewText(R.id.minute_text, minute)
-            views.setTextColor(R.id.hour_text, accent)
-            views.setTextColor(R.id.minute_text, accent)
-            views.setTextViewTextSize(
-                R.id.hour_text, TypedValue.COMPLEX_UNIT_SP,
-                WidgetUtils.scaledSp(context, 68f),
+            val views = RemoteViews(context.packageName, R.layout.widget_pixel_sig)
+            val bitmap = WidgetUtils.drawPixelSignature(
+                context, 512, accent, null,
+                WidgetHubPrefs.widgetStyle(context, "pixel_signature"),
             )
-            views.setTextViewTextSize(
-                R.id.minute_text, TypedValue.COMPLEX_UNIT_SP,
-                WidgetUtils.scaledSp(context, 68f),
-            )
+            views.setImageViewBitmap(R.id.pixel_face, bitmap)
             views.setOnClickPendingIntent(
                 R.id.widget_root,
                 WidgetUtils.openAppPendingIntent(context),

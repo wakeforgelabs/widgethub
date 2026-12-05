@@ -11,7 +11,11 @@ import com.widgethub.app.R
 import com.widgethub.app.WidgetHubPrefs
 
 /** 12. Notes / To-do — 2×2. Three notes from SharedPreferences, editable in
- *  the app. Tap the widget to edit. */
+ *  the app. Tap the widget to edit. v1.3 Sketch style (the default for
+ *  this widget): the notes sit on hand-drawn pencil-shaded paper with a
+ *  wobbly double border, curled corner and a doodle underline under the
+ *  title; Classic/3D keep the frosted card. The style is live — change
+ *  it in the detail screen and the widget redraws. */
 class NotesWidget : AppWidgetProvider() {
 
     override fun onUpdate(
@@ -25,6 +29,8 @@ class NotesWidget : AppWidgetProvider() {
     companion object {
         fun refresh(context: Context) {
             val notes = WidgetHubPrefs.notes(context)
+            val style = WidgetHubPrefs.notesStyle(context, "notes_todo")
+            val isSketch = style == WidgetHubPrefs.STYLE_SKETCH
             val views = RemoteViews(context.packageName, R.layout.widget_notes)
             val ids = listOf(R.id.note_0, R.id.note_1, R.id.note_2)
             val allEmpty = notes.all { it.isBlank() }
@@ -43,6 +49,15 @@ class NotesWidget : AppWidgetProvider() {
                 )
             }
             views.setTextColor(R.id.notes_header, WidgetUtils.inkSecondary())
+            // Sketch paper + doodle underline, or the classic frosted card.
+            views.setInt(
+                R.id.notes_card, "setBackgroundResource",
+                if (isSketch) R.drawable.bg_sketch_paper else R.drawable.bg_frosted_card,
+            )
+            views.setViewVisibility(
+                R.id.notes_doodle,
+                if (isSketch) android.view.View.VISIBLE else android.view.View.GONE,
+            )
             val editIntent = Intent(context, NotesEditActivity::class.java)
             val pending = android.app.PendingIntent.getActivity(
                 context, 0, editIntent,

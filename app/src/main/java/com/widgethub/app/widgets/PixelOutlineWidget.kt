@@ -33,7 +33,7 @@ class PixelOutlineWidget : AppWidgetProvider() {
         fun refresh(context: Context) {
             val accent = WidgetHubPrefs.accent(context)
             val views = RemoteViews(context.packageName, R.layout.widget_pixel_outline)
-            val bitmap = WidgetUtils.drawPixelOutlineDigital(context, 512, accent)
+            val bitmap = WidgetUtils.drawPixelOutlineDigital(context, 512, accent, WidgetHubPrefs.widgetStyle(context, "pixel_outline"))
             views.setImageViewBitmap(R.id.clock_face, bitmap)
             views.setOnClickPendingIntent(
                 R.id.widget_root,

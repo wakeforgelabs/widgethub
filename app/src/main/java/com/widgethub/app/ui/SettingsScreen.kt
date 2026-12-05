@@ -510,10 +510,10 @@ fun SettingsScreen(
                 Text("About", fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "WidgetHub 1.2.0 — 60 transparent home-screen widgets in " +
-                        "9 categories: Clocks (14), Weather (3), Calendar (4), " +
+                    "WidgetHub 1.3.0 — 71 transparent home-screen widgets in " +
+                        "9 categories: Clocks (20), Weather (3), Calendar (4), " +
                         "Battery (1), Health (3), Steps (1), Music (6), " +
-                        "More (19), Nothing (9).\n\n" +
+                        "More (24), Nothing (9).\n\n" +
                         "• Clocks update every minute; weather every 30 minutes.\n" +
                         "• 1-tap adding works on launchers that support pinning; " +
                         "others need the manual long-press route.\n" +

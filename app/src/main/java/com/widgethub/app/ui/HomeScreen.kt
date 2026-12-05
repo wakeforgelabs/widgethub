@@ -70,8 +70,16 @@ import com.widgethub.app.WidgetInfo
 import kotlinx.coroutines.launch
 
 // Fixed LazyColumn positions (search is empty) so the hero button and the
-// category tiles can scroll straight to the catalogue.
-private const val CATALOGUE_INDEX = 10
+// category tiles can scroll straight to the catalogue. v1.3: the Featured
+// 3D carousel added two items (header + row) after Popular, so the
+// catalogue header moved from 10 to 12.
+private const val CATALOGUE_INDEX = 12
+
+/** The six new real-3D digital clocks (v1.3), in carousel order. */
+private val FEATURED_3D_IDS = listOf(
+    "digital_3d_block", "digital_neon_3d", "digital_glass_3d",
+    "digital_metal_3d", "digital_clay_3d", "digital_minimal_3d",
+)
 
 private data class CategoryTile(
     val category: Category,
@@ -118,6 +126,9 @@ fun HomeScreen(
     val totalCount = WidgetCatalog.all.size
     val popular = remember { WidgetCatalog.popular() }
     val nothingWidgets = remember { WidgetCatalog.byCategory(Category.NOTHING) }
+    val featured3d = remember {
+        FEATURED_3D_IDS.mapNotNull { id -> WidgetCatalog.all.firstOrNull { it.id == id } }
+    }
 
     val catalogue: List<WidgetInfo> = remember(selectedCategory) {
         selectedCategory?.let { WidgetCatalog.byCategory(it) } ?: WidgetCatalog.all
@@ -328,7 +339,32 @@ fun HomeScreen(
             }
         }
 
-        // 10+ — Catalogue (filtered by the tapped category tile).
+        // 10–11 — Featured 3D: the six new real-3D digital clocks (v1.3).
+        item {
+            SectionHeader(
+                title = "✦ Featured 3D",
+                onSeeAll = {
+                    selectedCategory = Category.CLOCK
+                    scrollToCatalogue()
+                },
+            )
+        }
+        item {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(featured3d, key = { it.id }) { widget ->
+                    WidgetGridCard(
+                        widget = widget,
+                        themeBg = themeBg,
+                        accent = accent,
+                        onClick = { onWidgetClick(widget) },
+                        onAdd = { addFlow.start(widget) },
+                        modifier = Modifier.width(200.dp),
+                    )
+                }
+            }
+        }
+
+        // 12+ — Catalogue (filtered by the tapped category tile).
         item(key = "catalogue_header") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -451,41 +487,53 @@ private fun HeroCard(onExplore: () -> Unit) {
                         )
                     }
                 }
-                // Mini phone mockup: clock + weather widget on a dark card.
-                Box(
-                    modifier = Modifier
-                        .width(110.dp)
-                        .graphicsLayer { rotationZ = -7f }
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(Color(0xFF1E1B2E))
-                        .padding(12.dp),
-                ) {
-                    Column {
-                        Text(
-                            "9:41",
-                            color = Color.White,
-                            fontSize = 26.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                        )
-                        Text(
-                            "Mon, Dec 2",
-                            color = Color.White.copy(alpha = 0.8f),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                Icons.Filled.WbSunny,
-                                contentDescription = null,
-                                tint = Color(0xFFFBBF24),
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Spacer(Modifier.width(4.dp))
+                // Mini phone mockup: two layered cards (one tilted back,
+                // one tilted forward) so the hero reads as a 3D stack,
+                // not a flat picture — clock + weather on a dark card.
+                Box(modifier = Modifier.width(110.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .width(110.dp)
+                            .height(132.dp)
+                            .graphicsLayer { rotationZ = 8f; translationX = 14f; translationY = 10f }
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Color(0xFF8B5CF6).copy(alpha = 0.55f)),
+                    ) { }
+                    Box(
+                        modifier = Modifier
+                            .width(110.dp)
+                            .graphicsLayer { rotationZ = -7f }
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Color(0xFF1E1B2E))
+                            .padding(12.dp),
+                    ) {
+                        Column {
                             Text(
-                                "24°C",
+                                "9:41",
                                 color = Color.White,
-                                fontWeight = FontWeight.Bold,
+                                fontSize = 26.sp,
+                                fontWeight = FontWeight.ExtraBold,
                             )
+                            Text(
+                                "Mon, Dec 2",
+                                color = Color.White.copy(alpha = 0.8f),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    Icons.Filled.WbSunny,
+                                    contentDescription = null,
+                                    tint = Color(0xFFFBBF24),
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    "24°C",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
                         }
                     }
                 }
@@ -522,10 +570,11 @@ private fun CategoryTileView(
     modifier: Modifier = Modifier,
 ) {
     val count = WidgetCatalog.byCategory(tile.category).size
-    // 3D: pastel tile, raised with drop shadow + top gloss (RaisedCard).
+    // 3D: pastel tile, raised with a deeper drop shadow + top gloss
+    // (RaisedCard), clearer icon, and a "N widgets" count.
     RaisedCard(
         shape = RoundedCornerShape(20.dp),
-        elevation = 8.dp,
+        elevation = 12.dp,
         background = Brush.linearGradient(listOf(tile.bg, tile.bg)),
         modifier = modifier.clickable { onClick() },
     ) {
@@ -539,7 +588,7 @@ private fun CategoryTileView(
             tile.icon,
             contentDescription = tile.category.label,
             tint = tile.iconTint,
-            modifier = Modifier.size(30.dp),
+            modifier = Modifier.size(32.dp),
         )
         Spacer(Modifier.height(8.dp))
         Text(
@@ -548,7 +597,7 @@ private fun CategoryTileView(
             style = MaterialTheme.typography.bodyMedium,
         )
         Text(
-            "$count",
+            "$count widgets",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
         )

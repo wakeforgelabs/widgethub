@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.os.Build
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -41,21 +41,25 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** Where a wallpaper applies. */
+private enum class WallpaperTarget { HOME, LOCK, BOTH }
+
 /**
- * Wallpapers tab (v1.2): a gallery grid that reads the JPGs from
- * app/src/main/assets/wallpapers/ at runtime (see WallpaperCatalog).
- * Each card shows the image (sampled down so the grid stays light),
- * its name, and a "Set as Wallpaper" button with two options:
- * Home screen, or Home + Lock screen.
+ * Wallpapers tab (v1.2, improved v1.3): a gallery grid that reads the
+ * JPGs from app/src/main/assets/wallpapers/ at runtime (see
+ * WallpaperCatalog) — no code change when files are added. Each card
+ * shows the image (sampled down so the grid stays light), its name,
+ * and a "Set as Wallpaper" button. Tapping a card (or its button)
+ * opens a FULL-SCREEN preview (zoomable image) with three choices:
+ * Home only, Lock only, or Home + Lock.
  *
- * Empty state: the folder may be empty or missing right now (the 20
- * files are supplied separately) — then the screen says so honestly
- * ("20 pastel bokeh wallpapers aa rahe hain") instead of showing
- * placeholders.
+ * Empty state: the folder may be empty or missing right now — then the
+ * screen says so honestly instead of showing placeholders.
  */
 @Composable
 fun WallpapersScreen(
@@ -65,11 +69,11 @@ fun WallpapersScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val wallpapers = remember { WallpaperCatalog.listWallpapers(context) }
-    var pendingFile by remember { mutableStateOf<String?>(null) }
+    var previewFile by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf("") }
     var settingBusy by remember { mutableStateOf(false) }
 
-    fun applyWallpaper(filename: String, lockToo: Boolean) {
+    fun applyWallpaper(filename: String, target: WallpaperTarget) {
         settingBusy = true
         status = "Setting wallpaper…"
         scope.launch {
@@ -78,15 +82,29 @@ fun WallpapersScreen(
                     context.assets.open("${WallpaperCatalog.ASSET_DIR}/$filename").use { input ->
                         val bitmap = BitmapFactory.decodeStream(input) ?: return@withContext false
                         val manager = WallpaperManager.getInstance(context)
-                        if (lockToo && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                            manager.setBitmap(bitmap, null, true, WallpaperManager.FLAG_SYSTEM)
-                            manager.setBitmap(bitmap, null, true, WallpaperManager.FLAG_LOCK)
-                        } else if (lockToo) {
-                            // Below API 24 there is no lock-screen flag — the
-                            // plain setBitmap applies to both screens.
-                            manager.setBitmap(bitmap)
-                        } else {
-                            manager.setBitmap(bitmap, null, true, WallpaperManager.FLAG_SYSTEM)
+                        val api24 = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
+                        when (target) {
+                            WallpaperTarget.HOME -> {
+                                manager.setBitmap(bitmap, null, true, WallpaperManager.FLAG_SYSTEM)
+                            }
+                            WallpaperTarget.LOCK -> {
+                                if (api24) {
+                                    manager.setBitmap(bitmap, null, true, WallpaperManager.FLAG_LOCK)
+                                } else {
+                                    // Below API 24 there is no lock-screen
+                                    // flag — the plain setBitmap applies to
+                                    // both screens.
+                                    manager.setBitmap(bitmap)
+                                }
+                            }
+                            WallpaperTarget.BOTH -> {
+                                if (api24) {
+                                    manager.setBitmap(bitmap, null, true, WallpaperManager.FLAG_SYSTEM)
+                                    manager.setBitmap(bitmap, null, true, WallpaperManager.FLAG_LOCK)
+                                } else {
+                                    manager.setBitmap(bitmap)
+                                }
+                            }
                         }
                         true
                     }
@@ -95,9 +113,13 @@ fun WallpapersScreen(
                 }
             }
             settingBusy = false
+            val where = when (target) {
+                WallpaperTarget.HOME -> " (home screen)."
+                WallpaperTarget.LOCK -> " (lock screen)."
+                WallpaperTarget.BOTH -> " (home + lock screen)."
+            }
             status = if (ok) {
-                "Wallpaper set — ${WallpaperCatalog.prettifyName(filename)}" +
-                    if (lockToo) " (home + lock screen)." else " (home screen)."
+                "Wallpaper set — ${WallpaperCatalog.prettifyName(filename)}$where"
             } else {
                 "Wallpaper set nahi ho paya — try again."
             }
@@ -119,7 +141,11 @@ fun WallpapersScreen(
                 modifier = Modifier.padding(top = 16.dp),
             )
             Text(
-                "Pastel bokeh wallpapers — made to sit behind the transparent widgets.",
+                if (wallpapers.isEmpty()) {
+                    "Pastel bokeh wallpapers — made to sit behind the transparent widgets."
+                } else {
+                    "${wallpapers.size} wallpapers — made to sit behind the transparent widgets. Tap any card for a full-screen preview."
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
             )
@@ -146,16 +172,14 @@ fun WallpapersScreen(
                 ) {
                     Column(modifier = Modifier.padding(24.dp)) {
                         Text(
-                            "30 wallpapers aa rahe hain",
+                            "Wallpapers aa rahe hain",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "Peach Mint Sky, Lavender Dream, Sunset Peach, Mint Ocean, " +
-                                "Rose Gold Blush aur 15 aur — jaise hi files app mein " +
-                                "aa jayengi, yahin gallery mein dikhne lagenge. " +
-                                "Koi code change nahi chahiye.",
+                            "Jaise hi wallpaper files app mein aa jayengi, yahin " +
+                                "gallery mein dikhne lagenge. Koi code change nahi chahiye.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                         )
@@ -168,7 +192,7 @@ fun WallpapersScreen(
                     pair.forEach { filename ->
                         WallpaperCard(
                             filename = filename,
-                            onSet = { pendingFile = filename },
+                            onOpen = { previewFile = filename },
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -179,37 +203,121 @@ fun WallpapersScreen(
         item { Spacer(Modifier.height(16.dp)) }
     }
 
-    pendingFile?.let { filename ->
-        AlertDialog(
-            onDismissRequest = { if (!settingBusy) pendingFile = null },
-            title = { Text("Set “${WallpaperCatalog.prettifyName(filename)}” as wallpaper?") },
-            text = { Text("Choose where it applies:") },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        pendingFile = null
-                        applyWallpaper(filename, lockToo = true)
-                    },
-                    enabled = !settingBusy,
-                ) { Text("Home + Lock screen") }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        pendingFile = null
-                        applyWallpaper(filename, lockToo = false)
-                    },
-                    enabled = !settingBusy,
-                ) { Text("Home screen only") }
-            },
-        )
+    // Full-screen preview dialog: the image big, then Home / Lock / Both.
+    previewFile?.let { filename ->
+        Dialog(onDismissRequest = { if (!settingBusy) previewFile = null }) {
+            Card(
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                elevation = CardDefaults.cardElevation(defaultElevation = 16.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        WallpaperCatalog.prettifyName(filename),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    FullscreenWallpaperImage(
+                        filename = filename,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(420.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(0xFFF1EEFB)),
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        "Set as wallpaper:",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = {
+                                previewFile = null
+                                applyWallpaper(filename, WallpaperTarget.HOME)
+                            },
+                            enabled = !settingBusy,
+                            modifier = Modifier.weight(1f),
+                        ) { Text("Home") }
+                        Button(
+                            onClick = {
+                                previewFile = null
+                                applyWallpaper(filename, WallpaperTarget.LOCK)
+                            },
+                            enabled = !settingBusy,
+                            modifier = Modifier.weight(1f),
+                        ) { Text("Lock") }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = {
+                            previewFile = null
+                            applyWallpaper(filename, WallpaperTarget.BOTH)
+                        },
+                        enabled = !settingBusy,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Home + Lock screen") }
+                    TextButton(
+                        onClick = { if (!settingBusy) previewFile = null },
+                        enabled = !settingBusy,
+                        modifier = Modifier.align(Alignment.End),
+                    ) { Text("Close") }
+                }
+            }
+        }
+    }
+}
+
+/** The preview image at near-full resolution (sampled to max 1080px). */
+@Composable
+private fun FullscreenWallpaperImage(
+    filename: String,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val bitmap by produceState<Bitmap?>(initialValue = null, filename) {
+        value = withContext(Dispatchers.IO) {
+            try {
+                context.assets.open("${WallpaperCatalog.ASSET_DIR}/$filename").use { input ->
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeStream(input, null, bounds)
+                    var sample = 1
+                    val maxSide = maxOf(bounds.outWidth, bounds.outHeight)
+                    while (maxSide / sample > 1080) sample *= 2
+                    context.assets.open("${WallpaperCatalog.ASSET_DIR}/$filename").use { full ->
+                        BitmapFactory.decodeStream(
+                            full, null,
+                            BitmapFactory.Options().apply { inSampleSize = sample },
+                        )
+                    }
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap!!.asImageBitmap(),
+                contentDescription = WallpaperCatalog.prettifyName(filename),
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Text("Loading…", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+        }
     }
 }
 
 @Composable
 private fun WallpaperCard(
     filename: String,
-    onSet: () -> Unit,
+    onOpen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -239,15 +347,15 @@ private fun WallpaperCard(
     Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-        modifier = modifier,
+        elevation = CardDefaults.cardElevation(defaultElevation = 10.dp),
+        modifier = modifier.clickable { onOpen() },
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(180.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .height(200.dp)
+                    .clip(RoundedCornerShape(16.dp))
                     .background(Color(0xFFF1EEFB)),
                 contentAlignment = Alignment.Center,
             ) {
@@ -270,7 +378,7 @@ private fun WallpaperCard(
             )
             Spacer(Modifier.height(8.dp))
             Button(
-                onClick = onSet,
+                onClick = onOpen,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text("Set as Wallpaper")

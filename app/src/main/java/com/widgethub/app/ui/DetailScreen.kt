@@ -53,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -100,14 +101,23 @@ private val TEXT_COLORS = listOf(
 )
 
 /** The 3 style options: "3d" (depth/shadow, default), "simple", "minimal".
- *  Stored per widget via WidgetHubPrefs.widgetStyle(). Pixel Signature
- *  clocks read this in their drawing code, so the LIVE widget changes
- *  style too; other families save the choice and show it in the preview. */
+ *  Stored per widget via WidgetHubPrefs.widgetStyle(). Every clock reads
+ *  this in its drawing code, so the LIVE widget changes style too (v1.3:
+ *  3D is real extrusion, not a flat shadow); other families save the
+ *  choice and show it in the preview. */
 private val STYLE_OPTIONS = listOf(
     Triple(WidgetHubPrefs.STYLE_3D, "3D", "Depth + shadow, raised look"),
     Triple(WidgetHubPrefs.STYLE_SIMPLE, "Simple", "Clean, light lines, more space"),
     Triple(WidgetHubPrefs.STYLE_MINIMAL, "Minimal", "Cleanest, small text, lots of whitespace"),
 )
+
+/** The 4th style, only for the Notes family: hand-drawn sketch paper. */
+private val SKETCH_OPTION = Triple(
+    WidgetHubPrefs.STYLE_SKETCH, "Sketch", "Hand-drawn paper, doodle lines",
+)
+
+/** Widgets that offer the Sketch style (and default to it). */
+private val NOTES_STYLE_IDS = setOf("notes_todo", "quick_note", "sketch_checklist")
 
 /**
  * Widget detail screen, like the reference: big preview on a theme-bokeh
@@ -143,8 +153,13 @@ fun DetailScreen(
         mutableStateOf(WidgetHubPrefs.isFavorite(context, widget.id))
     }
     var style by remember(widget.id) {
-        mutableStateOf(WidgetHubPrefs.widgetStyle(context, widget.id))
+        mutableStateOf(
+            if (widget.id in NOTES_STYLE_IDS) WidgetHubPrefs.notesStyle(context, widget.id)
+            else WidgetHubPrefs.widgetStyle(context, widget.id),
+        )
     }
+    // Notes family also offers the hand-drawn Sketch style (their default).
+    val styleOptions = if (widget.id in NOTES_STYLE_IDS) STYLE_OPTIONS + SKETCH_OPTION else STYLE_OPTIONS
     fun applyStyle(newStyle: String) {
         style = newStyle
         WidgetHubPrefs.setWidgetStyle(context, widget.id, newStyle)
@@ -285,6 +300,25 @@ fun DetailScreen(
                         .background(previewBrush)
                         .border(1.dp, Color(0xFFE2DCF5), RoundedCornerShape(24.dp))
                         .padding(28.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        painter = painterResource(widget.previewRes),
+                        contentDescription = "${widget.name} preview",
+                        contentScale = ContentScale.FillWidth,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                // Sketch: hand-drawn paper — warm white, dark wobbly
+                // border, slight tilt, like a sketchbook page.
+                WidgetHubPrefs.STYLE_SKETCH -> Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer { rotationZ = -1f }
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(Color(0xFFFFFEF8))
+                        .border(2.dp, Color(0xFF333333), RoundedCornerShape(24.dp))
+                        .padding(20.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Image(
@@ -453,11 +487,11 @@ fun DetailScreen(
                     OptionRowHeader(
                         icon = Icons.Filled.Palette,
                         title = "Style",
-                        value = STYLE_OPTIONS.firstOrNull { it.first == style }?.second ?: "3D",
+                        value = styleOptions.firstOrNull { it.first == style }?.second ?: "3D",
                     )
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        STYLE_OPTIONS.forEach { (id, name, desc) ->
+                        styleOptions.forEach { (id, name, desc) ->
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 modifier = Modifier.weight(1f),
@@ -486,11 +520,12 @@ fun DetailScreen(
                         }
                     }
                     Text(
-                        "Pixel Signature clocks draw in this style on the home " +
-                            "screen too — 3D has raised digits with a shadow, " +
+                        "All clocks draw in this style on the home screen too — " +
+                            "3D has real extruded depth you can see from the front, " +
                             "Simple is flat with more space, Minimal is the " +
-                            "cleanest. Other widgets save the choice and show " +
-                            "it in the preview above.",
+                            "cleanest. Notes widgets also offer Sketch — hand-drawn " +
+                            "paper with doodle lines. Other widgets save the choice " +
+                            "and show it in the preview above.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                         modifier = Modifier.padding(top = 8.dp),
@@ -797,6 +832,24 @@ private fun StyleThumb(
             Image(
                 painter = painterResource(widget.previewRes),
                 contentDescription = "Simple style preview",
+                contentScale = ContentScale.FillWidth,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        WidgetHubPrefs.STYLE_SKETCH -> Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer { rotationZ = -1.5f }
+                .clip(shape)
+                .background(Color(0xFFFFFEF8))
+                .border(2.dp, Color(0xFF333333), shape)
+                .clickable { onClick() }
+                .padding(8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painter = painterResource(widget.previewRes),
+                contentDescription = "Sketch style preview",
                 contentScale = ContentScale.FillWidth,
                 modifier = Modifier.fillMaxWidth(),
             )

@@ -312,7 +312,7 @@ private data class PermissionStatus(
 )
 
 /**
- * Profile tab: About (WidgetHub 1.2.0, 60 widgets, 9 categories), a link
+ * Profile tab: About (WidgetHub 1.3.0, 71 widgets, 9 categories), a link
  * to Settings, and a permissions status list — each row shows
  * granted / not granted, with a button to grant it or open settings.
  */
@@ -439,7 +439,7 @@ fun ProfileScreen(
                         Column {
                             Text("WidgetHub", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
                             Text(
-                                "Version 1.2.0",
+                                "Version 1.3.0",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                             )
@@ -447,9 +447,9 @@ fun ProfileScreen(
                     }
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        "60 transparent home-screen widgets in 9 categories: " +
-                            "Clocks (14), Weather (3), Calendar (4), Battery (1), " +
-                            "Health (3), Steps (1), Music (6), More (19), Nothing (9).",
+                        "71 transparent home-screen widgets in 9 categories: " +
+                            "Clocks (20), Weather (3), Calendar (4), Battery (1), " +
+                            "Health (3), Steps (1), Music (6), More (24), Nothing (9).",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
                     )
@@ -466,7 +466,7 @@ fun ProfileScreen(
         // line under the About section.
         item {
             Text(
-                "Designed & Created by Muse AI  •  WidgetHub 1.2.0  •  60 widgets",
+                "Designed & Created by Muse AI  •  WidgetHub 1.3.0  •  71 widgets",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,

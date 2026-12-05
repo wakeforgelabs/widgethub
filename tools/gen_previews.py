@@ -24,7 +24,7 @@ the same files into previews/ for reference.
 import math
 import os
 import shutil
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "app/src/main/res/drawable")
@@ -123,40 +123,38 @@ def line_clock():
 
 
 def date_day():
+    """v1.3: 3D style draws a dark translucent shadow layer offset
+    down-right behind each text (DateDayWidget.refresh)."""
     img = canvas(512, 256)
     d = ImageDraw.Draw(img)
+    shadow = (0, 0, 0, 110)
+    text_c(d, 259, 96, "Friday", font(90), shadow)
+    text_c(d, 259, 196, "5 December 2026", font(42), shadow)
     text_c(d, 256, 92, "Friday", font(90), INK)
     text_c(d, 256, 192, "5 December 2026", font(42), INK2)
     save(img, "preview_date_day.png")
 
 
 def pixel_signature():
+    """v1.3: 3D style = real extrusion via drawExtrudedText. The old
+    TextViews are gone — PixelSignatureWidget now draws a bitmap."""
     img = canvas(512, 512)
-    d = ImageDraw.Draw(img)
-    # Two 68sp TextViews, stacked, centred (68sp * 3 px/sp = 204px font).
-    text_c(d, 256, 140, "10", font(204, bold=True), ACCENT)
-    text_c(d, 256, 372, "09", font(204, bold=True), ACCENT)
+    f = font(204, bold=True)
+    extruded_text(img, "10", 256, 140, f, ACCENT, anchor="mm", size_px=512)
+    extruded_text(img, "09", 256, 372, f, ACCENT, anchor="mm", size_px=512)
     save(img, "preview_clock_pixel_signature.png")
 
 
 def pixel_sig(name, fill, outline=None):
-    """drawPixelSignature constants + v1.2 3D: soft drop shadow behind the
-    digits and a faint top-light gloss, so the digits look raised."""
+    """drawPixelSignature 3D: real extrusion (drawExtrudedText) — stacked
+    darker layers down-right, soft shadow, gradient top face, white top
+    highlight. The white outline (blue variant) is dropped in 3D, exactly
+    like the Kotlin 3D branch, so `outline` is ignored here."""
     s = 512
     img = canvas(s, s)
-    d = ImageDraw.Draw(img)
     f = font(s * 0.40, bold=True)
-    shadow = (0, 0, 0, 150)
-    gloss = (255, 255, 255, 30)
-    dx, dy = s * 0.006, s * 0.014
     for text, y in (("10", s * 0.44), ("09", s * 0.86)):
-        d.text((s / 2 + dx, y + dy), text, font=f, fill=shadow, anchor="ms")
-        if outline is not None:
-            d.text((s / 2, y), text, font=f, fill=fill, anchor="ms",
-                   stroke_width=int(round(s * 0.022)), stroke_fill=outline)
-        else:
-            d.text((s / 2, y), text, font=f, fill=fill, anchor="ms")
-        d.text((s / 2, y - s * 0.006), text, font=f, fill=gloss, anchor="ms")
+        extruded_text(img, text, s / 2, y, f, fill, anchor="ms", size_px=s)
     save(img, name)
 
 
@@ -178,7 +176,8 @@ def pixel_sig_mint():
 
 def retro_pixel():
     """drawRetroPixelClock: stacked HH/MM as chunky square pixels from the
-    5x7 DOT_FONT grid, amber phosphor, soft offset shadow. Sample 10:09."""
+    5x7 DOT_FONT grid, amber phosphor, 3 darker extrusion layers (v1.3).
+    Sample 10:09."""
     s = 512
     img = canvas(s, s)
     d = ImageDraw.Draw(img)
@@ -188,7 +187,6 @@ def retro_pixel():
         "9": ["01110", "10001", "10001", "01111", "00001", "00010", "01100"],
     }
     amber = (0xFF, 0xB0, 0x00, 255)
-    shadow = (0, 0, 0, 70)
     pitch = s * 0.062
     dot = pitch * 0.82
     half = dot / 2
@@ -209,9 +207,14 @@ def retro_pixel():
                                     fill=color)
             x += 6 * pitch
 
-    dx, dy = s * 0.012, s * 0.014
-    draw_line("10", top_hour, shadow, dx, dy)
-    draw_line("09", top_min, shadow, dx, dy)
+    # v1.3: 3 extrusion layers in darker amber, offset down-right
+    # (drawRetroPixelClock), then the bright amber top face.
+    def darker(factor):
+        return (int(amber[0] * factor), int(amber[1] * factor),
+                int(amber[2] * factor), 255)
+    for i, factor in ((3, 0.45), (2, 0.62), (1, 0.78)):
+        draw_line("10", top_hour, darker(factor), s * 0.006 * i, s * 0.006 * i)
+        draw_line("09", top_min, darker(factor), s * 0.006 * i, s * 0.006 * i)
     draw_line("10", top_hour, amber)
     draw_line("09", top_min, amber)
     save(img, "preview_retro_pixel.png")
@@ -294,15 +297,15 @@ def habit_streak():
 
 
 def pixel_outline():
+    """v1.3: 3D style extrudes the OUTLINE itself — the stroke paint goes
+    through drawExtrudedText, so darker outline layers stack down-right."""
     s = 512
     img = canvas(s, s)
-    d = ImageDraw.Draw(img)
-    # Same constants as WidgetUtils.drawPixelOutlineDigital.
     f = font(s * 0.40, bold=True)
-    d.text((s / 2, s * 0.44), "10", font=f, fill=(0, 0, 0, 0), anchor="ms",
-           stroke_width=int(round(s * 0.022)), stroke_fill=ACCENT)
-    d.text((s / 2, s * 0.86), "09", font=f, fill=(0, 0, 0, 0), anchor="ms",
-           stroke_width=int(round(s * 0.022)), stroke_fill=ACCENT)
+    sw = int(round(s * 0.022))
+    for text, y in (("10", s * 0.44), ("09", s * 0.86)):
+        extruded_text(img, text, s / 2, y, f, (0, 0, 0, 0), anchor="ms",
+                      size_px=s, stroke_width=sw, stroke_fill=ACCENT)
     save(img, "preview_clock_pixel_outline.png")
 
 
@@ -712,13 +715,17 @@ def search():
 
 
 def notes():
+    """v1.3: Sketch is the default style for Notes — the frosted card is
+    now sketch paper (bg_sketch_paper) with a doodle underline
+    (ic_sketch_underline) under the title."""
     img = canvas(512, 512)
     d = ImageDraw.Draw(img)
     note_outline_icon(d, 36, 36, 36)
     text_c(d, 84, 54, "NOTES", font(24), INK2, anchor="lm")
-    frosted_card(d, 36, 92, 476, 300)
+    sketch_paper(img, d, 36, 92, 476, 300)
     # Real empty state: note_0 = "Tap to add notes", others "—".
     text_c(d, 60, 128, "Tap to add notes", font(30), INK, anchor="lm")
+    sketch_underline(img, d, 60, 158, 200)
     text_c(d, 60, 180, "—", font(30), INK, anchor="lm")
     text_c(d, 60, 232, "—", font(30), INK, anchor="lm")
     save(img, "preview_notes_todo.png")
@@ -1114,12 +1121,14 @@ def music_vinyl():
 
 # ------------------------------------------------------------------ tools
 def quick_note():
+    """v1.3: Sketch default — sketch paper card + doodle underline."""
     img = canvas(512, 512)
     d = ImageDraw.Draw(img)
     note_outline_icon(d, 36, 36, 36)
     text_c(d, 84, 54, "QUICK NOTE", font(22), INK2, anchor="lm")
-    frosted_card(d, 36, 96, 476, 476)
+    sketch_paper(img, d, 36, 96, 476, 476)
     text_c(d, 60, 128, "Tap to write a note…", font(32), INK, anchor="lm")
+    sketch_underline(img, d, 60, 158, 240)
     save(img, "preview_tools_quick_note.png")
 
 
@@ -1388,6 +1397,455 @@ def daily_quote():
     save(img, "preview_daily_quote.png")
 
 
+# ------------------------------------------------------------------ v1.3: real 3D + sketch
+# The live widgets draw with WidgetUtils.drawExtrudedText /
+# drawDigital3DBlock / ... — these helpers mirror that Kotlin code
+# (same constants, same layer order) so every new preview matches
+# the widget that gets added to the home screen.
+
+PENCIL = (0x33, 0x33, 0x33, 255)
+PAPER = (0xFF, 0xFE, 0xF8, 255)
+
+
+def shade(color, factor):
+    """Same as WidgetUtils.shadeColor: lighten (>1) or darken (<1)."""
+    return (min(255, int(color[0] * factor)), min(255, int(color[1] * factor)),
+            min(255, int(color[2] * factor)), color[3])
+
+
+def composite_draw(img, fn):
+    """Draw translucent marks on a temp layer and alpha-composite them.
+    PIL ImageDraw REPLACES pixels instead of blending, so a translucent
+    fill drawn directly would punch a hole in opaque art below it (the
+    v1.3 glass-digit bug: a white alpha-40 highlight replaced the dark
+    digit face with white alpha-40)."""
+    layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    fn(ImageDraw.Draw(layer))
+    img.alpha_composite(layer)
+
+
+def gradient_text(img, text, cx, y, f, top, bottom, anchor="ms"):
+    """Top face filled with a vertical gradient (light top -> base),
+    like drawExtrudedText's LinearGradient face and the metal face."""
+    mask = Image.new("L", img.size, 0)
+    md = ImageDraw.Draw(mask)
+    md.text((cx, y), text, font=f, fill=255, anchor=anchor)
+    bbox = mask.getbbox()
+    if bbox is None:
+        return
+    grad = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    gd = ImageDraw.Draw(grad)
+    h = max(1, bbox[3] - bbox[1])
+    for yy in range(bbox[1], bbox[3] + 1):
+        t = (yy - bbox[1]) / h
+        c = tuple(int(top[i] + (bottom[i] - top[i]) * t) for i in range(3)) + (255,)
+        gd.line([(bbox[0], yy), (bbox[2], yy)], fill=c)
+    img.paste(grad, (0, 0), mask)
+
+
+def extruded_text(img, text, cx, y, f, fill, anchor="ms", layers=4,
+                  size_px=None, stroke_width=0, stroke_fill=None, shadow=True):
+    """Same as WidgetUtils.drawExtrudedText (3D style): soft blurred drop
+    shadow at depth*1.6, stacked darker extrusion layers down-right
+    (shade 1 - 0.10*i), gradient top face, white top highlight.
+    `y` is the baseline when the anchor ends in "s" (like baselineY).
+    size_px is the bitmap size the Kotlin code passes (depth = sizePx *
+    0.03, blur = sizePx * 0.012, highlight = sizePx * 0.008)."""
+    size = size_px if size_px is not None else img.size[0]
+    depth = size * 0.03
+    if shadow:
+        layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        ld = ImageDraw.Draw(layer)
+        ld.text((cx + depth * 1.6, y + depth * 1.6), text, font=f,
+                fill=(0, 0, 0, 110), anchor=anchor, stroke_width=stroke_width,
+                stroke_fill=(0, 0, 0, 110) if stroke_width else None)
+        layer = layer.filter(ImageFilter.GaussianBlur(max(1, size * 0.012)))
+        img.alpha_composite(layer)
+    d = ImageDraw.Draw(img)
+    for i in range(layers, 0, -1):
+        ox = depth * i / layers
+        oy = depth * i / layers
+        if stroke_width:
+            d.text((cx + ox, y + oy), text, font=f, fill=fill, anchor=anchor,
+                   stroke_width=stroke_width,
+                   stroke_fill=shade(stroke_fill, 1.0 - 0.10 * i))
+        else:
+            d.text((cx + ox, y + oy), text, font=f,
+                   fill=shade(fill, 1.0 - 0.10 * i), anchor=anchor)
+    # Top face: light-to-base vertical gradient (or stroked outline).
+    if stroke_width:
+        d.text((cx, y), text, font=f, fill=fill, anchor=anchor,
+               stroke_width=stroke_width, stroke_fill=stroke_fill)
+    else:
+        gradient_text(img, text, cx, y, f, shade(fill, 1.25), fill, anchor=anchor)
+    # Crisp white top highlight, 0.008*sizePx up, alpha 40 — composited,
+    # never drawn directly (ImageDraw would replace the face).
+    hy = y - size * 0.008
+    if stroke_width:
+        composite_draw(img, lambda ld: ld.text(
+            (cx, hy), text, font=f, fill=(0, 0, 0, 0), anchor=anchor,
+            stroke_width=stroke_width, stroke_fill=(255, 255, 255, 40)))
+    else:
+        composite_draw(img, lambda ld: ld.text(
+            (cx, hy), text, font=f, fill=(255, 255, 255, 40), anchor=anchor))
+
+
+def wobbly_rounded_rect(d, x0, y0, x1, y1, radius, outline, width, seed=0):
+    """Hand-drawn rounded rect: the corner arcs are sampled with a small
+    sine wobble so the line looks pencil-drawn, not ruler-drawn."""
+    pts = []
+    steps = 24
+    corners = [
+        (x0 + radius, y0 + radius, 180, 270),
+        (x1 - radius, y0 + radius, 270, 360),
+        (x1 - radius, y1 - radius, 0, 90),
+        (x0 + radius, y1 - radius, 90, 180),
+    ]
+    for ci, (cx, cy, a0, a1) in enumerate(corners):
+        for i in range(steps + 1):
+            a = math.radians(a0 + (a1 - a0) * i / steps)
+            r = radius + math.sin(i * 1.7 + seed + ci) * radius * 0.04
+            pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    d.line(pts + [pts[0]], fill=outline, width=width, joint="curve")
+
+
+def sketch_paper(img, d, x0, y0, x1, y1, radius=18):
+    """Same look as res/drawable/bg_sketch_paper: warm paper, soft drop
+    shadow, faint pencil hatch, curled corner, wobbly double border."""
+    d.rounded_rectangle([x0, y0 + 6, x1, y1 + 6], radius=radius, fill=(0, 0, 0, 40))
+    d.rounded_rectangle([x0, y0, x1, y1], radius=radius, fill=PAPER)
+    # Faint pencil hatch + curled-corner line + inner border are
+    # translucent, so they are composited, not drawn directly (direct
+    # ImageDraw would replace the paper pixels with translucent black).
+    def _hatch(ld):
+        for i in range(6):
+            x = x0 + 30 + i * 70
+            ld.line([(x, y1 - 24), (x + 40, y1 - 64)], fill=(0, 0, 0, 14), width=2)
+        ld.line([(x1 - 34, y0), (x1, y0 + 34)], fill=(0, 0, 0, 60), width=2)
+    composite_draw(img, _hatch)
+    d.polygon([(x1 - 34, y0), (x1, y0), (x1, y0 + 34)], fill=(0xE8, 0xE2, 0xD2, 255))
+    wobbly_rounded_rect(d, x0 + 3, y0 + 3, x1 - 3, y1 - 3, radius - 3, PENCIL, 3, seed=1)
+    composite_draw(img, lambda ld: wobbly_rounded_rect(
+        ld, x0 + 9, y0 + 9, x1 - 9, y1 - 9, radius - 6,
+        (0x33, 0x33, 0x33, 140), 2, seed=4))
+
+
+def sketch_box(d, x, y, s, checked=False):
+    """Same as ic_sketch_box / ic_sketch_box_checked: wobbly square,
+    sketchy check when ticked."""
+    wobbly_rounded_rect(d, x, y, x + s, y + s, s * 0.18, PENCIL, 3, seed=2)
+    if checked:
+        d.line([(x + s * 0.18, y + s * 0.55), (x + s * 0.42, y + s * 0.78),
+                (x + s * 0.86, y + s * 0.22)], fill=PENCIL, width=4, joint="curve")
+
+
+def sketch_underline(img, d, x, y, w):
+    """Same as ic_sketch_underline: a wavy pencil line (+ a fainter echo)."""
+    pts = [(x + w * i / 20, y + math.sin(i * 0.9) * 2.5) for i in range(21)]
+    d.line(pts, fill=PENCIL, width=3, joint="curve")
+    pts2 = [(x + w * i / 20, y + 6 + math.sin(i * 0.9 + 1.2) * 2) for i in range(21)]
+    composite_draw(img, lambda ld: ld.line(
+        pts2, fill=(0x33, 0x33, 0x33, 110), width=2, joint="curve"))
+
+
+def save_drawable(img, name):
+    """A real drawable resource (not a preview): written to
+    app/src/main/res/drawable only, no copy into previews/."""
+    path = os.path.join(OUT, name)
+    img.save(path, "PNG")
+    print(f"wrote drawable {name} {img.size} RGBA")
+
+
+def sketch_drawables():
+    """The 4 sketch resources the Notes layouts reference, drawn by the
+    SAME helpers the previews use, so live widget == preview."""
+    img = canvas(512, 512)
+    d = ImageDraw.Draw(img)
+    sketch_paper(img, d, 10, 10, 502, 502, radius=20)
+    save_drawable(img, "bg_sketch_paper.png")
+    img = canvas(96, 96)
+    d = ImageDraw.Draw(img)
+    sketch_box(d, 10, 10, 76)
+    save_drawable(img, "ic_sketch_box.png")
+    img = canvas(96, 96)
+    d = ImageDraw.Draw(img)
+    sketch_box(d, 10, 10, 76, checked=True)
+    save_drawable(img, "ic_sketch_box_checked.png")
+    img = canvas(256, 32)
+    d = ImageDraw.Draw(img)
+    sketch_underline(img, d, 8, 12, 240)
+    save_drawable(img, "ic_sketch_underline.png")
+
+
+def digital_3d_block():
+    """drawDigital3DBlock (3D): two bevelled dark slate blocks (#222831),
+    white extruded digits, orange accent strip under each block.
+    Sample 10:09, textSize 0.30*s, baselines top + blockH*0.72."""
+    s = 512
+    img = canvas(s, s)
+    d = ImageDraw.Draw(img)
+    block_w, block_h = s * 0.86, s * 0.36
+    cx = s / 2
+    f = font(s * 0.30, bold=True)
+    for text, top in (("10", s * 0.08), ("09", s * 0.52)):
+        block = [cx - block_w / 2, top, cx + block_w / 2, top + block_h]
+        d.rounded_rectangle([block[0], block[1] + s * 0.02, block[2], block[3] + s * 0.02],
+                            radius=s * 0.05, fill=(0, 0, 0, 90))
+        d.rounded_rectangle(block, radius=s * 0.05, fill=(0x22, 0x28, 0x31, 255))
+        d.rounded_rectangle([block[0] + s * 0.008, block[1] + s * 0.008,
+                             block[2] - s * 0.008, block[3] - s * 0.008],
+                            radius=s * 0.045, outline=(255, 255, 255, 110),
+                            width=max(2, int(round(s * 0.008))))
+        d.rounded_rectangle([block[0] + s * 0.06, block[3] - s * 0.02,
+                             block[2] - s * 0.06, block[3] + s * 0.01],
+                            radius=s * 0.01, fill=ACCENT)
+        baseline = top + block_h * 0.72
+        extruded_text(img, text, cx, baseline, f, WHITE, anchor="ms", layers=5, size_px=s)
+    save(img, "preview_digital_3d_block.png")
+
+
+def digital_neon_3d():
+    """drawNeon3DDigital (3D): hot-pink #FF2E93 digits, two blurred glow
+    passes, 4 magenta extrusion layers, bright white-pink core on top."""
+    s = 512
+    img = canvas(s, s)
+    neon = (0xFF, 0x2E, 0x93, 255)
+    f = font(s * 0.40, bold=True)
+    for text, y in (("10", s * 0.44), ("09", s * 0.86)):
+        for radius, alpha in ((s * 0.03, 70), (s * 0.014, 130)):
+            layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+            ld = ImageDraw.Draw(layer)
+            ld.text((s / 2, y), text, font=f,
+                    fill=(neon[0], neon[1], neon[2], alpha), anchor="ms")
+            layer = layer.filter(ImageFilter.GaussianBlur(radius))
+            img.alpha_composite(layer)
+        extruded_text(img, text, s / 2, y, f, neon, anchor="ms",
+                      layers=4, size_px=s, shadow=False)
+        composite_draw(img, lambda ld: ld.text(
+            (s / 2, y - s * 0.004), text, font=f,
+            fill=(255, 255, 255, 150), anchor="ms"))
+    save(img, "preview_digital_neon_3d.png")
+
+
+def digital_glass_3d():
+    """drawGlass3DDigital (3D): 1024x512 frosted glass panel (white alpha
+    110, white rim, top gloss), raised dark #1F2430 digits "10:09" and
+    the date "Friday, 5 December" underneath."""
+    w, h = 1024, 512
+    img = canvas(w, h)
+    d = ImageDraw.Draw(img)
+    pad = w * 0.03
+    panel = [pad, h * 0.08, w - pad, h * 0.92]
+    radius = h * 0.12
+    d.rounded_rectangle([panel[0], panel[1] + h * 0.05, panel[2], panel[3] + h * 0.05],
+                        radius=radius, fill=(0, 0, 0, 90))
+    d.rounded_rectangle(panel, radius=radius, fill=(255, 255, 255, 110))
+    d.rounded_rectangle(panel, radius=radius, outline=(255, 255, 255, 170),
+                        width=max(2, int(round(h * 0.012))))
+    # Top gloss: white alpha 70 over the top 45% of the panel,
+    # composited (paste would replace the panel pixels underneath).
+    gloss = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    gd = ImageDraw.Draw(gloss)
+    gd.rounded_rectangle(panel, radius=radius, fill=(255, 255, 255, 70))
+    mask = Image.new("L", img.size, 0)
+    md = ImageDraw.Draw(mask)
+    md.rectangle([0, 0, w, panel[1] + (panel[3] - panel[1]) * 0.45], fill=255)
+    from PIL import ImageChops
+    gloss.putalpha(ImageChops.multiply(gloss.getchannel("A"), mask))
+    img.alpha_composite(gloss)
+    f = font(h * 0.52, bold=True)
+    extruded_text(img, "10:09", w / 2, h * 0.58, f, (0x1F, 0x24, 0x30, 255),
+                  anchor="ms", layers=4, size_px=h)
+    d = ImageDraw.Draw(img)
+    text_c(d, w / 2, h * 0.80, "Friday, 5 December", font(h * 0.13),
+           (0x55, 0x55, 0x55, 255))
+    save(img, "preview_digital_glass_3d.png")
+
+
+def digital_metal_3d():
+    """drawMetal3DDigital (3D): silver gradient face (#F2F3F5 -> #8F959D),
+    dark-steel extrusion, white top bevel, dark bottom edge."""
+    s = 512
+    img = canvas(s, s)
+    f = font(s * 0.40, bold=True)
+    steel = (0x5A, 0x5F, 0x66, 255)
+    depth = s * 0.028
+    for text, y in (("10", s * 0.44), ("09", s * 0.86)):
+        d = ImageDraw.Draw(img)
+        for i in range(4, 0, -1):
+            d.text((s / 2 + depth / 4 * i, y + depth / 4 * i), text, font=f,
+                   fill=shade(steel, 1.0 - 0.08 * i), anchor="ms")
+        gradient_text(img, text, s / 2, y, f, (0xF2, 0xF3, 0xF5, 255),
+                      (0x8F, 0x95, 0x9D, 255), anchor="ms")
+        composite_draw(img, lambda ld: ld.text(
+            (s / 2, y - s * 0.006), text, font=f,
+            fill=(255, 255, 255, 160), anchor="ms"))
+        composite_draw(img, lambda ld: ld.text(
+            (s / 2, y + s * 0.006), text, font=f,
+            fill=(40, 42, 48, 120), anchor="ms"))
+        gradient_text(img, text, s / 2, y, f, (0xF2, 0xF3, 0xF5, 255),
+                      (0x8F, 0x95, 0x9D, 255), anchor="ms")
+    save(img, "preview_digital_metal_3d.png")
+
+
+def digital_clay_3d():
+    """drawClay3DDigital (3D): peach #FFB59E digits with a puffy light
+    #FFD9CC outline (0.075*s stroke), darker-peach #E88A6D extrusion,
+    big soft shadow, white top light."""
+    s = 512
+    img = canvas(s, s)
+    clay = (0xFF, 0xB5, 0x9E, 255)
+    clay_light = (0xFF, 0xD9, 0xCC, 255)
+    clay_dark = (0xE8, 0x8A, 0x6D, 255)
+    f = font(s * 0.40, bold=True)
+    sw = int(round(s * 0.075))
+    depth = s * 0.026
+    for text, y in (("10", s * 0.44), ("09", s * 0.86)):
+        layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        ld = ImageDraw.Draw(layer)
+        ld.text((s / 2 + s * 0.02, y + s * 0.03), text, font=f,
+                fill=(0, 0, 0, 70), anchor="ms")
+        layer = layer.filter(ImageFilter.GaussianBlur(s * 0.02))
+        img.alpha_composite(layer)
+        d = ImageDraw.Draw(img)
+        for i in range(3, 0, -1):
+            d.text((s / 2 + depth / 3 * i, y + depth / 3 * i), text, font=f,
+                   fill=(0, 0, 0, 0), anchor="ms",
+                   stroke_width=sw, stroke_fill=clay_dark)
+        d.text((s / 2, y), text, font=f, fill=clay, anchor="ms",
+               stroke_width=sw, stroke_fill=clay_light)
+        composite_draw(img, lambda ld: ld.text(
+            (s / 2, y - s * 0.008), text, font=f,
+            fill=(255, 255, 255, 60), anchor="ms"))
+    save(img, "preview_digital_clay_3d.png")
+
+
+def digital_minimal_3d():
+    """drawMinimal3DDigital (3D): thin #1F2430 digits with one LONG soft
+    shadow (0.085*s down-right, alpha 70, blurred) + one subtle grey
+    extrusion step. Sample 10:09."""
+    s = 512
+    img = canvas(s, s)
+    f = font(s * 0.40, bold=False)
+    shadow_len = s * 0.085
+    for text, y in (("10", s * 0.44), ("09", s * 0.86)):
+        layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        ld = ImageDraw.Draw(layer)
+        ld.text((s / 2 + shadow_len, y + shadow_len), text, font=f,
+                fill=(0, 0, 0, 70), anchor="ms")
+        layer = layer.filter(ImageFilter.GaussianBlur(s * 0.014))
+        img.alpha_composite(layer)
+        d = ImageDraw.Draw(img)
+        d.text((s / 2 + s * 0.006, y + s * 0.006), text, font=f,
+               fill=(0x6E, 0x73, 0x7B, 255), anchor="ms")
+        d.text((s / 2, y), text, font=f, fill=(0x1F, 0x24, 0x30, 255), anchor="ms")
+    save(img, "preview_digital_minimal_3d.png")
+
+
+def ram_memory():
+    """RamMemoryWidget: same widget_storage layout as Storage — "RAM"
+    label, 3D donut ring with the used % in the centre ("RAM used"),
+    used/free lines. Sample: 8.0 GB total, 3.0 GB free -> 5.0 GB used,
+    62% (accent ring; red past 90%)."""
+    img = canvas(512, 512)
+    d = ImageDraw.Draw(img)
+    storage_icon(d, 196, 36, 40)
+    text_c(d, 244, 56, "RAM", font(22), INK2, anchor="lm")
+    donut3d(d, 256, 240, 140, 0.62, ACCENT, "62%", "RAM used")
+    text_c(d, 256, 428, "5.0 GB used", font(52, bold=True), INK)
+    text_c(d, 256, 472, "of 8.0 GB \u00b7 3.0 GB free", font(42), INK2)
+    save(img, "preview_ram_memory.png")
+
+
+def network_speed():
+    """NetworkSpeedWidget layout: "NETWORK SPEED" header, down/up rows
+    (accent arrows, 18sp bold values), hint line. Sample values are a
+    1-minute average; tap re-samples."""
+    img = canvas(512, 512)
+    d = ImageDraw.Draw(img)
+    text_c(d, 256, 56, "NETWORK SPEED", font(22), INK2)
+
+    def arrow(cx, cy, s, up):
+        # Shaft + V head, drawn with lines (the layout shows a real
+        # down/up arrow TextView; NotoSans has no such glyph).
+        w = 5
+        if up:
+            line(d, cx, cy + s / 2, cx, cy - s / 2, ACCENT, w)
+            line(d, cx, cy - s / 2, cx - s * 0.32, cy - s * 0.08, ACCENT, w)
+            line(d, cx, cy - s / 2, cx + s * 0.32, cy - s * 0.08, ACCENT, w)
+        else:
+            line(d, cx, cy - s / 2, cx, cy + s / 2, ACCENT, w)
+            line(d, cx, cy + s / 2, cx - s * 0.32, cy + s * 0.08, ACCENT, w)
+            line(d, cx, cy + s / 2, cx + s * 0.32, cy + s * 0.08, ACCENT, w)
+
+    arrow(116, 152, 36, up=False)
+    text_c(d, 150, 152, "Download", font(24), INK2, anchor="lm")
+    text_c(d, 416, 152, "1.2 MB/s", font(30, bold=True), INK, anchor="rm")
+    arrow(116, 262, 36, up=True)
+    text_c(d, 150, 262, "Upload", font(24), INK2, anchor="lm")
+    text_c(d, 416, 262, "340 KB/s", font(30, bold=True), INK, anchor="rm")
+    text_c(d, 256, 380, "avg over the last minute \u00b7 tap to refresh",
+           font(22), (0x88, 0x88, 0x88, 255))
+    save(img, "preview_network_speed.png")
+
+
+def data_usage():
+    """DataUsageWidget layout: "DATA TODAY" header, big total (30sp
+    bold), Mobile / Wi-Fi rows. Sample: 1.8 GB today (1.2 mobile +
+    0.6 Wi-Fi) since midnight."""
+    img = canvas(512, 512)
+    d = ImageDraw.Draw(img)
+    text_c(d, 256, 56, "DATA TODAY", font(22), INK2)
+    text_c(d, 256, 150, "1.8 GB", font(90, bold=True), INK)
+    text_c(d, 256, 220, "used today", font(26), INK2)
+    text_c(d, 96, 310, "Mobile", font(26), INK2, anchor="lm")
+    text_c(d, 416, 310, "1.2 GB", font(30, bold=True), INK, anchor="rm")
+    text_c(d, 96, 370, "Wi-Fi", font(26), INK2, anchor="lm")
+    text_c(d, 416, 370, "0.6 GB", font(30, bold=True), INK, anchor="rm")
+    save(img, "preview_data_usage.png")
+
+
+def volume_control():
+    """VolumeControlWidget layout: "VOLUME" header with speaker icon,
+    big % value, track + accent bar, - / + 3D buttons. Sample 60%."""
+    img = canvas(512, 512)
+    d = ImageDraw.Draw(img)
+    speaker_glyph(d, 200, 56, 40)
+    text_c(d, 236, 56, "VOLUME", font(22), INK2, anchor="lm")
+    text_c(d, 256, 170, "60%", font(84, bold=True), INK)
+    d.rounded_rectangle([96, 260, 416, 274], radius=7, fill=(0, 0, 0, 34))
+    d.rounded_rectangle([96, 260, 96 + 320 * 0.6, 274], radius=7, fill=ACCENT)
+    # ASCII "-" here: the layout uses U+2212, which Android renders
+    # fine but NotoSans lacks (tofu box in the preview).
+    button3d(d, 96, 330, 120, 64, "-")
+    button3d(d, 296, 330, 120, 64, "+", accent=True)
+    text_c(d, 256, 450, "media volume \u00b7 tap body for system panel",
+           font(22), (0x88, 0x88, 0x88, 255))
+    save(img, "preview_volume_control.png")
+
+
+def sketch_checklist():
+    """SketchChecklistWidget layout: sketch paper root, "SKETCH LIST"
+    header + 1/3 count, progress bar, 3 rows with sketch boxes
+    (1 checked) and a doodle underline. Same items as Checklist."""
+    img = canvas(512, 512)
+    d = ImageDraw.Draw(img)
+    sketch_paper(img, d, 20, 20, 492, 492)
+    text_c(d, 52, 52, "SKETCH LIST", font(22), INK2, anchor="lm")
+    text_c(d, 460, 52, "1/3", font(24, bold=True), ACCENT, anchor="rm")
+    d.rounded_rectangle([52, 84, 460, 96], radius=6, fill=(0, 0, 0, 34))
+    d.rounded_rectangle([52, 84, 52 + 408 / 3, 96], radius=6, fill=ACCENT)
+    sketch_underline(img, d, 52, 122, 160)
+    rows = [("Doodh lena", True), ("Call back karna", False), ("Workout", False)]
+    y = 156
+    for label, checked in rows:
+        sketch_box(d, 52, y + 6, 40, checked=checked)
+        fill = (0x88, 0x88, 0x88, 255) if checked else INK
+        text_c(d, 112, y + 26, label, font(30), fill, anchor="lm")
+        y += 96
+    save(img, "preview_sketch_checklist.png")
+
+
 def main():
     line_clock()
     date_day()
@@ -1449,7 +1907,19 @@ def main():
     moon_phase()
     photo_frame()
     daily_quote()
-    print("done: 60 previews")
+    sketch_drawables()
+    digital_3d_block()
+    digital_neon_3d()
+    digital_glass_3d()
+    digital_metal_3d()
+    digital_clay_3d()
+    digital_minimal_3d()
+    ram_memory()
+    network_speed()
+    data_usage()
+    volume_control()
+    sketch_checklist()
+    print("done: 71 previews")
 
 
 if __name__ == "__main__":

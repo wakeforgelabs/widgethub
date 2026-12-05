@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Geocoder
 import android.location.LocationManager
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -750,6 +751,71 @@ fun DetailScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                             modifier = Modifier.padding(top = 12.dp),
+                        )
+                    }
+                }
+            }
+
+            // Lock Screen (v1.5): Android 16 QPR1+ lets users add widgets
+            // to the lock screen, like the phone's own widgets. All 100
+            // widgets declare widgetCategory home_screen|keyguard, so the
+            // system lock-screen picker offers them. Android gives apps NO
+            // direct "pin to lock screen" API (requestPinAppWidget is
+            // home-screen only), so this card shows the real system steps
+            // instead of a fake button that pretends to add it.
+            Text(
+                "Lock Screen",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    // 36 = Android 16 (API 36). Build.VERSION_CODES.BAKLAVA
+                    // needs compileSdk 36; this project compiles against
+                    // 35, so the literal is used. QPR1 is also API 36, so
+                    // the note below names the update explicitly.
+                    if (Build.VERSION.SDK_INT >= 36) {
+                        Text(
+                            "Add to Lock Screen",
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            "1. Long-press your lock screen\n" +
+                                "2. Tap Customize\n" +
+                                "3. Tap Widgets and pick \"${widget.name}\" from WidgetHub",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                        Text(
+                            "Needs Android 16 with the QPR1 update or newer. " +
+                                "Android does not give apps a direct button " +
+                                "for the lock screen — widgets are added from " +
+                                "the lock screen itself, just like the phone's " +
+                                "own widgets.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                            modifier = Modifier.padding(top = 12.dp),
+                        )
+                    } else {
+                        Text(
+                            "Not supported on this phone",
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            "Lock screen widgets need Android 16 (QPR1 " +
+                                "update) or newer. This phone runs an older " +
+                                "Android version, so this widget can only be " +
+                                "added to the home screen.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                            modifier = Modifier.padding(top = 8.dp),
                         )
                     }
                 }

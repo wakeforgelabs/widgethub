@@ -4,7 +4,7 @@
     android:minHeight="110dp"
     android:targetCellWidth="2"
     android:targetCellHeight="2"
-    android:updatePeriodMillis="0"
+    android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_analog_scalloped_dark"
     android:previewImage="@drawable/preview_clock_analog_scalloped_dark"
     android:resizeMode="horizontal|vertical"

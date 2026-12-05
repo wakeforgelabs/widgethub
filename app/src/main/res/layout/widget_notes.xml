@@ -33,7 +33,18 @@
             android:textSize="12sp" />
     </LinearLayout>
 
+    <!-- Doodle underline under the title — Sketch style only. -->
+    <ImageView
+        android:id="@+id/notes_doodle"
+        android:layout_width="64dp"
+        android:layout_height="6dp"
+        android:layout_marginTop="2dp"
+        android:contentDescription="@null"
+        android:src="@drawable/ic_sketch_underline"
+        android:visibility="gone" />
+
     <LinearLayout
+        android:id="@+id/notes_card"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"

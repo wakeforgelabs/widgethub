@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Wide digital clock 4x2 (Glass 3D Digital) — transparent root,
+     ONE full-size ImageView; the glass panel + digits are drawn on a
+     transparent bitmap in WidgetUtils.drawGlass3DDigital so the
+     wallpaper shows through around the panel. No TextViews. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/transparent">
+
+    <ImageView
+        android:id="@+id/clock_face"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="Glass 3D Digital clock"
+        android:scaleType="fitCenter" />
+
+</FrameLayout>

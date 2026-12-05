@@ -1,0 +1,43 @@
+package com.widgethub.app.widgets
+
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.Context
+import android.widget.RemoteViews
+import com.widgethub.app.R
+import com.widgethub.app.WidgetUpdateScheduler
+
+/**
+ * AOD 7. Moon Ring — 2×2. Always On Display style: pure black card, thin
+ * white outer ring with 12 tick marks (a date dial), the real moon in the
+ * centre (same lunar-cycle math as MoonPhaseWidget), phase name +
+ * illumination below. Updates every minute via the shared tick.
+ */
+class AodMoonRingWidget : AppWidgetProvider() {
+
+    override fun onUpdate(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray,
+    ) {
+        refresh(context)
+    }
+
+    override fun onEnabled(context: Context) {
+        WidgetUpdateScheduler.startClockTicks(context)
+        refresh(context)
+    }
+
+    companion object {
+        fun refresh(context: Context) {
+            val views = RemoteViews(context.packageName, R.layout.widget_aod_square)
+            val bitmap = WidgetUtils.drawAodMoonRing(512)
+            views.setImageViewBitmap(R.id.clock_face, bitmap)
+            views.setOnClickPendingIntent(
+                R.id.widget_root,
+                WidgetUtils.openAppPendingIntent(context),
+            )
+            WidgetUtils.updateAll(context, AodMoonRingWidget::class.java, views)
+        }
+    }
+}

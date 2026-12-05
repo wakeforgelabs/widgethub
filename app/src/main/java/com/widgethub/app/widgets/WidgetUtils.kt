@@ -146,6 +146,12 @@ object WidgetUtils {
         DigitalMetal3DWidget.refresh(context)
         DigitalClay3DWidget.refresh(context)
         DigitalMinimal3DWidget.refresh(context)
+        DigitalAurora3DWidget.refresh(context)
+        DigitalGold3DWidget.refresh(context)
+        DigitalOutlineNeon3DWidget.refresh(context)
+        DigitalWood3DWidget.refresh(context)
+        AnalogRoman3DWidget.refresh(context)
+        AnalogSunset3DWidget.refresh(context)
         RamMemoryWidget.refresh(context)
         NetworkSpeedWidget.refresh(context)
         DataUsageWidget.refresh(context)
@@ -160,6 +166,12 @@ object WidgetUtils {
         NothingClipboardWidget.refresh(context)
         NothingCountdownWidget.refresh(context)
         NothingFidgetWidget.refresh(context)
+        NothingRedDotClockWidget.refresh(context)
+        NothingRedOutlineDateWidget.refresh(context)
+        NothingRedAnalogWidget.refresh(context)
+        NothingRedBatteryWidget.refresh(context)
+        NothingRedStepsWidget.refresh(context)
+        NothingRedWeatherWidget.refresh(context)
         WeatherWidget.refresh(context)
         WindCompassWidget.refresh(context)
         CountdownWidget.refresh(context)
@@ -191,6 +203,23 @@ object WidgetUtils {
         MoonPhaseWidget.refresh(context)
         PhotoFrameWidget.refresh(context)
         DailyQuoteWidget.refresh(context)
+        AodDigitalClockWidget.refresh(context)
+        AodAnalogClockWidget.refresh(context)
+        AodDateClockWidget.refresh(context)
+        AodMusicWidget.refresh(context)
+        AodBatteryWidget.refresh(context)
+        AodNotesWidget.refresh(context)
+        AodMoonRingWidget.refresh(context)
+        AodBlobAnalogWidget.refresh(context)
+        AodBoldCondensedDateWidget.refresh(context)
+        AodPlayfulHanddrawnWidget.refresh(context)
+        AodSerifStackedWidget.refresh(context)
+        AodChunkyNumeralsWidget.refresh(context)
+        AodBinaryClockWidget.refresh(context)
+        AodWordClockWidget.refresh(context)
+        AodEdgeClockWidget.refresh(context)
+        SunriseSunsetWidget.refresh(context)
+        MoonPhaseProWidget.refresh(context)
     }
 
     /** Text colour for a widget: dark ink, so it reads on any wallpaper. */
@@ -365,6 +394,28 @@ private fun faceNumbers(
 ) {
     val textPaint = numberPaint(color, textSize)
     val positions = listOf("12" to 0.0, "3" to 90.0, "6" to 180.0, "9" to 270.0)
+    for ((label, deg) in positions) {
+        val a = Math.toRadians(deg)
+        canvas.drawText(
+            label,
+            (cx + radius * sin(a)).toFloat(),
+            (cy - radius * cos(a)).toFloat() + textSize * 0.35f,
+            textPaint,
+        )
+    }
+}
+
+/** Draw "XII", "III", "VI", "IX" around a face at the given radius. */
+private fun faceRomanNumerals(
+    canvas: Canvas,
+    cx: Float,
+    cy: Float,
+    radius: Float,
+    textSize: Float,
+    color: Int,
+) {
+    val textPaint = numberPaint(color, textSize)
+    val positions = listOf("XII" to 0.0, "III" to 90.0, "VI" to 180.0, "IX" to 270.0)
     for ((label, deg) in positions) {
         val a = Math.toRadians(deg)
         canvas.drawText(
@@ -583,6 +634,121 @@ fun drawAnalogScallopedMint(
     // Small ring dot at 6 o'clock.
     canvas.drawCircle(cx, cy + radius * 0.72f, sizePx * 0.03f, paint(Color.WHITE, 0f, Paint.Style.FILL))
     canvas.drawCircle(cx, cy + radius * 0.72f, sizePx * 0.03f, paint(mint, thin * 0.9f, Paint.Style.STROKE))
+    return bitmap
+}
+
+/** Roman 3D Analog: ivory face, gold ring, dark-brown Roman numerals
+ *  (XII / III / VI / IX) with gold tick marks at the other hours, dark
+ *  hands with 3D shadows and a gold second hand. */
+fun drawAnalogRoman3D(
+    context: Context,
+    sizePx: Int,
+    style: String = WidgetHubPrefs.STYLE_3D,
+): Bitmap {
+    val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val cx = sizePx / 2f
+    val cy = sizePx / 2f
+    val radius = sizePx * 0.44f
+    val thin = sizePx * 0.012f
+    val ivory = Color.parseColor("#F7F1E3")
+    val brown = Color.parseColor("#3B2F1E")
+    val gold = Color.parseColor("#C9A227")
+    val is3d = style == WidgetHubPrefs.STYLE_3D
+    val isMinimal = style == WidgetHubPrefs.STYLE_MINIMAL
+    if (is3d) {
+        val faceShadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(70, 0, 0, 0)
+            maskFilter = BlurMaskFilter(sizePx * 0.01f, BlurMaskFilter.Blur.NORMAL)
+        }
+        canvas.drawCircle(cx + sizePx * 0.012f, cy + sizePx * 0.016f, radius, faceShadow)
+    }
+    canvas.drawCircle(cx, cy, radius, paint(ivory, 0f, Paint.Style.FILL))
+    canvas.drawCircle(cx, cy, radius, paint(gold, thin * 2.0f, Paint.Style.STROKE))
+    canvas.drawCircle(cx, cy, radius - thin * 3.0f, paint(Color.parseColor("#E5D9B8"), thin, Paint.Style.STROKE))
+    faceRomanNumerals(canvas, cx, cy, radius * 0.68f, sizePx * 0.115f, brown)
+    // Gold tick marks at the other 8 hour positions.
+    for (i in 0 until 12) {
+        if (i % 3 == 0) continue
+        val angle = Math.toRadians((i * 30).toDouble())
+        val r1 = radius - sizePx * 0.055f
+        val r2 = radius - sizePx * 0.015f
+        canvas.drawLine(
+            (cx + r1 * sin(angle)).toFloat(), (cy - r1 * cos(angle)).toFloat(),
+            (cx + r2 * sin(angle)).toFloat(), (cy - r2 * cos(angle)).toFloat(),
+            paint(gold, thin * 1.4f, Paint.Style.STROKE),
+        )
+    }
+    analogHands(
+        canvas, cx, cy, radius, brown, brown,
+        if (isMinimal) null else gold,
+        if (isMinimal) thin * 2.0f else thin * 2.6f,
+        if (isMinimal) thin * 1.6f else thin * 2.0f, thin * 1.1f,
+        shadow = is3d,
+    )
+    canvas.drawCircle(cx, cy, thin * 1.6f, paint(gold, 0f, Paint.Style.FILL))
+    return bitmap
+}
+
+/** Sunset 3D Analog: warm gradient face (amber over rose over dusk
+ *  violet), white tick marks and hands with 3D shadows, gold second
+ *  hand. The gradient is the design — no other analog has one. */
+fun drawAnalogSunset3D(
+    context: Context,
+    sizePx: Int,
+    style: String = WidgetHubPrefs.STYLE_3D,
+): Bitmap {
+    val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val cx = sizePx / 2f
+    val cy = sizePx / 2f
+    val radius = sizePx * 0.44f
+    val thin = sizePx * 0.012f
+    val gold = Color.parseColor("#FFD166")
+    val is3d = style == WidgetHubPrefs.STYLE_3D
+    val isMinimal = style == WidgetHubPrefs.STYLE_MINIMAL
+    if (is3d) {
+        val faceShadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(70, 0, 0, 0)
+            maskFilter = BlurMaskFilter(sizePx * 0.01f, BlurMaskFilter.Blur.NORMAL)
+        }
+        canvas.drawCircle(cx + sizePx * 0.012f, cy + sizePx * 0.016f, radius, faceShadow)
+    }
+    val facePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = LinearGradient(
+            0f, cy - radius, 0f, cy + radius,
+            intArrayOf(
+                Color.parseColor("#FFB347"),
+                Color.parseColor("#FF6B6B"),
+                Color.parseColor("#7B2D8B"),
+            ),
+            floatArrayOf(0f, 0.55f, 1f),
+            Shader.TileMode.CLAMP,
+        )
+    }
+    canvas.drawCircle(cx, cy, radius, facePaint)
+    canvas.drawCircle(cx, cy, radius, paint(Color.argb(120, 255, 255, 255), thin * 1.2f, Paint.Style.STROKE))
+    // White tick marks at all 12 hour positions.
+    for (i in 0 until 12) {
+        val angle = Math.toRadians((i * 30).toDouble())
+        val long = i % 3 == 0
+        val r1 = radius - if (long) sizePx * 0.055f else sizePx * 0.035f
+        val r2 = radius - sizePx * 0.008f
+        canvas.drawLine(
+            (cx + r1 * sin(angle)).toFloat(), (cy - r1 * cos(angle)).toFloat(),
+            (cx + r2 * sin(angle)).toFloat(), (cy - r2 * cos(angle)).toFloat(),
+            paint(Color.WHITE, if (long) thin * 1.8f else thin * 1.2f, Paint.Style.STROKE),
+        )
+    }
+    analogHands(
+        canvas, cx, cy, radius, Color.WHITE, Color.WHITE,
+        if (isMinimal) null else gold,
+        if (isMinimal) thin * 2.0f else thin * 2.6f,
+        if (isMinimal) thin * 1.6f else thin * 2.0f, thin * 1.1f,
+        shadow = is3d,
+    )
+    canvas.drawCircle(cx, cy, thin * 1.6f, paint(Color.WHITE, 0f, Paint.Style.FILL))
+    canvas.drawCircle(cx, cy, thin * 1.6f, paint(gold, thin * 0.8f, Paint.Style.STROKE))
     return bitmap
 }
 
@@ -1419,6 +1585,248 @@ fun drawPixelOutlineDigital(
     }
 
     /**
+     * Aurora 3D Digital — digits with a horizontal aurora gradient
+     * (cyan over violet over pink) on the face, deep-violet extrusion
+     * and a soft shadow. Simple keeps the gradient flat; Minimal is a
+     * thin single-colour violet.
+     */
+    fun drawAurora3DDigital(sizePx: Int, style: String = WidgetHubPrefs.STYLE_3D): Bitmap {
+        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val now = Calendar.getInstance()
+        val hour = "%02d".format(now.get(Calendar.HOUR_OF_DAY))
+        val minute = "%02d".format(now.get(Calendar.MINUTE))
+        val cx = sizePx / 2f
+        val hourY = sizePx * 0.44f
+        val minuteY = sizePx * 0.86f
+        val is3d = style == WidgetHubPrefs.STYLE_3D
+        val isMinimal = style == WidgetHubPrefs.STYLE_MINIMAL
+        val textSize = when {
+            isMinimal -> sizePx * 0.34f
+            style == WidgetHubPrefs.STYLE_SIMPLE -> sizePx * 0.38f
+            else -> sizePx * 0.40f
+        }
+        val basePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#7C5CFF")
+            this.textSize = textSize
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        for ((text, y) in listOf(hour to hourY, minute to minuteY)) {
+            if (is3d) {
+                drawExtrudedText(canvas, text, cx, y, basePaint, sizePx, layers = 4)
+            } else if (style == WidgetHubPrefs.STYLE_SIMPLE) {
+                canvas.drawText(text, cx, y, basePaint)
+            } else {
+                val thinPaint = Paint(basePaint).apply {
+                    color = Color.parseColor("#8B7CF6")
+                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+                }
+                canvas.drawText(text, cx, y, thinPaint)
+                continue
+            }
+            // Aurora face: horizontal cyan-violet-pink gradient over the
+            // extruded (or flat) digits, so the top face shimmers.
+            val halfW = basePaint.measureText(text) / 2f
+            val auroraPaint = Paint(basePaint).apply {
+                shader = LinearGradient(
+                    cx - halfW, 0f, cx + halfW, 0f,
+                    intArrayOf(
+                        Color.parseColor("#22D3EE"),
+                        Color.parseColor("#8B5CF6"),
+                        Color.parseColor("#F472B6"),
+                    ),
+                    floatArrayOf(0f, 0.5f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
+            }
+            canvas.drawText(text, cx, y, auroraPaint)
+        }
+        return bitmap
+    }
+
+    /**
+     * Gold 3D Digital — gold digits: a light-to-deep gold gradient face,
+     * dark-gold extrusion behind, soft shadow. Distinct from Metal (which
+     * is silver). Simple keeps the gradient flat; Minimal is thin dark gold.
+     */
+    fun drawGold3DDigital(sizePx: Int, style: String = WidgetHubPrefs.STYLE_3D): Bitmap {
+        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val now = Calendar.getInstance()
+        val hour = "%02d".format(now.get(Calendar.HOUR_OF_DAY))
+        val minute = "%02d".format(now.get(Calendar.MINUTE))
+        val cx = sizePx / 2f
+        val hourY = sizePx * 0.44f
+        val minuteY = sizePx * 0.86f
+        val is3d = style == WidgetHubPrefs.STYLE_3D
+        val isMinimal = style == WidgetHubPrefs.STYLE_MINIMAL
+        val textSize = when {
+            isMinimal -> sizePx * 0.34f
+            style == WidgetHubPrefs.STYLE_SIMPLE -> sizePx * 0.38f
+            else -> sizePx * 0.40f
+        }
+        val basePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#C9970D")
+            this.textSize = textSize
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        for ((text, y) in listOf(hour to hourY, minute to minuteY)) {
+            if (is3d) {
+                drawExtrudedText(canvas, text, cx, y, basePaint, sizePx, layers = 4)
+            } else if (style == WidgetHubPrefs.STYLE_SIMPLE) {
+                canvas.drawText(text, cx, y, basePaint)
+            } else {
+                val thinPaint = Paint(basePaint).apply {
+                    color = Color.parseColor("#8A6D1B")
+                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+                }
+                canvas.drawText(text, cx, y, thinPaint)
+                continue
+            }
+            // Gold face: pale-gold top fading to deep gold at the bottom.
+            val goldPaint = Paint(basePaint).apply {
+                shader = LinearGradient(
+                    0f, y - textSize, 0f, y,
+                    Color.parseColor("#F9E08A"), Color.parseColor("#B8860B"),
+                    Shader.TileMode.CLAMP,
+                )
+            }
+            canvas.drawText(text, cx, y, goldPaint)
+        }
+        return bitmap
+    }
+
+    /**
+     * Outline Neon 3D Digital — cyan neon OUTLINE digits (stroke, no
+     * fill): a blurred glow halo, darker-cyan extrusion layers, and a
+     * pale-cyan inner edge. Distinct from Neon (solid pink fill) and
+     * from Pixel Outline (accent outline, no glow, no extrusion).
+     */
+    fun drawOutlineNeon3DDigital(sizePx: Int, style: String = WidgetHubPrefs.STYLE_3D): Bitmap {
+        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val now = Calendar.getInstance()
+        val hour = "%02d".format(now.get(Calendar.HOUR_OF_DAY))
+        val minute = "%02d".format(now.get(Calendar.MINUTE))
+        val cx = sizePx / 2f
+        val hourY = sizePx * 0.44f
+        val minuteY = sizePx * 0.86f
+        val neon = Color.parseColor("#00E5FF")
+        val is3d = style == WidgetHubPrefs.STYLE_3D
+        val isMinimal = style == WidgetHubPrefs.STYLE_MINIMAL
+        val textSize = when {
+            isMinimal -> sizePx * 0.34f
+            style == WidgetHubPrefs.STYLE_SIMPLE -> sizePx * 0.38f
+            else -> sizePx * 0.40f
+        }
+        val outlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = neon
+            this.textSize = textSize
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+            this.style = Paint.Style.STROKE
+            strokeWidth = sizePx * 0.022f
+            strokeJoin = Paint.Join.ROUND
+        }
+        for ((text, y) in listOf(hour to hourY, minute to minuteY)) {
+            if (!isMinimal) {
+                // Glow halo: same outline glyphs, blurred, two passes.
+                for ((radius, alpha) in listOf(sizePx * 0.03f to 70, sizePx * 0.014f to 130)) {
+                    val glowPaint = Paint(outlinePaint).apply {
+                        color = Color.argb(alpha, Color.red(neon), Color.green(neon), Color.blue(neon))
+                        maskFilter = BlurMaskFilter(radius, BlurMaskFilter.Blur.NORMAL)
+                    }
+                    canvas.drawText(text, cx, y, glowPaint)
+                }
+            }
+            if (is3d) {
+                drawExtrudedText(canvas, text, cx, y, outlinePaint, sizePx, layers = 4, withShadow = false)
+            } else if (style == WidgetHubPrefs.STYLE_SIMPLE) {
+                canvas.drawText(text, cx, y, outlinePaint)
+            } else {
+                val thinPaint = Paint(outlinePaint).apply {
+                    color = Color.parseColor("#0891B2")
+                    strokeWidth = sizePx * 0.012f
+                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+                }
+                canvas.drawText(text, cx, y, thinPaint)
+            }
+            // Bright inner edge: thin pale-cyan stroke on top.
+            if (!isMinimal) {
+                val brightPaint = Paint(outlinePaint).apply {
+                    color = Color.argb(150, 165, 243, 252)
+                    strokeWidth = sizePx * 0.008f
+                }
+                canvas.drawText(text, cx, y - sizePx * 0.004f, brightPaint)
+            }
+        }
+        return bitmap
+    }
+
+    /**
+     * Wood 3D Digital — warm wood-tone digits: a light-to-deep wood
+     * gradient face, a darker wood edge, brown extrusion and a soft
+     * shadow. Distinct from Clay (peach, puffy) and Metal (silver).
+     * Simple keeps the gradient flat; Minimal is thin dark wood.
+     */
+    fun drawWood3DDigital(sizePx: Int, style: String = WidgetHubPrefs.STYLE_3D): Bitmap {
+        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val now = Calendar.getInstance()
+        val hour = "%02d".format(now.get(Calendar.HOUR_OF_DAY))
+        val minute = "%02d".format(now.get(Calendar.MINUTE))
+        val cx = sizePx / 2f
+        val hourY = sizePx * 0.44f
+        val minuteY = sizePx * 0.86f
+        val is3d = style == WidgetHubPrefs.STYLE_3D
+        val isMinimal = style == WidgetHubPrefs.STYLE_MINIMAL
+        val textSize = when {
+            isMinimal -> sizePx * 0.34f
+            style == WidgetHubPrefs.STYLE_SIMPLE -> sizePx * 0.38f
+            else -> sizePx * 0.40f
+        }
+        val basePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#8B5A2B")
+            this.textSize = textSize
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        for ((text, y) in listOf(hour to hourY, minute to minuteY)) {
+            if (is3d) {
+                drawExtrudedText(canvas, text, cx, y, basePaint, sizePx, layers = 4)
+            } else if (style == WidgetHubPrefs.STYLE_SIMPLE) {
+                canvas.drawText(text, cx, y, basePaint)
+            } else {
+                val thinPaint = Paint(basePaint).apply {
+                    color = Color.parseColor("#6B4423")
+                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+                }
+                canvas.drawText(text, cx, y, thinPaint)
+                continue
+            }
+            // Dark wood edge behind the gradient face.
+            val edgePaint = Paint(basePaint).apply {
+                color = Color.parseColor("#5D3A17")
+                this.style = Paint.Style.STROKE
+                strokeWidth = sizePx * 0.02f
+                strokeJoin = Paint.Join.ROUND
+            }
+            canvas.drawText(text, cx, y, edgePaint)
+            val woodPaint = Paint(basePaint).apply {
+                shader = LinearGradient(
+                    0f, y - textSize, 0f, y,
+                    Color.parseColor("#D9A066"), Color.parseColor("#7A4A21"),
+                    Shader.TileMode.CLAMP,
+                )
+            }
+            canvas.drawText(text, cx, y, woodPaint)
+        }
+        return bitmap
+    }
+
+    /**
      * Bitmap size for a Nothing widget from the launcher's real widget
      * options (minWidth/minHeight in dp) — so the black face fills the
      * widget exactly instead of letterboxing (the v1.1 Nothing Music bug:
@@ -2153,6 +2561,7 @@ fun drawPixelOutlineDigital(
         BannerMusicWidget.refresh(context)
         VinylMusicWidget.refresh(context)
         NothingMusicWidget.refresh(context)
+        AodMusicWidget.refresh(context)
     }
 
     /** Accent placeholder banner shown when a song has no embedded art:
@@ -2297,6 +2706,823 @@ fun drawPixelOutlineDigital(
         canvas.drawCircle(
             cx, cy, radius,
             paint(Color.parseColor("#CFC8B4"), sizePx * 0.008f, Paint.Style.STROKE),
+        )
+        return bitmap
+    }
+
+    // ------------------------------------------------------------------ AOD (v1.4)
+    // Always On Display style (Jeetu's reference image 1000193981_3_4rlu.jpg):
+    // pure BLACK background (AMOLED-friendly), thin white lines and text,
+    // red only as a small accent (second hand, progress fill). KEY
+    // DIFFERENCE from every other widget: these bitmaps are FILLED BLACK
+    // first — never transparent — so the preview PNG and the widget added
+    // to the home screen are the same black card. AOD widgets have one
+    // fixed minimal style; the 3D/Simple/Minimal style setting does not
+    // apply to them.
+    fun aodBlack(): Int = Color.BLACK
+    fun aodWhite(): Int = Color.WHITE
+    fun aodGrey(): Int = Color.parseColor("#AAAAAA")
+    fun aodRed(): Int = Color.parseColor("#E53935")
+
+    /** Blank AOD canvas: a fully opaque pure-black bitmap. */
+    private fun aodCanvas(widthPx: Int, heightPx: Int): Bitmap {
+        val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        Canvas(bitmap).drawColor(Color.BLACK)
+        return bitmap
+    }
+
+    /** Thin (light-weight) white text paint — the AOD look is thin, not bold. */
+    private fun aodTextPaint(color: Int, textSize: Float): Paint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color
+            this.textSize = textSize
+            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+            textAlign = Paint.Align.CENTER
+        }
+
+    /** AOD 1. Digital Clock — 4x2. Big thin white digits "10:09" on one
+     *  line, small grey-white date line underneath. Live time + date. */
+    fun drawAodDigital(widthPx: Int, heightPx: Int): Bitmap {
+        val bitmap = aodCanvas(widthPx, heightPx)
+        val canvas = Canvas(bitmap)
+        val now = Calendar.getInstance()
+        val time = "%02d:%02d".format(
+            now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE),
+        )
+        val date = java.text.SimpleDateFormat(
+            "EEEE, d MMMM", java.util.Locale.getDefault(),
+        ).format(now.time)
+        val timePaint = aodTextPaint(Color.WHITE, heightPx * 0.52f)
+        canvas.drawText(time, widthPx / 2f, heightPx * 0.56f, timePaint)
+        val datePaint = aodTextPaint(aodGrey(), heightPx * 0.11f)
+        canvas.drawText(date, widthPx / 2f, heightPx * 0.70f, datePaint)
+        return bitmap
+    }
+
+    /** AOD 2. Analog Clock — 2x2. Black face, thin white ring, thin white
+     *  12/3/6/9 + tick marks, white hour/minute hands, RED second hand. */
+    fun drawAodAnalog(sizePx: Int): Bitmap {
+        val bitmap = aodCanvas(sizePx, sizePx)
+        val canvas = Canvas(bitmap)
+        val cx = sizePx / 2f
+        val cy = sizePx / 2f
+        val radius = sizePx * 0.44f
+        val thin = sizePx * 0.012f
+        canvas.drawCircle(cx, cy, radius, paint(Color.WHITE, thin * 1.2f, Paint.Style.STROKE))
+        for (i in 0 until 12) {
+            val angle = Math.toRadians((i * 30).toDouble())
+            val long = i % 3 == 0
+            val r1 = radius - if (long) sizePx * 0.055f else sizePx * 0.035f
+            val r2 = radius - sizePx * 0.008f
+            canvas.drawLine(
+                (cx + r1 * sin(angle)).toFloat(), (cy - r1 * cos(angle)).toFloat(),
+                (cx + r2 * sin(angle)).toFloat(), (cy - r2 * cos(angle)).toFloat(),
+                paint(Color.WHITE, if (long) thin * 1.4f else thin, Paint.Style.STROKE),
+            )
+        }
+        // Thin (light-weight) 12 / 3 / 6 / 9 — not bold like the other analogs.
+        val numPaint = aodTextPaint(Color.WHITE, sizePx * 0.14f)
+        val positions = listOf("12" to 0.0, "3" to 90.0, "6" to 180.0, "9" to 270.0)
+        for ((label, deg) in positions) {
+            val a = Math.toRadians(deg)
+            canvas.drawText(
+                label,
+                (cx + radius * 0.70f * sin(a)).toFloat(),
+                (cy - radius * 0.70f * cos(a)).toFloat() + sizePx * 0.14f * 0.35f,
+                numPaint,
+            )
+        }
+        analogHands(
+            canvas, cx, cy, radius, Color.WHITE, Color.WHITE, aodRed(),
+            thin * 2.0f, thin * 1.5f, thin * 0.9f,
+        )
+        canvas.drawCircle(cx, cy, thin * 1.6f, paint(Color.WHITE, 0f, Paint.Style.FILL))
+        return bitmap
+    }
+
+    /** AOD 3. Date Clock — 4x2. Big thin white OUTLINE digits "05:00"
+     *  (stroke only, like the reference), date line underneath. */
+    fun drawAodDate(widthPx: Int, heightPx: Int): Bitmap {
+        val bitmap = aodCanvas(widthPx, heightPx)
+        val canvas = Canvas(bitmap)
+        val now = Calendar.getInstance()
+        val time = "%02d:%02d".format(
+            now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE),
+        )
+        val date = java.text.SimpleDateFormat(
+            "EEEE, d MMMM", java.util.Locale.getDefault(),
+        ).format(now.time)
+        val outlinePaint = aodTextPaint(Color.WHITE, heightPx * 0.52f).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = heightPx * 0.028f
+            strokeJoin = Paint.Join.ROUND
+        }
+        canvas.drawText(time, widthPx / 2f, heightPx * 0.56f, outlinePaint)
+        val datePaint = aodTextPaint(aodGrey(), heightPx * 0.11f)
+        canvas.drawText(date, widthPx / 2f, heightPx * 0.70f, datePaint)
+        return bitmap
+    }
+
+    /** AOD 4. Music progress strip — 4x1 widget's thin bar: dark-grey
+     *  track, RED fill for [progress] (0..100). External sessions report
+     *  no position yet, so progress stays 0 until the service reports one. */
+    fun drawAodMusicProgress(widthPx: Int, heightPx: Int, progress: Int): Bitmap {
+        val bitmap = aodCanvas(widthPx, heightPx)
+        val canvas = Canvas(bitmap)
+        val cy = heightPx / 2f
+        val trackH = heightPx * 0.28f
+        canvas.drawRect(
+            0f, cy - trackH / 2f, widthPx.toFloat(), cy + trackH / 2f,
+            paint(Color.parseColor("#333333"), 0f, Paint.Style.FILL),
+        )
+        val fillW = widthPx * (progress.coerceIn(0, 100) / 100f)
+        if (fillW > 0f) {
+            canvas.drawRect(
+                0f, cy - trackH / 2f, fillW, cy + trackH / 2f,
+                paint(aodRed(), 0f, Paint.Style.FILL),
+            )
+        }
+        return bitmap
+    }
+
+    /** AOD 5. Battery — 2x2. Thin white ring track, RED progress arc,
+     *  white % in the centre, "battery" / "charging" underneath. */
+    fun drawAodBattery(sizePx: Int, percent: Int, charging: Boolean): Bitmap {
+        val bitmap = aodCanvas(sizePx, sizePx)
+        val canvas = Canvas(bitmap)
+        val cx = sizePx / 2f
+        val cy = sizePx * 0.46f
+        val radius = sizePx * 0.34f
+        val thin = sizePx * 0.012f
+        canvas.drawCircle(cx, cy, radius, paint(Color.parseColor("#333333"), thin * 1.6f, Paint.Style.STROKE))
+        if (percent > 0) {
+            val arc = RectF(cx - radius, cy - radius, cx + radius, cy + radius)
+            canvas.drawArc(
+                arc, -90f, 360f * (percent.coerceIn(0, 100) / 100f), false,
+                paint(aodRed(), thin * 1.6f, Paint.Style.STROKE),
+            )
+        }
+        val pctPaint = aodTextPaint(Color.WHITE, sizePx * 0.17f)
+        canvas.drawText(
+            if (percent >= 0) "$percent%" else "—",
+            cx, cy + sizePx * 0.17f * 0.35f, pctPaint,
+        )
+        val labelPaint = aodTextPaint(aodGrey(), sizePx * 0.07f)
+        canvas.drawText(
+            if (charging) "charging" else "battery",
+            cx, sizePx * 0.88f, labelPaint,
+        )
+        return bitmap
+    }
+
+    /** AOD 6. Notes — 2x2. Thin white hairline rounded frame, small
+     *  "NOTES" header, the first three saved notes in thin white text
+     *  (wrapped, bullet "• " prefix). Same notes + empty state as the
+     *  normal Notes widget; tap opens the same editor. */
+    fun drawAodNotes(widthPx: Int, heightPx: Int, notes: List<String>): Bitmap {
+        val bitmap = aodCanvas(widthPx, heightPx)
+        val canvas = Canvas(bitmap)
+        val pad = widthPx * 0.07f
+        val thin = widthPx * 0.006f
+        val frame = RectF(pad, pad, widthPx - pad, heightPx - pad)
+        canvas.drawRoundRect(
+            frame, widthPx * 0.04f, widthPx * 0.04f,
+            paint(Color.WHITE, thin * 1.6f, Paint.Style.STROKE),
+        )
+        val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = aodGrey()
+            textSize = heightPx * 0.055f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.LEFT
+        }
+        var y = pad + heightPx * 0.085f
+        canvas.drawText("NOTES", pad * 1.5f, y, headerPaint)
+        val notePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = heightPx * 0.062f
+            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+            textAlign = Paint.Align.LEFT
+        }
+        val allEmpty = notes.all { it.isBlank() }
+        val maxW = widthPx - pad * 3f
+        y += heightPx * 0.10f
+        for (i in 0 until 3) {
+            val raw = notes.getOrNull(i) ?: ""
+            val text = when {
+                raw.isNotBlank() -> "• $raw"
+                allEmpty && i == 0 -> "Tap to add notes"
+                else -> "—"
+            }
+            // Manual wrap: breakText keeps long notes inside the frame.
+            var rest = text
+            var lines = 0
+            while (rest.isNotEmpty() && lines < 2) {
+                val count = notePaint.breakText(rest, true, maxW, null).coerceAtLeast(1)
+                val line = rest.substring(0, count)
+                canvas.drawText(line, pad * 1.5f, y, notePaint)
+                y += heightPx * 0.085f
+                rest = rest.substring(count).trimStart()
+                lines++
+            }
+            y += heightPx * 0.02f
+            if (y > heightPx - pad * 1.5f) break
+        }
+        return bitmap
+    }
+
+    /** AOD 7. Moon Ring — 2x2. Thin white outer ring with 12 tick marks
+     *  (a date dial), the real moon in the centre (same lunar-cycle math
+     *  as drawMoon, shadow drawn in solid black so the bitmap stays fully
+     *  opaque), phase name + illumination below. */
+    fun drawAodMoonRing(sizePx: Int): Bitmap {
+        val bitmap = aodCanvas(sizePx, sizePx)
+        val canvas = Canvas(bitmap)
+        val cx = sizePx / 2f
+        val cy = sizePx * 0.44f
+        val radius = sizePx * 0.36f
+        val thin = sizePx * 0.012f
+        canvas.drawCircle(cx, cy, radius, paint(Color.WHITE, thin * 1.2f, Paint.Style.STROKE))
+        for (i in 0 until 12) {
+            val angle = Math.toRadians((i * 30).toDouble())
+            val long = i % 3 == 0
+            val r1 = radius - if (long) sizePx * 0.045f else sizePx * 0.03f
+            val r2 = radius - sizePx * 0.006f
+            canvas.drawLine(
+                (cx + r1 * sin(angle)).toFloat(), (cy - r1 * cos(angle)).toFloat(),
+                (cx + r2 * sin(angle)).toFloat(), (cy - r2 * cos(angle)).toFloat(),
+                paint(Color.WHITE, if (long) thin * 1.4f else thin, Paint.Style.STROKE),
+            )
+        }
+        val (name, illumination, age) = moonPhaseInfo()
+        val fraction = illumination / 100.0
+        val synodic = 29.530588853
+        val moonR = radius * 0.52f
+        canvas.drawCircle(cx, cy, moonR, paint(Color.parseColor("#EDE8D6"), 0f, Paint.Style.FILL))
+        // Dark side in solid black (not CLEAR — the AOD bitmap must stay
+        // fully opaque black, never transparent).
+        val t = (moonR * (2 * fraction - 1)).toFloat()
+        val shadowPaint = paint(Color.BLACK, 0f, Paint.Style.FILL)
+        if (age < synodic / 2) {
+            canvas.drawOval(RectF(cx - moonR, cy - moonR, cx - t, cy + moonR), shadowPaint)
+        } else {
+            canvas.drawOval(RectF(cx + t, cy - moonR, cx + moonR, cy + moonR), shadowPaint)
+        }
+        canvas.drawCircle(cx, cy, moonR, paint(Color.parseColor("#CFC8B4"), thin * 0.8f, Paint.Style.STROKE))
+        val namePaint = aodTextPaint(Color.WHITE, sizePx * 0.075f)
+        canvas.drawText(name, cx, sizePx * 0.86f, namePaint)
+        val illumPaint = aodTextPaint(aodGrey(), sizePx * 0.055f)
+        canvas.drawText("$illumination% lit tonight", cx, sizePx * 0.94f, illumPaint)
+        return bitmap
+    }
+
+    /** AOD 8. Blob Analog — 2x2. Dark navy scalloped blob (wavy circle,
+     *  like the reference), "Sat 05" white text on top, thick white hour
+     *  hand + light-grey minute hand, one small grey dot at 9 o'clock. */
+    fun drawAodBlobAnalog(sizePx: Int): Bitmap {
+        val bitmap = aodCanvas(sizePx, sizePx)
+        val canvas = Canvas(bitmap)
+        val cx = sizePx / 2f
+        val cy = sizePx / 2f
+        val radius = sizePx * 0.42f
+        val thin = sizePx * 0.012f
+        val blob = scallopedPath(cx, cy, radius, 7, sizePx * 0.045f)
+        canvas.drawPath(blob, paint(Color.parseColor("#1B1B28"), 0f, Paint.Style.FILL))
+        val now = Calendar.getInstance()
+        val day = java.text.SimpleDateFormat(
+            "EEE", java.util.Locale.getDefault(),
+        ).format(now.time).replaceFirstChar { it.uppercaseChar() }
+        val date = "%02d".format(now.get(Calendar.DAY_OF_MONTH))
+        val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = sizePx * 0.085f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.save()
+        canvas.rotate(-9f, cx, cy - radius * 0.52f)
+        canvas.drawText("$day $date", cx, cy - radius * 0.52f, labelPaint)
+        canvas.restore()
+        // Small grey dot at 9 o'clock.
+        canvas.drawCircle(
+            cx - radius * 0.72f, cy, sizePx * 0.028f,
+            paint(Color.parseColor("#9AA3B2"), 0f, Paint.Style.FILL),
+        )
+        analogHands(
+            canvas, cx, cy, radius, Color.WHITE, Color.parseColor("#C7CDD6"), null,
+            thin * 3.4f, thin * 3.4f, thin,
+        )
+        return bitmap
+    }
+
+    /** AOD 9. Bold Condensed Date — 2x2. Very large condensed bold digits
+     *  "10 08" (hour white, minute grey-blue), "SATURDAY" below, "12/5"
+     *  below that — all left-aligned, stacked. Condensed look via the
+     *  system sans-serif-condensed family + a horizontal squeeze. */
+    fun drawAodBoldCondensedDate(sizePx: Int): Bitmap {
+        val bitmap = aodCanvas(sizePx, sizePx)
+        val canvas = Canvas(bitmap)
+        val now = Calendar.getInstance()
+        val hour = "%02d".format(now.get(Calendar.HOUR_OF_DAY))
+        val minute = "%02d".format(now.get(Calendar.MINUTE))
+        val dayName = java.text.SimpleDateFormat(
+            "EEEE", java.util.Locale.getDefault(),
+        ).format(now.time).uppercase(java.util.Locale.getDefault())
+        val monthDay = "%d/%d".format(
+            now.get(Calendar.MONTH) + 1, now.get(Calendar.DAY_OF_MONTH),
+        )
+        val x = sizePx * 0.08f
+        fun condensed(color: Int, textSize: Float): Paint =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = color
+                this.textSize = textSize
+                typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+                textAlign = Paint.Align.LEFT
+                textScaleX = 0.72f
+            }
+        val timeSize = sizePx * 0.31f
+        val hourPaint = condensed(Color.WHITE, timeSize)
+        val minutePaint = condensed(Color.parseColor("#9FB3C0"), timeSize)
+        val hourW = hourPaint.measureText(hour)
+        val gap = sizePx * 0.03f
+        canvas.drawText(hour, x, sizePx * 0.34f, hourPaint)
+        canvas.drawText(minute, x + hourW + gap, sizePx * 0.34f, minutePaint)
+        val dayPaint = condensed(Color.WHITE, sizePx * 0.17f)
+        canvas.drawText(dayName, x, sizePx * 0.52f, dayPaint)
+        val datePaint = condensed(Color.WHITE, sizePx * 0.17f)
+        canvas.drawText(monthDay, x, sizePx * 0.70f, datePaint)
+        return bitmap
+    }
+
+    /** AOD 10. Playful Hand-Drawn — 4x2. Big cream digits "10:08" tilted
+     *  -6 degrees, "DECEMBER" top right, the date "5" inside a light
+     *  circle with a little hand-drawn swoosh, "TODAY IS SATURDAY" in a
+     *  tilted light pill bottom left. Sketchy feel via the tilt, the
+     *  double-stroke digits and the wobbly pill (same hand-drawn language
+     *  as the app's 3D Sketch style). */
+    fun drawAodPlayfulHanddrawn(widthPx: Int, heightPx: Int): Bitmap {
+        val bitmap = aodCanvas(widthPx, heightPx)
+        val canvas = Canvas(bitmap)
+        val now = Calendar.getInstance()
+        val time = "%02d:%02d".format(
+            now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE),
+        )
+        val month = java.text.SimpleDateFormat(
+            "MMMM", java.util.Locale.getDefault(),
+        ).format(now.time).uppercase(java.util.Locale.getDefault())
+        val dayName = java.text.SimpleDateFormat(
+            "EEEE", java.util.Locale.getDefault(),
+        ).format(now.time).uppercase(java.util.Locale.getDefault())
+        val dayNum = now.get(Calendar.DAY_OF_MONTH).toString()
+        val cream = Color.parseColor("#FFF6E0")
+        val pillGrey = Color.parseColor("#C9D6E0")
+        // Big cream digits, tilted, double-stroked for a hand-drawn wobble.
+        val digitPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = cream
+            textSize = heightPx * 0.52f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.save()
+        canvas.rotate(-6f, widthPx * 0.46f, heightPx * 0.52f)
+        canvas.drawText(time, widthPx * 0.46f + heightPx * 0.008f, heightPx * 0.58f + heightPx * 0.010f,
+            Paint(digitPaint).apply { color = Color.parseColor("#D8CDB2") })
+        canvas.drawText(time, widthPx * 0.46f, heightPx * 0.58f, digitPaint)
+        canvas.restore()
+        // "DECEMBER" top right.
+        val monthPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = pillGrey
+            textSize = heightPx * 0.13f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.RIGHT
+        }
+        canvas.drawText(month, widthPx * 0.96f, heightPx * 0.18f, monthPaint)
+        // Date circle top right + little hand-drawn swoosh arc beside it.
+        val circleCx = widthPx * 0.88f
+        val circleCy = heightPx * 0.44f
+        val circleR = heightPx * 0.14f
+        canvas.drawCircle(circleCx, circleCy, circleR, paint(pillGrey, 0f, Paint.Style.FILL))
+        val numPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.BLACK
+            textSize = heightPx * 0.17f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText(dayNum, circleCx, circleCy + heightPx * 0.17f * 0.35f, numPaint)
+        val swoosh = RectF(
+            circleCx - circleR * 1.7f, circleCy - circleR * 1.1f,
+            circleCx - circleR * 0.7f, circleCy + circleR * 1.3f,
+        )
+        canvas.drawArc(swoosh, 200f, 110f, false,
+            paint(pillGrey, heightPx * 0.012f, Paint.Style.STROKE))
+        // "TODAY IS" small above the pill, pill bottom left, both tilted.
+        canvas.save()
+        canvas.rotate(-6f, widthPx * 0.22f, heightPx * 0.80f)
+        val todayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = pillGrey
+            textSize = heightPx * 0.075f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.LEFT
+        }
+        canvas.drawText("TODAY IS", widthPx * 0.05f, heightPx * 0.70f, todayPaint)
+        val pill = RectF(
+            widthPx * 0.03f, heightPx * 0.74f,
+            widthPx * 0.42f, heightPx * 0.92f,
+        )
+        canvas.drawRoundRect(pill, heightPx * 0.09f, heightPx * 0.09f,
+            paint(pillGrey, 0f, Paint.Style.FILL))
+        val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.BLACK
+            textSize = heightPx * 0.10f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText(dayName, pill.centerX(), heightPx * 0.74f + heightPx * 0.125f, pillPaint)
+        canvas.restore()
+        return bitmap
+    }
+
+    /** AOD 11. Serif Stacked — 2x2. Small "Sat, 5 Dec" top left, large
+     *  elegant serif digits stacked and centre-aligned — "10" light
+     *  blue-grey, "08" light beige/pink. System serif, no custom font. */
+    fun drawAodSerifStacked(sizePx: Int): Bitmap {
+        val bitmap = aodCanvas(sizePx, sizePx)
+        val canvas = Canvas(bitmap)
+        val now = Calendar.getInstance()
+        val hour = "%02d".format(now.get(Calendar.HOUR_OF_DAY))
+        val minute = "%02d".format(now.get(Calendar.MINUTE))
+        val date = java.text.SimpleDateFormat(
+            "EEE, d MMM", java.util.Locale.getDefault(),
+        ).format(now.time)
+        val datePaint = aodTextPaint(Color.WHITE, sizePx * 0.06f).apply {
+            textAlign = Paint.Align.LEFT
+        }
+        canvas.drawText(date, sizePx * 0.08f, sizePx * 0.11f, datePaint)
+        val cx = sizePx / 2f
+        val serifSize = sizePx * 0.38f
+        val hourPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#C9D6E0")
+            textSize = serifSize
+            typeface = Typeface.SERIF
+            textAlign = Paint.Align.CENTER
+        }
+        val minutePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#E8D8D0")
+            textSize = serifSize
+            typeface = Typeface.SERIF
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText(hour, cx, sizePx * 0.54f, hourPaint)
+        canvas.drawText(minute, cx, sizePx * 0.92f, minutePaint)
+        return bitmap
+    }
+
+    /** AOD 12. Chunky Numerals Analog — 2x2. Big chunky rounded digits
+     *  "12, 3, 6, 9" in light grey with a soft darker-grey offset shadow,
+     *  thick white hour/minute hands, thin cream second hand, "Sat, 5 Dec"
+     *  top left. */
+    fun drawAodChunkyNumerals(sizePx: Int): Bitmap {
+        val bitmap = aodCanvas(sizePx, sizePx)
+        val canvas = Canvas(bitmap)
+        val now = Calendar.getInstance()
+        val date = java.text.SimpleDateFormat(
+            "EEE, d MMM", java.util.Locale.getDefault(),
+        ).format(now.time)
+        val datePaint = aodTextPaint(Color.WHITE, sizePx * 0.06f).apply {
+            textAlign = Paint.Align.LEFT
+        }
+        canvas.drawText(date, sizePx * 0.08f, sizePx * 0.11f, datePaint)
+        val cx = sizePx / 2f
+        val cy = sizePx * 0.56f
+        val ringR = sizePx * 0.28f
+        val thin = sizePx * 0.012f
+        // Chunky rounded numerals: darker offset "shadow" layer first,
+        // then the light-grey face — reads as soft depth on black.
+        val numSize = sizePx * 0.24f
+        fun numeralPaint(color: Int): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color
+            textSize = numSize
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        val shadowPaint = numeralPaint(Color.parseColor("#5A6470"))
+        val facePaint = numeralPaint(Color.parseColor("#C9D2DC"))
+        val dx = sizePx * 0.012f
+        val dy = sizePx * 0.014f
+        val positions = listOf("12" to 0.0, "3" to 90.0, "6" to 180.0, "9" to 270.0)
+        for ((label, deg) in positions) {
+            val a = Math.toRadians(deg)
+            val x = (cx + ringR * sin(a)).toFloat()
+            val y = (cy - ringR * cos(a)).toFloat() + numSize * 0.35f
+            canvas.drawText(label, x + dx, y + dy, shadowPaint)
+            canvas.drawText(label, x, y, facePaint)
+        }
+        // Hands: thick white hour/minute, thin cream second. Lengths are
+        // relative to the numeral ring, not the full face.
+        val hour = now.get(Calendar.HOUR) % 12
+        val minute = now.get(Calendar.MINUTE)
+        val second = now.get(Calendar.SECOND)
+        fun hand(angleDeg: Double, length: Float, width: Float, color: Int) {
+            val a = Math.toRadians(angleDeg)
+            canvas.drawLine(
+                cx, cy,
+                (cx + length * sin(a)).toFloat(), (cy - length * cos(a)).toFloat(),
+                paint(color, width, Paint.Style.STROKE),
+            )
+        }
+        hand((hour + minute / 60.0) * 30.0, ringR * 0.55f, thin * 3.0f, Color.WHITE)
+        hand((minute + second / 60.0) * 6.0, ringR * 0.72f, thin * 3.0f, Color.WHITE)
+        hand(second * 6.0, ringR * 0.75f, thin * 0.9f, Color.parseColor("#FFF3D6"))
+        canvas.drawCircle(cx, cy, thin * 1.4f, paint(Color.parseColor("#9AA3B2"), 0f, Paint.Style.FILL))
+        return bitmap
+    }
+
+    /** AOD 13. Binary Clock — 2x2. HH:MM as dots: 4 columns (hour tens,
+     *  hour ones, minute tens, minute ones) x 4 rows (8/4/2/1). Lit dots
+     *  are solid white, unlit dots are dim grey outlines. Small HRS/MIN
+     *  labels underneath. Pure black, like every AOD face. */
+    fun drawAodBinaryClock(sizePx: Int): Bitmap {
+        val bitmap = aodCanvas(sizePx, sizePx)
+        val canvas = Canvas(bitmap)
+        val now = Calendar.getInstance()
+        val digits = intArrayOf(
+            now.get(Calendar.HOUR_OF_DAY) / 10,
+            now.get(Calendar.HOUR_OF_DAY) % 10,
+            now.get(Calendar.MINUTE) / 10,
+            now.get(Calendar.MINUTE) % 10,
+        )
+        val dotR = sizePx * 0.052f
+        val colXs = floatArrayOf(0.20f, 0.40f, 0.60f, 0.80f)
+        val rowYs = floatArrayOf(0.20f, 0.38f, 0.56f, 0.74f)
+        val bits = intArrayOf(8, 4, 2, 1)
+        for (col in 0 until 4) {
+            for (row in 0 until 4) {
+                val lit = (digits[col] and bits[row]) != 0
+                val x = sizePx * colXs[col]
+                val y = sizePx * rowYs[row]
+                if (lit) {
+                    canvas.drawCircle(x, y, dotR, paint(Color.WHITE, 0f, Paint.Style.FILL))
+                } else {
+                    canvas.drawCircle(
+                        x, y, dotR,
+                        paint(Color.parseColor("#444444"), sizePx * 0.006f, Paint.Style.STROKE),
+                    )
+                }
+            }
+        }
+        val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = aodGrey()
+            textSize = sizePx * 0.05f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText("HRS", sizePx * 0.30f, sizePx * 0.92f, labelPaint)
+        canvas.drawText("MIN", sizePx * 0.70f, sizePx * 0.92f, labelPaint)
+        return bitmap
+    }
+
+    // Word-clock grid: rows of words; the phrase for the current time is
+    // drawn white, every other word dim grey. Minutes are rounded to the
+    // nearest 5 ("IT IS TEN PAST TEN", "IT IS HALF PAST TEN",
+    // "IT IS QUARTER TO ELEVEN", "IT IS TEN O'CLOCK").
+    private val WORD_CLOCK_GRID = listOf(
+        listOf("IT", "IS"),
+        listOf("FIVE", "TEN"),
+        listOf("QUARTER", "TWENTY"),
+        listOf("HALF", "PAST", "TO"),
+        listOf("ONE", "TWO", "THREE", "FOUR"),
+        listOf("FIVE", "SIX", "SEVEN", "EIGHT"),
+        listOf("NINE", "TEN", "ELEVEN", "TWELVE"),
+        listOf("O'CLOCK"),
+    )
+
+    /** Active (row, col) cells of the word-clock grid for the given time. */
+    private fun wordClockActive(hour24: Int, minute: Int): Set<Pair<Int, Int>> {
+        val active = mutableSetOf(0 to 0, 0 to 1) // IT IS
+        val roundedRaw = (minute + 2) / 5 * 5 // 0..60 (60 = next hour)
+        val rounded = roundedRaw % 60
+        var hour12 = hour24 % 12
+        if (hour12 == 0) hour12 = 12
+        // "TO" times and a round-up to the next hour (e.g. 10:58 -> 11:00)
+        // both use the next hour.
+        if (roundedRaw >= 60 || (rounded != 0 && rounded > 30)) {
+            hour12 = hour12 % 12 + 1
+        }
+        val hourCell = when (hour12) {
+            1 -> 4 to 0
+            2 -> 4 to 1
+            3 -> 4 to 2
+            4 -> 4 to 3
+            5 -> 5 to 0
+            6 -> 5 to 1
+            7 -> 5 to 2
+            8 -> 5 to 3
+            9 -> 6 to 0
+            10 -> 6 to 1
+            11 -> 6 to 2
+            else -> 6 to 3 // 12
+        }
+        when (rounded) {
+            0 -> active.addAll(listOf(hourCell, 7 to 0)) // O'CLOCK
+            5 -> active.addAll(listOf(1 to 0, 3 to 1, hourCell)) // FIVE PAST
+            10 -> active.addAll(listOf(1 to 1, 3 to 1, hourCell)) // TEN PAST
+            15 -> active.addAll(listOf(2 to 0, 3 to 1, hourCell)) // QUARTER PAST
+            20 -> active.addAll(listOf(2 to 1, 3 to 1, hourCell)) // TWENTY PAST
+            25 -> active.addAll(listOf(2 to 1, 1 to 0, 3 to 1, hourCell)) // TWENTY FIVE PAST
+            30 -> active.addAll(listOf(3 to 0, 3 to 1, hourCell)) // HALF PAST
+            35 -> active.addAll(listOf(2 to 1, 1 to 0, 3 to 2, hourCell)) // TWENTY FIVE TO
+            40 -> active.addAll(listOf(2 to 1, 3 to 2, hourCell)) // TWENTY TO
+            45 -> active.addAll(listOf(2 to 0, 3 to 2, hourCell)) // QUARTER TO
+            50 -> active.addAll(listOf(1 to 1, 3 to 2, hourCell)) // TEN TO
+            55 -> active.addAll(listOf(1 to 0, 3 to 2, hourCell)) // FIVE TO
+        }
+        return active
+    }
+
+    /** AOD 14. Word Clock — 4x2. "IT IS TEN PAST TEN" in a word grid on
+     *  pure black: the words of the current time are bright white, the
+     *  rest dim grey. */
+    fun drawAodWordClock(widthPx: Int, heightPx: Int): Bitmap {
+        val bitmap = aodCanvas(widthPx, heightPx)
+        val canvas = Canvas(bitmap)
+        val now = Calendar.getInstance()
+        val active = wordClockActive(
+            now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE),
+        )
+        val textSize = heightPx * 0.085f
+        val rowH = heightPx / WORD_CLOCK_GRID.size.toFloat()
+        val padX = widthPx * 0.06f
+        // Fixed 4-column grid (each word left-aligned in its column), so
+        // short rows like "IT IS" do not stretch to opposite edges.
+        val colW = (widthPx - padX * 2f) / 4f
+        for ((row, words) in WORD_CLOCK_GRID.withIndex()) {
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.textSize = textSize
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textAlign = Paint.Align.LEFT
+            }
+            val baseline = row * rowH + rowH * 0.72f
+            for ((col, word) in words.withIndex()) {
+                paint.color = if (active.contains(row to col)) Color.WHITE
+                    else Color.parseColor("#2E2E2E")
+                canvas.drawText(word, padX + col * colW, baseline, paint)
+            }
+        }
+        return bitmap
+    }
+
+    /** AOD 15. Edge Clock — 4x2. Big thin-line digital time, left-aligned
+     *  edge to edge, small date line + battery line underneath. Pure
+     *  black. Unlike AOD Digital (centred, date only), this one is
+     *  left-aligned and adds the battery state. */
+    fun drawAodEdgeClock(widthPx: Int, heightPx: Int, percent: Int, charging: Boolean): Bitmap {
+        val bitmap = aodCanvas(widthPx, heightPx)
+        val canvas = Canvas(bitmap)
+        val now = Calendar.getInstance()
+        val time = "%02d:%02d".format(
+            now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE),
+        )
+        val date = java.text.SimpleDateFormat(
+            "EEEE, d MMMM", java.util.Locale.getDefault(),
+        ).format(now.time)
+        val x = widthPx * 0.07f
+        val timePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = heightPx * 0.52f
+            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+            textAlign = Paint.Align.LEFT
+        }
+        canvas.drawText(time, x, heightPx * 0.54f, timePaint)
+        val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = aodGrey()
+            textSize = heightPx * 0.10f
+            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+            textAlign = Paint.Align.LEFT
+        }
+        canvas.drawText(date, x, heightPx * 0.74f, datePaint)
+        val batteryText = if (percent >= 0) {
+            "$percent% · ${if (charging) "charging" else "battery"}"
+        } else {
+            "battery —"
+        }
+        canvas.drawText(batteryText, x, heightPx * 0.90f, datePaint)
+        return bitmap
+    }
+
+    // ------------------------------------------------- sunrise / moon pro (v1.4)
+    // Transparent widgets (dark ink on the wallpaper, like the other
+    // non-AOD widgets) — NOT black. Sunrise/sunset are computed on-device
+    // by SunriseCalculator (NOAA solar-position math, no network, no
+    // location permission — stored weather lat/lon, default New Delhi).
+
+    /** Sunrise/Sunset — 4x2, transparent. A sun arc over a horizon line,
+     *  the sun dot placed along the arc by the current time, sunrise time
+     *  left, sunset time right, daylight length underneath. */
+    fun drawSunriseSunset(
+        widthPx: Int,
+        heightPx: Int,
+        sunriseMs: Long,
+        sunsetMs: Long,
+    ): Bitmap {
+        val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val nowMs = System.currentTimeMillis()
+        val fmt = java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault())
+        val cx = widthPx / 2f
+        val horizonY = heightPx * 0.62f
+        val arcR = widthPx * 0.28f
+        val thin = heightPx * 0.014f
+        if (sunriseMs <= 0L || sunsetMs <= 0L || sunsetMs <= sunriseMs) {
+            val msgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = inkColor()
+                textSize = heightPx * 0.09f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+            }
+            canvas.drawText(
+                "Sun does not rise / set today", cx, heightPx * 0.5f, msgPaint,
+            )
+            return bitmap
+        }
+        // Arc: semicircle over the horizon.
+        val arcRect = RectF(cx - arcR, horizonY - arcR, cx + arcR, horizonY + arcR)
+        canvas.drawArc(
+            arcRect, 180f, 180f, false,
+            paint(inkColor(), thin, Paint.Style.STROKE),
+        )
+        // Horizon line.
+        canvas.drawLine(
+            widthPx * 0.08f, horizonY, widthPx * 0.92f, horizonY,
+            paint(Color.parseColor("#888888"), thin * 0.8f, Paint.Style.STROKE),
+        )
+        // Sun dot along the arc by the time of day (dim grey when the sun
+        // is below the horizon — before sunrise or after sunset).
+        val fraction = ((nowMs - sunriseMs).toDouble() /
+            (sunsetMs - sunriseMs).toDouble()).coerceIn(0.0, 1.0)
+        val sunUp = nowMs in sunriseMs..sunsetMs
+        val angle = Math.toRadians(180.0 + 180.0 * fraction)
+        val sunX = (cx + arcR * cos(angle)).toFloat()
+        val sunY = (horizonY + arcR * sin(angle)).toFloat()
+        canvas.drawCircle(
+            sunX, sunY, heightPx * 0.055f,
+            paint(
+                if (sunUp) WidgetHubPrefs.DEFAULT_ACCENT else Color.parseColor("#AAAAAA"),
+                0f, Paint.Style.FILL,
+            ),
+        )
+        // Times + labels.
+        val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = inkSecondary()
+            textSize = heightPx * 0.062f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        val timePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = inkColor()
+            textSize = heightPx * 0.115f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText("SUNRISE", widthPx * 0.16f, heightPx * 0.78f, labelPaint)
+        canvas.drawText(fmt.format(java.util.Date(sunriseMs)), widthPx * 0.16f, heightPx * 0.92f, timePaint)
+        canvas.drawText("SUNSET", widthPx * 0.84f, heightPx * 0.78f, labelPaint)
+        canvas.drawText(fmt.format(java.util.Date(sunsetMs)), widthPx * 0.84f, heightPx * 0.92f, timePaint)
+        val daylightMs = sunsetMs - sunriseMs
+        val hours = (daylightMs / 3600000).toInt()
+        val mins = ((daylightMs % 3600000) / 60000).toInt()
+        canvas.drawText(
+            "Daylight ${hours}h ${mins}m", cx, heightPx * 0.92f, labelPaint,
+        )
+        return bitmap
+    }
+
+    /** Moon Phase Pro — 4x2, transparent. Bigger and fuller than the
+     *  2x2 Moon Phase widget: a large moon disc on the left (same
+     *  lunar-cycle math as drawMoon) and phase name + illumination +
+     *  moon age in days on the right. */
+    fun drawMoonPhasePro(context: Context, widthPx: Int, heightPx: Int): Bitmap {
+        val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val (name, illumination, age) = moonPhaseInfo()
+        val moonSize = (heightPx * 0.92f).toInt()
+        val moon = drawMoon(context, moonSize)
+        canvas.drawBitmap(moon, widthPx * 0.04f, heightPx * 0.04f, null)
+        val textX = widthPx * 0.48f
+        val namePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = inkColor()
+            textSize = heightPx * 0.10f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.LEFT
+        }
+        val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = inkSecondary()
+            textSize = heightPx * 0.095f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+            textAlign = Paint.Align.LEFT
+        }
+        canvas.drawText(name, textX, heightPx * 0.34f, namePaint)
+        canvas.drawText("$illumination% lit tonight", textX, heightPx * 0.56f, subPaint)
+        canvas.drawText(
+            "Age %.1f days".format(age), textX, heightPx * 0.76f, subPaint,
         )
         return bitmap
     }

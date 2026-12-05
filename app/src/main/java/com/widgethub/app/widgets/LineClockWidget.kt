@@ -28,9 +28,9 @@ class LineClockWidget : AppWidgetProvider() {
         refresh(context)
     }
 
-    override fun onDisabled(context: Context) {
-        WidgetUpdateScheduler.stopClockTicks(context)
-    }
+    // NOTE: intentionally no onDisabled stop — the per-minute tick is shared
+    // by every clock widget, so removing the last Line Clock must not cancel
+    // it for the others (that froze all clocks until a widget was re-added).
 
     companion object {
         fun refresh(context: Context) {

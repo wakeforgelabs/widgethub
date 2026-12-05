@@ -8,6 +8,6 @@
     android:initialLayout="@layout/widget_sketch_checklist"
     android:previewImage="@drawable/preview_sketch_checklist"
     android:resizeMode="horizontal|vertical"
-    android:widgetCategory="home_screen"
+    android:widgetCategory="home_screen|keyguard"
     android:description="@string/widget_sketch_checklist_label"
     />

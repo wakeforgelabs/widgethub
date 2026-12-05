@@ -8,6 +8,6 @@
     android:initialLayout="@layout/widget_stopwatch"
     android:previewImage="@drawable/preview_tools_stopwatch"
     android:resizeMode="horizontal|vertical"
-    android:widgetCategory="home_screen"
+    android:widgetCategory="home_screen|keyguard"
     android:description="@string/widget_stopwatch_label"
     />

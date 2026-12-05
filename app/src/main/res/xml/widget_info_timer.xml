@@ -8,6 +8,6 @@
     android:initialLayout="@layout/widget_timer"
     android:previewImage="@drawable/preview_tools_timer"
     android:resizeMode="horizontal|vertical"
-    android:widgetCategory="home_screen"
+    android:widgetCategory="home_screen|keyguard"
     android:description="@string/widget_timer_label"
     />

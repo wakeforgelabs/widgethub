@@ -8,6 +8,6 @@
     android:initialLayout="@layout/widget_steps"
     android:previewImage="@drawable/preview_steps_ring"
     android:resizeMode="horizontal|vertical"
-    android:widgetCategory="home_screen"
+    android:widgetCategory="home_screen|keyguard"
     android:description="@string/widget_steps_label"
     />

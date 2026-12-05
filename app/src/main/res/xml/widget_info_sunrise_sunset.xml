@@ -8,6 +8,6 @@
     android:initialLayout="@layout/widget_digital_wide"
     android:previewImage="@drawable/preview_sunrise_sunset"
     android:resizeMode="horizontal|vertical"
-    android:widgetCategory="home_screen"
+    android:widgetCategory="home_screen|keyguard"
     android:description="@string/widget_sunrise_sunset_label"
     />

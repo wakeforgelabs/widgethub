@@ -8,6 +8,6 @@
     android:initialLayout="@layout/widget_today_alarm"
     android:previewImage="@drawable/preview_today_alarm"
     android:resizeMode="horizontal|vertical"
-    android:widgetCategory="home_screen"
+    android:widgetCategory="home_screen|keyguard"
     android:description="@string/widget_today_alarm_label"
     />

@@ -8,6 +8,6 @@
     android:initialLayout="@layout/widget_storage"
     android:previewImage="@drawable/preview_storage"
     android:resizeMode="horizontal|vertical"
-    android:widgetCategory="home_screen"
+    android:widgetCategory="home_screen|keyguard"
     android:description="@string/widget_storage_label"
     />

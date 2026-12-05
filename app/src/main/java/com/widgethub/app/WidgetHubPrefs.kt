@@ -122,6 +122,16 @@ object WidgetHubPrefs {
     const val KEY_QUOTE_DAY = "quote_day"
     const val KEY_QUOTE_INDEX = "quote_index"
 
+    // v1.6: exact-alarm nudge card on the Home tab — shown while the
+    // Alarms & reminders permission is missing, until dismissed once.
+    const val KEY_EXACT_ALARM_NUDGE_DISMISSED = "exact_alarm_nudge_dismissed"
+
+    fun exactAlarmNudgeDismissed(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_EXACT_ALARM_NUDGE_DISMISSED, false)
+
+    fun setExactAlarmNudgeDismissed(context: Context, dismissed: Boolean) =
+        prefs(context).edit { putBoolean(KEY_EXACT_ALARM_NUDGE_DISMISSED, dismissed) }
+
     const val DEFAULT_ACCENT = 0xFFF2500E.toInt() // WidgetHub orange
     const val DEFAULT_TEXT_SCALE = 1.0f
     const val DEFAULT_CITY = "New Delhi"

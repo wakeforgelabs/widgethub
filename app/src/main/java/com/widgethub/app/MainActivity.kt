@@ -1,11 +1,19 @@
 package com.widgethub.app
 
+import android.app.AlarmManager
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
@@ -13,19 +21,27 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Wallpaper
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import com.widgethub.app.ui.DetailScreen
 import com.widgethub.app.ui.FavoritesScreen
@@ -61,6 +77,9 @@ class MainActivity : ComponentActivity() {
     private var detailWidget by mutableStateOf<WidgetInfo?>(null)
     private var settingsOpen by mutableStateOf(false)
     private var musicOpen by mutableStateOf(false)
+    // v1.6: exact-alarm nudge card on the Home tab — shown while the
+    // Alarms & reminders permission is missing (see updateExactAlarmNudge).
+    private var showExactAlarmNudge by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -69,6 +88,10 @@ class MainActivity : ComponentActivity() {
         // reboot, so an app update / force-stop / broken chain left every
         // clock frozen until a widget was re-added.
         WidgetUpdateScheduler.startClockTicks(this)
+        // v1.6: (re)enqueue the 15-minute clock safety net — unique work,
+        // so this never duplicates it.
+        WidgetUpdateScheduler.startClockWork(this)
+        updateExactAlarmNudge()
         accent = Color(WidgetHubPrefs.accent(this))
         textScale = WidgetHubPrefs.textScale(this)
         themeId = WidgetHubPrefs.themeId(this)
@@ -152,13 +175,22 @@ class MainActivity : ComponentActivity() {
                         )
                         musicOpen -> MusicScreen(modifier = modifier)
                         else -> when (selectedTab) {
-                            TAB_INDEX_HOME -> HomeScreen(
-                                modifier = modifier,
-                                accent = effectiveAccent,
-                                themeBg = themeBg,
-                                onOpenSettings = { settingsOpen = true },
-                                onWidgetClick = { detailWidget = it },
-                            )
+                            TAB_INDEX_HOME -> Column(modifier = modifier) {
+                                if (showExactAlarmNudge) {
+                                    ExactAlarmNudgeCard(
+                                        accent = effectiveAccent,
+                                        onAllow = { openExactAlarmSettings() },
+                                        onDismiss = { dismissExactAlarmNudge() },
+                                    )
+                                }
+                                HomeScreen(
+                                    modifier = Modifier.weight(1f),
+                                    accent = effectiveAccent,
+                                    themeBg = themeBg,
+                                    onOpenSettings = { settingsOpen = true },
+                                    onWidgetClick = { detailWidget = it },
+                                )
+                            }
                             TAB_INDEX_MY_WIDGETS -> MyWidgetsScreen(
                                 themeBg = themeBg,
                                 onWidgetClick = { detailWidget = it },
@@ -210,12 +242,88 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // The permission may have been granted while the user was in
+        // Settings — re-check, so the nudge disappears on return.
+        updateExactAlarmNudge()
         // The Clipboard widget shows the last text copied while the app is
         // in the foreground (Android 10+ blocks background clipboard reads,
         // so the widget cannot read it itself — the app captures it here).
         captureClipboard()
         // Keep the widgets fresh (battery %, steps, clock) whenever the app opens.
         WidgetUtils.refreshAll(this)
+    }
+
+    /** v1.6: show the exact-alarm nudge only on Android 12+, only while
+     *  the Alarms & reminders permission is missing, and only until the
+     *  user dismisses it once. Below Android 12 exact alarms are always
+     *  allowed, so there is nothing to nudge about. */
+    private fun updateExactAlarmNudge() {
+        showExactAlarmNudge = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            !(getSystemService(Context.ALARM_SERVICE) as AlarmManager).canScheduleExactAlarms() &&
+            !WidgetHubPrefs.exactAlarmNudgeDismissed(this)
+    }
+
+    /** Open the system Alarms & reminders page for this app (same page the
+     *  permission-first Add flow uses). */
+    private fun openExactAlarmSettings() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        try {
+            startActivity(
+                Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                    data = Uri.parse("package:$packageName")
+                },
+            )
+        } catch (_: Exception) {
+            // No system page on this device — the card just stays until dismissed.
+        }
+    }
+
+    private fun dismissExactAlarmNudge() {
+        WidgetHubPrefs.setExactAlarmNudgeDismissed(this, true)
+        showExactAlarmNudge = false
+    }
+
+    /** v1.6: plain-words nudge — the clock needs the Alarms & reminders
+     *  permission to tick every minute, otherwise it can freeze when the
+     *  phone is idle. No fake claims: without the permission the 15-minute
+     *  safety net still runs, but per-minute ticks cannot be guaranteed. */
+    @Composable
+    private fun ExactAlarmNudgeCard(
+        accent: Color,
+        onAllow: () -> Unit,
+        onDismiss: () -> Unit,
+    ) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            colors = CardDefaults.cardColors(containerColor = accent.copy(alpha = 0.12f)),
+        ) {
+            Column(modifier = Modifier.padding(12.dp)) {
+                Text(
+                    text = "Clock can freeze without one permission",
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = "The clock needs the \u201cAlarms & reminders\u201d permission " +
+                        "to tick every minute. Without it, Android can pause the clock " +
+                        "when the phone is idle.",
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text("Dismiss")
+                    }
+                    Button(onClick = onAllow) {
+                        Text("Allow")
+                    }
+                }
+            }
+        }
     }
 
     private fun captureClipboard() {

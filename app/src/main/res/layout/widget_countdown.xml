@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Countdown 2x1 — transparent root. -->
+<!-- Countdown 2x1 — v1.2 redesign: clock icon next to the label, bigger
+     bold days, and a short accent bar under the unit. Transparent root. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -7,23 +8,40 @@
     android:background="@android:color/transparent"
     android:gravity="center"
     android:orientation="vertical"
-    android:padding="8dp">
+    android:padding="12dp">
 
-    <TextView
-        android:id="@+id/countdown_label"
+    <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Countdown"
-        android:textColor="#555555"
-        android:textSize="13sp" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:contentDescription="Countdown"
+            android:src="@drawable/ic_shortcut_clock" />
+
+        <TextView
+            android:id="@+id/countdown_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:letterSpacing="0.06"
+            android:text="Countdown"
+            android:textColor="#555555"
+            android:textSize="13sp" />
+    </LinearLayout>
 
     <TextView
         android:id="@+id/countdown_days"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
         android:text="—"
         android:textColor="#000000"
-        android:textSize="30sp" />
+        android:textSize="30sp"
+        android:textStyle="bold" />
 
     <TextView
         android:id="@+id/countdown_unit"
@@ -32,5 +50,11 @@
         android:text="days left"
         android:textColor="#555555"
         android:textSize="12sp" />
+
+    <View
+        android:layout_width="48dp"
+        android:layout_height="4dp"
+        android:layout_marginTop="6dp"
+        android:background="@drawable/bar_accent" />
 
 </LinearLayout>

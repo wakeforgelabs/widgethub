@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Music Player 4x1 — transparent root. -->
+<!-- Music Player 4x1 — transparent root. Richer v1.2: 56dp album-art
+     thumbnail on the left, title / artist, progress bar, controls. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -15,12 +16,20 @@
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
+        <ImageView
+            android:id="@+id/album_art"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:contentDescription="Album art"
+            android:scaleType="centerCrop" />
+
         <LinearLayout
             android:id="@+id/song_text_area"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:orientation="vertical"
+            android:paddingStart="8dp"
             android:paddingEnd="8dp">
 
             <TextView
@@ -29,9 +38,10 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="No song playing"
+                android:text="Tap to open your music app"
                 android:textColor="#000000"
-                android:textSize="14sp" />
+                android:textSize="14sp"
+                android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/song_artist"
@@ -39,7 +49,7 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="Tap play to start"
+                android:text="Nothing playing right now"
                 android:textColor="#555555"
                 android:textSize="12sp" />
 

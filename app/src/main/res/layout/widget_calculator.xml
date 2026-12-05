@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Calculator 3x3 — transparent root, real buttons. -->
+<!-- Calculator 3x3 — v1.2 redesign: raised 3D keys (top-light gradient
+     + drop shadow), bigger bold display. Transparent root, 12dp padding. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@android:color/transparent"
     android:orientation="vertical"
-    android:padding="8dp">
+    android:padding="12dp">
 
     <TextView
         android:id="@+id/calc_display"
@@ -15,7 +16,8 @@
         android:gravity="end"
         android:text="0"
         android:textColor="#000000"
-        android:textSize="24sp" />
+        android:textSize="28sp"
+        android:textStyle="bold" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -23,10 +25,10 @@
         android:layout_weight="1"
         android:orientation="horizontal">
 
-        <Button android:id="@+id/calc_c" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/calc_button" android:text="C" android:textColor="#000000" />
-        <Button android:id="@+id/calc_div" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/calc_button" android:text="÷" android:textColor="#000000" />
-        <Button android:id="@+id/calc_mul" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/calc_button" android:text="×" android:textColor="#000000" />
-        <Button android:id="@+id/calc_sub" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/calc_button" android:text="−" android:textColor="#000000" />
+        <Button android:id="@+id/calc_c" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/btn_tool_3d" android:text="C" android:textColor="#000000" />
+        <Button android:id="@+id/calc_div" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/btn_tool_3d" android:text="÷" android:textColor="#000000" />
+        <Button android:id="@+id/calc_mul" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/btn_tool_3d" android:text="×" android:textColor="#000000" />
+        <Button android:id="@+id/calc_sub" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/btn_tool_3d" android:text="−" android:textColor="#000000" />
     </LinearLayout>
 
     <LinearLayout
@@ -35,10 +37,10 @@
         android:layout_weight="1"
         android:orientation="horizontal">
 
-        <Button android:id="@+id/calc_7" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/calc_button" android:text="7" android:textColor="#000000" />
-        <Button android:id="@+id/calc_8" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/calc_button" android:text="8" android:textColor="#000000" />
-        <Button android:id="@+id/calc_9" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/calc_button" android:text="9" android:textColor="#000000" />
-        <Button android:id="@+id/calc_add" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/calc_button" android:text="+" android:textColor="#000000" />
+        <Button android:id="@+id/calc_7" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/btn_tool_3d" android:text="7" android:textColor="#000000" />
+        <Button android:id="@+id/calc_8" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/btn_tool_3d" android:text="8" android:textColor="#000000" />
+        <Button android:id="@+id/calc_9" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/btn_tool_3d" android:text="9" android:textColor="#000000" />
+        <Button android:id="@+id/calc_add" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/btn_tool_3d" android:text="+" android:textColor="#000000" />
     </LinearLayout>
 
     <LinearLayout
@@ -47,10 +49,10 @@
         android:layout_weight="1"
         android:orientation="horizontal">
 
-        <Button android:id="@+id/calc_4" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/calc_button" android:text="4" android:textColor="#000000" />
-        <Button android:id="@+id/calc_5" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/calc_button" android:text="5" android:textColor="#000000" />
-        <Button android:id="@+id/calc_6" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/calc_button" android:text="6" android:textColor="#000000" />
-        <Button android:id="@+id/calc_eq" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/calc_button_accent" android:text="=" android:textColor="#FFFFFF" />
+        <Button android:id="@+id/calc_4" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/btn_tool_3d" android:text="4" android:textColor="#000000" />
+        <Button android:id="@+id/calc_5" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/btn_tool_3d" android:text="5" android:textColor="#000000" />
+        <Button android:id="@+id/calc_6" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/btn_tool_3d" android:text="6" android:textColor="#000000" />
+        <Button android:id="@+id/calc_eq" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/btn_tool_3d_accent" android:text="=" android:textColor="#FFFFFF" />
     </LinearLayout>
 
     <LinearLayout
@@ -59,10 +61,10 @@
         android:layout_weight="1"
         android:orientation="horizontal">
 
-        <Button android:id="@+id/calc_1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/calc_button" android:text="1" android:textColor="#000000" />
-        <Button android:id="@+id/calc_2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/calc_button" android:text="2" android:textColor="#000000" />
-        <Button android:id="@+id/calc_3" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/calc_button" android:text="3" android:textColor="#000000" />
-        <Button android:id="@+id/calc_dot" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/calc_button" android:text="." android:textColor="#000000" />
+        <Button android:id="@+id/calc_1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/btn_tool_3d" android:text="1" android:textColor="#000000" />
+        <Button android:id="@+id/calc_2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/btn_tool_3d" android:text="2" android:textColor="#000000" />
+        <Button android:id="@+id/calc_3" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/btn_tool_3d" android:text="3" android:textColor="#000000" />
+        <Button android:id="@+id/calc_dot" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/btn_tool_3d" android:text="." android:textColor="#000000" />
     </LinearLayout>
 
     <LinearLayout
@@ -71,10 +73,10 @@
         android:layout_weight="1"
         android:orientation="horizontal">
 
-        <Button android:id="@+id/calc_0" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/calc_button" android:text="0" android:textColor="#000000" />
-        <Button android:id="@+id/calc_00" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/calc_button" android:text="00" android:textColor="#000000" />
-        <Button android:id="@+id/calc_back" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/calc_button" android:text="⌫" android:textColor="#000000" />
-        <Button android:id="@+id/calc_eq2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/calc_button_accent" android:text="=" android:textColor="#FFFFFF" />
+        <Button android:id="@+id/calc_0" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/btn_tool_3d" android:text="0" android:textColor="#000000" />
+        <Button android:id="@+id/calc_00" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/btn_tool_3d" android:text="00" android:textColor="#000000" />
+        <Button android:id="@+id/calc_back" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/btn_tool_3d" android:text="⌫" android:textColor="#000000" />
+        <Button android:id="@+id/calc_eq2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/btn_tool_3d_accent" android:text="=" android:textColor="#FFFFFF" />
     </LinearLayout>
 
 </LinearLayout>

@@ -1,39 +1,64 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Daily Quote 2x1 — transparent root. Tap for the next quote. -->
+<!-- Daily Quote 2x1 — v1.2 redesign: a solid accent bar on the left and a
+     bigger quote mark set the quote apart from plain text. Transparent
+     root. Tap for the next quote. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@android:color/transparent"
     android:gravity="center_vertical"
-    android:orientation="vertical"
+    android:orientation="horizontal"
     android:padding="12dp">
 
+    <View
+        android:layout_width="4dp"
+        android:layout_height="match_parent"
+        android:background="@drawable/bar_accent" />
+
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="AAJ KI SOCH"
-        android:textColor="#555555"
-        android:textSize="11sp" />
+        android:layout_marginStart="10dp"
+        android:text="“"
+        android:textColor="#F2500E"
+        android:textSize="34sp"
+        android:textStyle="bold" />
 
-    <TextView
-        android:id="@+id/quote_text"
-        android:layout_width="match_parent"
+    <LinearLayout
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:ellipsize="end"
-        android:maxLines="3"
-        android:text="“Sapne wo nahi jo neend mein aaye…”"
-        android:textColor="#000000"
-        android:textSize="14sp" />
+        android:layout_marginStart="6dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
 
-    <TextView
-        android:id="@+id/quote_author"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:text="— APJ Abdul Kalam"
-        android:textColor="#555555"
-        android:textSize="11sp" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:letterSpacing="0.08"
+            android:text="AAJ KI SOCH"
+            android:textColor="#555555"
+            android:textSize="10sp" />
+
+        <TextView
+            android:id="@+id/quote_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:text="“Sapne wo nahi jo neend mein aaye…”"
+            android:textColor="#000000"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/quote_author"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="— APJ Abdul Kalam"
+            android:textColor="#555555"
+            android:textSize="11sp" />
+    </LinearLayout>
 
 </LinearLayout>

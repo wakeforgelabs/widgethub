@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Bluetooth 2x1 — transparent root. Tap opens the real Bluetooth panel. -->
+<!-- Bluetooth 2x1 — v1.2 redesign: the icon sits on a raised glossy 3D
+     disc (orange when on, grey when off) and a hint says tapping opens
+     the real Bluetooth panel. Transparent root. Tap opens the real
+     Bluetooth panel. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -9,20 +12,34 @@
     android:orientation="horizontal"
     android:padding="12dp">
 
-    <ImageView
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:src="@drawable/ic_bluetooth" />
+    <FrameLayout
+        android:layout_width="44dp"
+        android:layout_height="44dp">
+
+        <ImageView
+            android:id="@+id/bt_disc"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:contentDescription="Bluetooth button" />
+
+        <ImageView
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:layout_gravity="center"
+            android:src="@drawable/ic_bluetooth" />
+    </FrameLayout>
 
     <LinearLayout
-        android:layout_width="wrap_content"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="12dp"
+        android:layout_weight="1"
         android:orientation="vertical">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:letterSpacing="0.08"
             android:text="BLUETOOTH"
             android:textColor="#555555"
             android:textSize="11sp" />
@@ -31,9 +48,21 @@
             android:id="@+id/bt_state"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
             android:text="Bluetooth off"
             android:textColor="#000000"
-            android:textSize="14sp" />
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="Tap for panel"
+            android:textColor="#555555"
+            android:textSize="11sp" />
     </LinearLayout>
 
 </LinearLayout>

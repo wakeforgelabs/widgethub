@@ -12,6 +12,7 @@ import androidx.core.content.edit
 import com.widgethub.app.R
 import com.widgethub.app.StepCounterService
 import com.widgethub.app.WidgetHubPrefs
+import com.widgethub.app.WidgetUpdateScheduler
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -35,6 +36,8 @@ class ActivityWidget : AppWidgetProvider() {
     }
 
     override fun onEnabled(context: Context) {
+        WidgetUpdateScheduler.startClockTicks(context)
+        WidgetUpdateScheduler.startClockWork(context)
         val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         if (sensorManager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) == null) {
             WidgetHubPrefs.prefs(context).edit {

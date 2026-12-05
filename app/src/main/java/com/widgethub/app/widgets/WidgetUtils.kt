@@ -2710,34 +2710,48 @@ fun drawPixelOutlineDigital(
         return bitmap
     }
 
-    // ------------------------------------------------------------------ AOD (v1.4)
+    // ------------------------------------------------------------------ AOD (v1.4, v1.5)
     // Always On Display style (Jeetu's reference image 1000193981_3_4rlu.jpg):
-    // pure BLACK background (AMOLED-friendly), thin white lines and text,
-    // red only as a small accent (second hand, progress fill). KEY
-    // DIFFERENCE from every other widget: these bitmaps are FILLED BLACK
-    // first — never transparent — so the preview PNG and the widget added
-    // to the home screen are the same black card. AOD widgets have one
-    // fixed minimal style; the 3D/Simple/Minimal style setting does not
-    // apply to them.
-    fun aodBlack(): Int = Color.BLACK
+    // thin white lines and text, red only as a small accent (second hand,
+    // progress fill). v1.4 filled these bitmaps BLACK first; v1.5 makes
+    // them FULLY TRANSPARENT (Jeetu: black background bilkul nahi aana
+    // chahiye) — only the lines/text show, the wallpaper shows through.
+    // A soft dark shadow under every line/text keeps thin white readable
+    // on a light wallpaper; no filled background is ever drawn. AOD
+    // widgets have one fixed minimal style; the 3D/Simple/Minimal style
+    // setting does not apply to them.
     fun aodWhite(): Int = Color.WHITE
     fun aodGrey(): Int = Color.parseColor("#AAAAAA")
     fun aodRed(): Int = Color.parseColor("#E53935")
 
-    /** Blank AOD canvas: a fully opaque pure-black bitmap. */
+    /** Blank AOD canvas: a fully TRANSPARENT bitmap (v1.5 — no black
+     *  fill; a fresh ARGB_8888 bitmap is already all-transparent). */
     private fun aodCanvas(widthPx: Int, heightPx: Int): Bitmap {
-        val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
-        Canvas(bitmap).drawColor(Color.BLACK)
-        return bitmap
+        return Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
     }
 
-    /** Thin (light-weight) white text paint — the AOD look is thin, not bold. */
+    /** Thin (light-weight) white text paint — the AOD look is thin, not
+     *  bold. v1.5: a soft dark shadow under the text, so thin white stays
+     *  readable on a light wallpaper (no filled background). */
     private fun aodTextPaint(color: Int, textSize: Float): Paint =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             this.color = color
             this.textSize = textSize
             typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
             textAlign = Paint.Align.CENTER
+            setShadowLayer(
+                textSize * 0.06f, textSize * 0.02f, textSize * 0.03f,
+                Color.argb(170, 0, 0, 0),
+            )
+        }
+
+    /** AOD line/shape paint with the same soft dark shadow as the text,
+     *  so thin white rings, ticks and hands stay readable on a light
+     *  wallpaper. [ref] is the face size in px (sizePx / heightPx of the
+     *  bitmap being drawn). */
+    private fun aodPaint(color: Int, strokeWidth: Float, style: Paint.Style, ref: Float): Paint =
+        paint(color, strokeWidth, style).apply {
+            setShadowLayer(ref * 0.008f, ref * 0.004f, ref * 0.005f, Color.argb(170, 0, 0, 0))
         }
 
     /** AOD 1. Digital Clock — 4x2. Big thin white digits "10:09" on one
@@ -2759,8 +2773,9 @@ fun drawPixelOutlineDigital(
         return bitmap
     }
 
-    /** AOD 2. Analog Clock — 2x2. Black face, thin white ring, thin white
-     *  12/3/6/9 + tick marks, white hour/minute hands, RED second hand. */
+    /** AOD 2. Analog Clock — 2x2. Transparent face, thin white ring,
+     *  thin white 12/3/6/9 + tick marks, white hour/minute hands, RED
+     *  second hand. Soft dark shadow under every line (v1.5). */
     fun drawAodAnalog(sizePx: Int): Bitmap {
         val bitmap = aodCanvas(sizePx, sizePx)
         val canvas = Canvas(bitmap)
@@ -2768,7 +2783,7 @@ fun drawPixelOutlineDigital(
         val cy = sizePx / 2f
         val radius = sizePx * 0.44f
         val thin = sizePx * 0.012f
-        canvas.drawCircle(cx, cy, radius, paint(Color.WHITE, thin * 1.2f, Paint.Style.STROKE))
+        canvas.drawCircle(cx, cy, radius, aodPaint(Color.WHITE, thin * 1.2f, Paint.Style.STROKE, sizePx))
         for (i in 0 until 12) {
             val angle = Math.toRadians((i * 30).toDouble())
             val long = i % 3 == 0
@@ -2777,7 +2792,7 @@ fun drawPixelOutlineDigital(
             canvas.drawLine(
                 (cx + r1 * sin(angle)).toFloat(), (cy - r1 * cos(angle)).toFloat(),
                 (cx + r2 * sin(angle)).toFloat(), (cy - r2 * cos(angle)).toFloat(),
-                paint(Color.WHITE, if (long) thin * 1.4f else thin, Paint.Style.STROKE),
+                aodPaint(Color.WHITE, if (long) thin * 1.4f else thin, Paint.Style.STROKE, sizePx),
             )
         }
         // Thin (light-weight) 12 / 3 / 6 / 9 — not bold like the other analogs.
@@ -2795,8 +2810,9 @@ fun drawPixelOutlineDigital(
         analogHands(
             canvas, cx, cy, radius, Color.WHITE, Color.WHITE, aodRed(),
             thin * 2.0f, thin * 1.5f, thin * 0.9f,
+            shadow = true,
         )
-        canvas.drawCircle(cx, cy, thin * 1.6f, paint(Color.WHITE, 0f, Paint.Style.FILL))
+        canvas.drawCircle(cx, cy, thin * 1.6f, aodPaint(Color.WHITE, 0f, Paint.Style.FILL, sizePx))
         return bitmap
     }
 
@@ -2823,8 +2839,8 @@ fun drawPixelOutlineDigital(
         return bitmap
     }
 
-    /** AOD 4. Music progress strip — 4x1 widget's thin bar: dark-grey
-     *  track, RED fill for [progress] (0..100). External sessions report
+    /** AOD 4. Music progress strip — 4x1 widget's thin bar: translucent
+     *  dark track, RED fill for [progress] (0..100). External sessions report
      *  no position yet, so progress stays 0 until the service reports one. */
     fun drawAodMusicProgress(widthPx: Int, heightPx: Int, progress: Int): Bitmap {
         val bitmap = aodCanvas(widthPx, heightPx)
@@ -2833,13 +2849,15 @@ fun drawPixelOutlineDigital(
         val trackH = heightPx * 0.28f
         canvas.drawRect(
             0f, cy - trackH / 2f, widthPx.toFloat(), cy + trackH / 2f,
-            paint(Color.parseColor("#333333"), 0f, Paint.Style.FILL),
+            // Translucent dark (v1.5): the wallpaper shows faintly
+            // through — a solid dark bar would read as a black block.
+            aodPaint(Color.parseColor("#80000000"), 0f, Paint.Style.FILL, heightPx),
         )
         val fillW = widthPx * (progress.coerceIn(0, 100) / 100f)
         if (fillW > 0f) {
             canvas.drawRect(
                 0f, cy - trackH / 2f, fillW, cy + trackH / 2f,
-                paint(aodRed(), 0f, Paint.Style.FILL),
+                aodPaint(aodRed(), 0f, Paint.Style.FILL, heightPx),
             )
         }
         return bitmap
@@ -2854,12 +2872,12 @@ fun drawPixelOutlineDigital(
         val cy = sizePx * 0.46f
         val radius = sizePx * 0.34f
         val thin = sizePx * 0.012f
-        canvas.drawCircle(cx, cy, radius, paint(Color.parseColor("#333333"), thin * 1.6f, Paint.Style.STROKE))
+        canvas.drawCircle(cx, cy, radius, aodPaint(Color.parseColor("#333333"), thin * 1.6f, Paint.Style.STROKE, sizePx))
         if (percent > 0) {
             val arc = RectF(cx - radius, cy - radius, cx + radius, cy + radius)
             canvas.drawArc(
                 arc, -90f, 360f * (percent.coerceIn(0, 100) / 100f), false,
-                paint(aodRed(), thin * 1.6f, Paint.Style.STROKE),
+                aodPaint(aodRed(), thin * 1.6f, Paint.Style.STROKE, sizePx),
             )
         }
         val pctPaint = aodTextPaint(Color.WHITE, sizePx * 0.17f)
@@ -2887,13 +2905,14 @@ fun drawPixelOutlineDigital(
         val frame = RectF(pad, pad, widthPx - pad, heightPx - pad)
         canvas.drawRoundRect(
             frame, widthPx * 0.04f, widthPx * 0.04f,
-            paint(Color.WHITE, thin * 1.6f, Paint.Style.STROKE),
+            aodPaint(Color.WHITE, thin * 1.6f, Paint.Style.STROKE, widthPx),
         )
         val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = aodGrey()
             textSize = heightPx * 0.055f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.LEFT
+            setShadowLayer(this.textSize * 0.06f, this.textSize * 0.02f, this.textSize * 0.03f, Color.argb(170, 0, 0, 0))
         }
         var y = pad + heightPx * 0.085f
         canvas.drawText("NOTES", pad * 1.5f, y, headerPaint)
@@ -2902,6 +2921,7 @@ fun drawPixelOutlineDigital(
             textSize = heightPx * 0.062f
             typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
             textAlign = Paint.Align.LEFT
+            setShadowLayer(this.textSize * 0.06f, this.textSize * 0.02f, this.textSize * 0.03f, Color.argb(170, 0, 0, 0))
         }
         val allEmpty = notes.all { it.isBlank() }
         val maxW = widthPx - pad * 3f
@@ -2932,8 +2952,8 @@ fun drawPixelOutlineDigital(
 
     /** AOD 7. Moon Ring — 2x2. Thin white outer ring with 12 tick marks
      *  (a date dial), the real moon in the centre (same lunar-cycle math
-     *  as drawMoon, shadow drawn in solid black so the bitmap stays fully
-     *  opaque), phase name + illumination below. */
+     *  as drawMoon, the unlit part punched out transparent so the moon
+     *  reads as a crescent), phase name + illumination below. */
     fun drawAodMoonRing(sizePx: Int): Bitmap {
         val bitmap = aodCanvas(sizePx, sizePx)
         val canvas = Canvas(bitmap)
@@ -2941,7 +2961,7 @@ fun drawPixelOutlineDigital(
         val cy = sizePx * 0.44f
         val radius = sizePx * 0.36f
         val thin = sizePx * 0.012f
-        canvas.drawCircle(cx, cy, radius, paint(Color.WHITE, thin * 1.2f, Paint.Style.STROKE))
+        canvas.drawCircle(cx, cy, radius, aodPaint(Color.WHITE, thin * 1.2f, Paint.Style.STROKE, sizePx))
         for (i in 0 until 12) {
             val angle = Math.toRadians((i * 30).toDouble())
             val long = i % 3 == 0
@@ -2950,24 +2970,27 @@ fun drawPixelOutlineDigital(
             canvas.drawLine(
                 (cx + r1 * sin(angle)).toFloat(), (cy - r1 * cos(angle)).toFloat(),
                 (cx + r2 * sin(angle)).toFloat(), (cy - r2 * cos(angle)).toFloat(),
-                paint(Color.WHITE, if (long) thin * 1.4f else thin, Paint.Style.STROKE),
+                aodPaint(Color.WHITE, if (long) thin * 1.4f else thin, Paint.Style.STROKE, sizePx),
             )
         }
         val (name, illumination, age) = moonPhaseInfo()
         val fraction = illumination / 100.0
         val synodic = 29.530588853
         val moonR = radius * 0.52f
-        canvas.drawCircle(cx, cy, moonR, paint(Color.parseColor("#EDE8D6"), 0f, Paint.Style.FILL))
-        // Dark side in solid black (not CLEAR — the AOD bitmap must stay
-        // fully opaque black, never transparent).
+        canvas.drawCircle(cx, cy, moonR, aodPaint(Color.parseColor("#EDE8D6"), 0f, Paint.Style.FILL, sizePx))
+        // Dark side punched out with CLEAR (v1.5): the wallpaper shows
+        // through the unlit part, so the moon reads as a crescent — no
+        // black blob on the home screen.
         val t = (moonR * (2 * fraction - 1)).toFloat()
-        val shadowPaint = paint(Color.BLACK, 0f, Paint.Style.FILL)
+        val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
+        }
         if (age < synodic / 2) {
             canvas.drawOval(RectF(cx - moonR, cy - moonR, cx - t, cy + moonR), shadowPaint)
         } else {
             canvas.drawOval(RectF(cx + t, cy - moonR, cx + moonR, cy + moonR), shadowPaint)
         }
-        canvas.drawCircle(cx, cy, moonR, paint(Color.parseColor("#CFC8B4"), thin * 0.8f, Paint.Style.STROKE))
+        canvas.drawCircle(cx, cy, moonR, aodPaint(Color.parseColor("#CFC8B4"), thin * 0.8f, Paint.Style.STROKE, sizePx))
         val namePaint = aodTextPaint(Color.WHITE, sizePx * 0.075f)
         canvas.drawText(name, cx, sizePx * 0.86f, namePaint)
         val illumPaint = aodTextPaint(aodGrey(), sizePx * 0.055f)
@@ -2975,8 +2998,9 @@ fun drawPixelOutlineDigital(
         return bitmap
     }
 
-    /** AOD 8. Blob Analog — 2x2. Dark navy scalloped blob (wavy circle,
-     *  like the reference), "Sat 05" white text on top, thick white hour
+    /** AOD 8. Blob Analog — 2x2. Scalloped blob OUTLINE (wavy circle,
+     *  like the reference — v1.5: no fill, the old solid navy face read
+     *  as a black block), "Sat 05" white text on top, thick white hour
      *  hand + light-grey minute hand, one small grey dot at 9 o'clock. */
     fun drawAodBlobAnalog(sizePx: Int): Bitmap {
         val bitmap = aodCanvas(sizePx, sizePx)
@@ -2986,7 +3010,9 @@ fun drawPixelOutlineDigital(
         val radius = sizePx * 0.42f
         val thin = sizePx * 0.012f
         val blob = scallopedPath(cx, cy, radius, 7, sizePx * 0.045f)
-        canvas.drawPath(blob, paint(Color.parseColor("#1B1B28"), 0f, Paint.Style.FILL))
+        // Outline only (v1.5): the old solid navy fill read as a black
+        // block on the home screen.
+        canvas.drawPath(blob, aodPaint(Color.WHITE, thin * 1.6f, Paint.Style.STROKE, sizePx))
         val now = Calendar.getInstance()
         val day = java.text.SimpleDateFormat(
             "EEE", java.util.Locale.getDefault(),
@@ -2997,6 +3023,7 @@ fun drawPixelOutlineDigital(
             textSize = sizePx * 0.085f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
+            setShadowLayer(this.textSize * 0.06f, this.textSize * 0.02f, this.textSize * 0.03f, Color.argb(170, 0, 0, 0))
         }
         canvas.save()
         canvas.rotate(-9f, cx, cy - radius * 0.52f)
@@ -3005,11 +3032,12 @@ fun drawPixelOutlineDigital(
         // Small grey dot at 9 o'clock.
         canvas.drawCircle(
             cx - radius * 0.72f, cy, sizePx * 0.028f,
-            paint(Color.parseColor("#9AA3B2"), 0f, Paint.Style.FILL),
+            aodPaint(Color.parseColor("#9AA3B2"), 0f, Paint.Style.FILL, sizePx),
         )
         analogHands(
             canvas, cx, cy, radius, Color.WHITE, Color.parseColor("#C7CDD6"), null,
             thin * 3.4f, thin * 3.4f, thin,
+            shadow = true,
         )
         return bitmap
     }
@@ -3038,6 +3066,7 @@ fun drawPixelOutlineDigital(
                 typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
                 textAlign = Paint.Align.LEFT
                 textScaleX = 0.72f
+                setShadowLayer(textSize * 0.06f, textSize * 0.02f, textSize * 0.03f, Color.argb(170, 0, 0, 0))
             }
         val timeSize = sizePx * 0.31f
         val hourPaint = condensed(Color.WHITE, timeSize)
@@ -3081,6 +3110,7 @@ fun drawPixelOutlineDigital(
             textSize = heightPx * 0.52f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
+            setShadowLayer(this.textSize * 0.06f, this.textSize * 0.02f, this.textSize * 0.03f, Color.argb(170, 0, 0, 0))
         }
         canvas.save()
         canvas.rotate(-6f, widthPx * 0.46f, heightPx * 0.52f)
@@ -3094,13 +3124,14 @@ fun drawPixelOutlineDigital(
             textSize = heightPx * 0.13f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.RIGHT
+            setShadowLayer(this.textSize * 0.06f, this.textSize * 0.02f, this.textSize * 0.03f, Color.argb(170, 0, 0, 0))
         }
         canvas.drawText(month, widthPx * 0.96f, heightPx * 0.18f, monthPaint)
         // Date circle top right + little hand-drawn swoosh arc beside it.
         val circleCx = widthPx * 0.88f
         val circleCy = heightPx * 0.44f
         val circleR = heightPx * 0.14f
-        canvas.drawCircle(circleCx, circleCy, circleR, paint(pillGrey, 0f, Paint.Style.FILL))
+        canvas.drawCircle(circleCx, circleCy, circleR, aodPaint(pillGrey, 0f, Paint.Style.FILL, heightPx))
         val numPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.BLACK
             textSize = heightPx * 0.17f
@@ -3113,7 +3144,7 @@ fun drawPixelOutlineDigital(
             circleCx - circleR * 0.7f, circleCy + circleR * 1.3f,
         )
         canvas.drawArc(swoosh, 200f, 110f, false,
-            paint(pillGrey, heightPx * 0.012f, Paint.Style.STROKE))
+            aodPaint(pillGrey, heightPx * 0.012f, Paint.Style.STROKE, heightPx))
         // "TODAY IS" small above the pill, pill bottom left, both tilted.
         canvas.save()
         canvas.rotate(-6f, widthPx * 0.22f, heightPx * 0.80f)
@@ -3122,6 +3153,7 @@ fun drawPixelOutlineDigital(
             textSize = heightPx * 0.075f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.LEFT
+            setShadowLayer(this.textSize * 0.06f, this.textSize * 0.02f, this.textSize * 0.03f, Color.argb(170, 0, 0, 0))
         }
         canvas.drawText("TODAY IS", widthPx * 0.05f, heightPx * 0.70f, todayPaint)
         val pill = RectF(
@@ -3129,7 +3161,7 @@ fun drawPixelOutlineDigital(
             widthPx * 0.42f, heightPx * 0.92f,
         )
         canvas.drawRoundRect(pill, heightPx * 0.09f, heightPx * 0.09f,
-            paint(pillGrey, 0f, Paint.Style.FILL))
+            aodPaint(pillGrey, 0f, Paint.Style.FILL, heightPx))
         val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.BLACK
             textSize = heightPx * 0.10f
@@ -3164,12 +3196,14 @@ fun drawPixelOutlineDigital(
             textSize = serifSize
             typeface = Typeface.SERIF
             textAlign = Paint.Align.CENTER
+            setShadowLayer(this.textSize * 0.06f, this.textSize * 0.02f, this.textSize * 0.03f, Color.argb(170, 0, 0, 0))
         }
         val minutePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#E8D8D0")
             textSize = serifSize
             typeface = Typeface.SERIF
             textAlign = Paint.Align.CENTER
+            setShadowLayer(this.textSize * 0.06f, this.textSize * 0.02f, this.textSize * 0.03f, Color.argb(170, 0, 0, 0))
         }
         canvas.drawText(hour, cx, sizePx * 0.54f, hourPaint)
         canvas.drawText(minute, cx, sizePx * 0.92f, minutePaint)
@@ -3196,7 +3230,7 @@ fun drawPixelOutlineDigital(
         val ringR = sizePx * 0.28f
         val thin = sizePx * 0.012f
         // Chunky rounded numerals: darker offset "shadow" layer first,
-        // then the light-grey face — reads as soft depth on black.
+        // then the light-grey face — reads as soft depth on any wallpaper.
         val numSize = sizePx * 0.24f
         fun numeralPaint(color: Int): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             this.color = color
@@ -3226,20 +3260,20 @@ fun drawPixelOutlineDigital(
             canvas.drawLine(
                 cx, cy,
                 (cx + length * sin(a)).toFloat(), (cy - length * cos(a)).toFloat(),
-                paint(color, width, Paint.Style.STROKE),
+                aodPaint(color, width, Paint.Style.STROKE, sizePx),
             )
         }
         hand((hour + minute / 60.0) * 30.0, ringR * 0.55f, thin * 3.0f, Color.WHITE)
         hand((minute + second / 60.0) * 6.0, ringR * 0.72f, thin * 3.0f, Color.WHITE)
         hand(second * 6.0, ringR * 0.75f, thin * 0.9f, Color.parseColor("#FFF3D6"))
-        canvas.drawCircle(cx, cy, thin * 1.4f, paint(Color.parseColor("#9AA3B2"), 0f, Paint.Style.FILL))
+        canvas.drawCircle(cx, cy, thin * 1.4f, aodPaint(Color.parseColor("#9AA3B2"), 0f, Paint.Style.FILL, sizePx))
         return bitmap
     }
 
     /** AOD 13. Binary Clock — 2x2. HH:MM as dots: 4 columns (hour tens,
      *  hour ones, minute tens, minute ones) x 4 rows (8/4/2/1). Lit dots
      *  are solid white, unlit dots are dim grey outlines. Small HRS/MIN
-     *  labels underneath. Pure black, like every AOD face. */
+     *  labels underneath. Transparent, like every AOD face (v1.5). */
     fun drawAodBinaryClock(sizePx: Int): Bitmap {
         val bitmap = aodCanvas(sizePx, sizePx)
         val canvas = Canvas(bitmap)
@@ -3260,11 +3294,11 @@ fun drawPixelOutlineDigital(
                 val x = sizePx * colXs[col]
                 val y = sizePx * rowYs[row]
                 if (lit) {
-                    canvas.drawCircle(x, y, dotR, paint(Color.WHITE, 0f, Paint.Style.FILL))
+                    canvas.drawCircle(x, y, dotR, aodPaint(Color.WHITE, 0f, Paint.Style.FILL, sizePx))
                 } else {
                     canvas.drawCircle(
                         x, y, dotR,
-                        paint(Color.parseColor("#444444"), sizePx * 0.006f, Paint.Style.STROKE),
+                        aodPaint(Color.parseColor("#444444"), sizePx * 0.006f, Paint.Style.STROKE, sizePx),
                     )
                 }
             }
@@ -3274,6 +3308,7 @@ fun drawPixelOutlineDigital(
             textSize = sizePx * 0.05f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
+            setShadowLayer(this.textSize * 0.06f, this.textSize * 0.02f, this.textSize * 0.03f, Color.argb(170, 0, 0, 0))
         }
         canvas.drawText("HRS", sizePx * 0.30f, sizePx * 0.92f, labelPaint)
         canvas.drawText("MIN", sizePx * 0.70f, sizePx * 0.92f, labelPaint)
@@ -3339,8 +3374,8 @@ fun drawPixelOutlineDigital(
     }
 
     /** AOD 14. Word Clock — 4x2. "IT IS TEN PAST TEN" in a word grid on
-     *  pure black: the words of the current time are bright white, the
-     *  rest dim grey. */
+     *  a transparent face: the words of the current time are bright white,
+     *  the rest dim grey. Soft dark shadow under every word (v1.5). */
     fun drawAodWordClock(widthPx: Int, heightPx: Int): Bitmap {
         val bitmap = aodCanvas(widthPx, heightPx)
         val canvas = Canvas(bitmap)
@@ -3359,6 +3394,7 @@ fun drawPixelOutlineDigital(
                 this.textSize = textSize
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 textAlign = Paint.Align.LEFT
+                setShadowLayer(textSize * 0.06f, textSize * 0.02f, textSize * 0.03f, Color.argb(170, 0, 0, 0))
             }
             val baseline = row * rowH + rowH * 0.72f
             for ((col, word) in words.withIndex()) {
@@ -3371,9 +3407,9 @@ fun drawPixelOutlineDigital(
     }
 
     /** AOD 15. Edge Clock — 4x2. Big thin-line digital time, left-aligned
-     *  edge to edge, small date line + battery line underneath. Pure
-     *  black. Unlike AOD Digital (centred, date only), this one is
-     *  left-aligned and adds the battery state. */
+     *  edge to edge, small date line + battery line underneath.
+     *  Transparent (v1.5). Unlike AOD Digital (centred, date only), this
+     *  one is left-aligned and adds the battery state. */
     fun drawAodEdgeClock(widthPx: Int, heightPx: Int, percent: Int, charging: Boolean): Bitmap {
         val bitmap = aodCanvas(widthPx, heightPx)
         val canvas = Canvas(bitmap)
@@ -3390,6 +3426,7 @@ fun drawPixelOutlineDigital(
             textSize = heightPx * 0.52f
             typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
             textAlign = Paint.Align.LEFT
+            setShadowLayer(this.textSize * 0.06f, this.textSize * 0.02f, this.textSize * 0.03f, Color.argb(170, 0, 0, 0))
         }
         canvas.drawText(time, x, heightPx * 0.54f, timePaint)
         val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -3397,6 +3434,7 @@ fun drawPixelOutlineDigital(
             textSize = heightPx * 0.10f
             typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
             textAlign = Paint.Align.LEFT
+            setShadowLayer(this.textSize * 0.06f, this.textSize * 0.02f, this.textSize * 0.03f, Color.argb(170, 0, 0, 0))
         }
         canvas.drawText(date, x, heightPx * 0.74f, datePaint)
         val batteryText = if (percent >= 0) {

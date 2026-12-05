@@ -10,7 +10,7 @@ import com.widgethub.app.R
 import com.widgethub.app.WidgetHubPrefs
 
 /**
- * AOD 6. Notes — 2×2. Always On Display style: pure black card, thin
+ * AOD 6. Notes — 2×2. Always On Display style: transparent face, thin
  * white hairline rounded frame, small "NOTES" header, the first three
  * saved notes in thin white text. Same notes + empty state as the normal
  * Notes widget; tap opens the same editor.

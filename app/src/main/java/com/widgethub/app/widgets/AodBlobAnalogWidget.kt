@@ -8,7 +8,7 @@ import com.widgethub.app.R
 import com.widgethub.app.WidgetUpdateScheduler
 
 /**
- * AOD 8. Blob Analog — 2×2. Always On Display style: pure black card, a
+ * AOD 8. Blob Analog — 2×2. Always On Display style: transparent face, a
  * dark navy scalloped blob, "Sat 05" white text on top, thick white hour
  * hand + light-grey minute hand, one small grey dot at 9 o'clock.
  * Updates every minute via the shared tick.

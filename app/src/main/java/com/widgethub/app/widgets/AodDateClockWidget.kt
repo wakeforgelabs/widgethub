@@ -8,7 +8,7 @@ import com.widgethub.app.R
 import com.widgethub.app.WidgetUpdateScheduler
 
 /**
- * AOD 3. Date Clock — 4×2. Always On Display style: pure black card, big
+ * AOD 3. Date Clock — 4×2. Always On Display style: transparent face, big
  * thin white OUTLINE digits "05:00" (stroke only, like the reference),
  * small date line underneath. Updates every minute via the shared tick.
  */

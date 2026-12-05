@@ -8,7 +8,7 @@ import com.widgethub.app.R
 import com.widgethub.app.WidgetUpdateScheduler
 
 /**
- * AOD 7. Moon Ring — 2×2. Always On Display style: pure black card, thin
+ * AOD 7. Moon Ring — 2×2. Always On Display style: transparent face, thin
  * white outer ring with 12 tick marks (a date dial), the real moon in the
  * centre (same lunar-cycle math as MoonPhaseWidget), phase name +
  * illumination below. Updates every minute via the shared tick.

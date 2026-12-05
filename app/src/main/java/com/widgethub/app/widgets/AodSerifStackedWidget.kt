@@ -8,7 +8,7 @@ import com.widgethub.app.R
 import com.widgethub.app.WidgetUpdateScheduler
 
 /**
- * AOD 11. Serif Stacked — 2×2. Always On Display style: pure black card,
+ * AOD 11. Serif Stacked — 2×2. Always On Display style: transparent face,
  * small "Sat, 5 Dec" top left, large elegant serif digits stacked and
  * centre-aligned — "10" light blue-grey, "08" light beige/pink. System
  * serif, no custom font. Updates every minute via the shared tick.

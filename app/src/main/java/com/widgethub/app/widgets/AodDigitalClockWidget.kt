@@ -9,10 +9,10 @@ import com.widgethub.app.WidgetUpdateScheduler
 
 /**
  * AOD 1. Digital Clock — 4×2. Always On Display style (Jeetu's reference
- * image 1000193981_3_4rlu.jpg): pure black card, big thin white digits
- * "10:09" on one line, small date line underneath. The bitmap is filled
- * black first — never transparent — so the picker preview and the added
- * widget look identical. Updates every minute via the shared tick.
+ * image 1000193981_3_4rlu.jpg): transparent face, big thin white digits
+ * "10:09" on one line, small date line underneath. The bitmap is fully
+ * transparent (v1.5 — no black background), so the wallpaper shows
+ * through. Updates every minute via the shared tick.
  */
 class AodDigitalClockWidget : AppWidgetProvider() {
 

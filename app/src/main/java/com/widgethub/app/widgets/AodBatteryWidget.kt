@@ -10,7 +10,7 @@ import android.widget.RemoteViews
 import com.widgethub.app.R
 
 /**
- * AOD 5. Battery — 2×2. Always On Display style: pure black card, thin
+ * AOD 5. Battery — 2×2. Always On Display style: transparent face, thin
  * white ring track, RED progress arc, white % in the centre, "battery" /
  * "charging" underneath. Reads the sticky ACTION_BATTERY_CHANGED intent
  * on every update — the real battery level, like BatteryWidget.

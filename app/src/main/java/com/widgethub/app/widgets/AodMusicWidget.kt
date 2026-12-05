@@ -9,7 +9,7 @@ import android.widget.RemoteViews
 import com.widgethub.app.R
 
 /**
- * AOD 4. Music — 4×1. Always On Display style: pure black card, white
+ * AOD 4. Music — 4×1. Always On Display style: transparent face, white
  * song title / grey artist, thin progress bar with a RED fill, white
  * prev / play / next / stop controls.
  *

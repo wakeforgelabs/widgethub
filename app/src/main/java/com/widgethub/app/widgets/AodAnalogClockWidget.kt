@@ -8,7 +8,7 @@ import com.widgethub.app.R
 import com.widgethub.app.WidgetUpdateScheduler
 
 /**
- * AOD 2. Analog Clock — 2×2. Always On Display style: pure black card,
+ * AOD 2. Analog Clock — 2×2. Always On Display style: transparent face,
  * thin white ring, thin white 12/3/6/9 + tick marks, white hour/minute
  * hands, RED second hand (like the reference analog). Updates every
  * minute via the shared tick.

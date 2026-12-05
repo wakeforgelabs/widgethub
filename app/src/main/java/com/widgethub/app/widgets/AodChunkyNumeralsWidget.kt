@@ -9,7 +9,7 @@ import com.widgethub.app.WidgetUpdateScheduler
 
 /**
  * AOD 12. Chunky Numerals Analog — 2×2. Always On Display style: pure
- * black card, big chunky rounded digits "12, 3, 6, 9" in light grey with
+ * transparent face, big chunky rounded digits "12, 3, 6, 9" in light grey with
  * a soft offset shadow, thick white hour/minute hands, thin cream second
  * hand, "Sat, 5 Dec" top left. Updates every minute via the shared tick.
  */

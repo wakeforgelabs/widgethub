@@ -8,8 +8,8 @@ import com.widgethub.app.R
 import com.widgethub.app.WidgetUpdateScheduler
 
 /**
- * AOD 10. Playful Hand-Drawn — 4×2. Always On Display style: pure black
- * card, big cream hand-drawn style digits "10:08" tilted -6°, "DECEMBER"
+ * AOD 10. Playful Hand-Drawn — 4×2. Always On Display style: transparent
+ * face, big cream hand-drawn style digits "10:08" tilted -6°, "DECEMBER"
  * top right, the date "5" inside a light circle with a little swoosh,
  * "TODAY IS SATURDAY" in a tilted light pill bottom left. Updates every
  * minute via the shared tick.

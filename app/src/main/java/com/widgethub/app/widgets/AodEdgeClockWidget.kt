@@ -11,7 +11,7 @@ import com.widgethub.app.R
 import com.widgethub.app.WidgetUpdateScheduler
 
 /**
- * AOD 15. Edge Clock — 4×2. Always On Display style: pure black card,
+ * AOD 15. Edge Clock — 4×2. Always On Display style: transparent face,
  * big thin-line digital time left-aligned edge to edge, small date line
  * + battery line underneath. Reads the real battery level from the
  * sticky ACTION_BATTERY_CHANGED intent. Updates every minute via the

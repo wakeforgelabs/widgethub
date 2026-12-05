@@ -8,7 +8,7 @@ import com.widgethub.app.R
 import com.widgethub.app.WidgetUpdateScheduler
 
 /**
- * AOD 13. Binary Clock — 2×2. Always On Display style: pure black card,
+ * AOD 13. Binary Clock — 2×2. Always On Display style: transparent face,
  * HH:MM as dots — 4 columns (hour tens, hour ones, minute tens, minute
  * ones) x 4 rows (8/4/2/1). Lit dots solid white, unlit dots dim grey
  * outlines. Updates every minute via the shared tick.

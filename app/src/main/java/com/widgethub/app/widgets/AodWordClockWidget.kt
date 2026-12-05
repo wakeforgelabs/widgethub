@@ -8,7 +8,7 @@ import com.widgethub.app.R
 import com.widgethub.app.WidgetUpdateScheduler
 
 /**
- * AOD 14. Word Clock — 4×2. Always On Display style: pure black card, a
+ * AOD 14. Word Clock — 4×2. Always On Display style: transparent face, a
  * word grid ("IT IS TEN PAST TEN") — the words of the current time are
  * bright white, the rest dim grey. Minutes round to the nearest 5.
  * Updates every minute via the shared tick.

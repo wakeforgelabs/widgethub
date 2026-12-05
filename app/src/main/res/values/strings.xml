@@ -59,6 +59,6 @@
     <string name="widget_water_intake_label">Water Intake</string>
     <string name="widget_screen_time_label">Screen Time</string>
     <string name="widget_quick_dial_label">Quick Dial</string>
-    <string name="widget_today_schedule_label">Today's Schedule</string>
+    <string name="widget_today_schedule_label">Today\'s Schedule</string>
     <string name="widget_habit_streak_label">Habit Streak</string>
 </resources>

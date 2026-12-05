@@ -8,6 +8,6 @@
     android:initialLayout="@layout/widget_daily_quote"
     android:previewImage="@drawable/preview_daily_quote"
     android:resizeMode="horizontal|vertical"
-    android:widgetCategory="home_screen"
+    android:widgetCategory="home_screen|keyguard"
     android:description="@string/widget_daily_quote_label"
     />

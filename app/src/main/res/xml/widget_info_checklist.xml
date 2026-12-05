@@ -8,6 +8,6 @@
     android:initialLayout="@layout/widget_checklist"
     android:previewImage="@drawable/preview_tools_checklist"
     android:resizeMode="horizontal|vertical"
-    android:widgetCategory="home_screen"
+    android:widgetCategory="home_screen|keyguard"
     android:description="@string/widget_checklist_label"
     />

@@ -2,6 +2,7 @@ package com.widgethub.app.widgets
 
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
@@ -16,6 +17,8 @@ import com.widgethub.app.WidgetUpdateScheduler
  * the time left in red dot digits; tap again to stop. The per-minute tick
  * refreshes it, so the countdown moves once a minute (seconds update on
  * each refresh, not live every second — RemoteViews cannot tick seconds).
+ * The face bitmap is drawn per instance at the widget's real size
+ * (nothingWidgetSizePx) so it always fills the widget exactly.
  */
 class NothingPomodoroWidget : AppWidgetProvider() {
 
@@ -24,7 +27,16 @@ class NothingPomodoroWidget : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
-        refresh(context)
+        for (id in appWidgetIds) refreshOne(context, id)
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: android.os.Bundle,
+    ) {
+        refreshOne(context, appWidgetId)
     }
 
     override fun onEnabled(context: Context) {
@@ -54,6 +66,14 @@ class NothingPomodoroWidget : AppWidgetProvider() {
         const val ACTION_TOGGLE = "com.widgethub.app.nothing.POMODORO_TOGGLE"
 
         fun refresh(context: Context) {
+            val manager = AppWidgetManager.getInstance(context)
+            val ids = manager.getAppWidgetIds(
+                ComponentName(context, NothingPomodoroWidget::class.java),
+            )
+            for (id in ids) refreshOne(context, id)
+        }
+
+        fun refreshOne(context: Context, appWidgetId: Int) {
             val prefs = WidgetHubPrefs.prefs(context)
             val end = prefs.getLong(WidgetHubPrefs.KEY_POMODORO_END, 0L)
             val now = System.currentTimeMillis()
@@ -62,8 +82,9 @@ class NothingPomodoroWidget : AppWidgetProvider() {
                 prefs.edit { putLong(WidgetHubPrefs.KEY_POMODORO_END, 0L) }
             }
             val remaining = if (running) end - now else 0L
+            val (wPx, hPx) = WidgetUtils.nothingWidgetSizePx(context, appWidgetId, 250, 250)
             val views = RemoteViews(context.packageName, R.layout.widget_nothing_pomodoro)
-            val bitmap = WidgetUtils.drawNothingPomodoro(context, 512, running, remaining)
+            val bitmap = WidgetUtils.drawNothingPomodoro(context, minOf(wPx, hPx), running, remaining)
             views.setImageViewBitmap(R.id.clock_face, bitmap)
             views.setOnClickPendingIntent(
                 R.id.widget_root,
@@ -71,7 +92,7 @@ class NothingPomodoroWidget : AppWidgetProvider() {
                     context, ACTION_TOGGLE, 301, NothingPomodoroWidget::class.java,
                 ),
             )
-            WidgetUtils.updateAll(context, NothingPomodoroWidget::class.java, views)
+            WidgetUtils.updateOne(context, NothingPomodoroWidget::class.java, appWidgetId, views)
         }
     }
 }

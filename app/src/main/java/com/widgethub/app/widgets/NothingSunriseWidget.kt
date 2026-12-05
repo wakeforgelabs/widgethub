@@ -2,6 +2,7 @@ package com.widgethub.app.widgets
 
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
 import android.content.Context
 import android.widget.RemoteViews
 import com.widgethub.app.R
@@ -12,9 +13,11 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Nothing 4. Sunrise — 2×2. Black circle, sun icon, dot-matrix sunrise
- * time. The time is computed for today from the stored weather
- * latitude/longitude (SunriseCalculator), not a fixed sample.
+ * Nothing 4. Sunrise — 2×2. Black rounded-square face, sun icon,
+ * dot-matrix sunrise time. The time is computed for today from the stored
+ * weather latitude/longitude (SunriseCalculator), not a fixed sample. The
+ * face bitmap is drawn per instance at the widget's real size
+ * (nothingWidgetSizePx) so it always fills the widget exactly.
  */
 class NothingSunriseWidget : AppWidgetProvider() {
 
@@ -23,11 +26,28 @@ class NothingSunriseWidget : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
-        refresh(context)
+        for (id in appWidgetIds) refreshOne(context, id)
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: android.os.Bundle,
+    ) {
+        refreshOne(context, appWidgetId)
     }
 
     companion object {
         fun refresh(context: Context) {
+            val manager = AppWidgetManager.getInstance(context)
+            val ids = manager.getAppWidgetIds(
+                ComponentName(context, NothingSunriseWidget::class.java),
+            )
+            for (id in ids) refreshOne(context, id)
+        }
+
+        fun refreshOne(context: Context, appWidgetId: Int) {
             val prefs = WidgetHubPrefs.prefs(context)
             val lat = prefs.getFloat(
                 WidgetHubPrefs.KEY_WEATHER_LAT, WidgetHubPrefs.DEFAULT_LAT,
@@ -41,14 +61,15 @@ class NothingSunriseWidget : AppWidgetProvider() {
             } else {
                 "--:--"
             }
+            val (wPx, hPx) = WidgetUtils.nothingWidgetSizePx(context, appWidgetId, 250, 250)
             val views = RemoteViews(context.packageName, R.layout.widget_nothing_sunrise)
-            val bitmap = WidgetUtils.drawNothingSunrise(context, 512, text)
+            val bitmap = WidgetUtils.drawNothingSunrise(context, minOf(wPx, hPx), text)
             views.setImageViewBitmap(R.id.clock_face, bitmap)
             views.setOnClickPendingIntent(
                 R.id.widget_root,
                 WidgetUtils.openAppPendingIntent(context),
             )
-            WidgetUtils.updateAll(context, NothingSunriseWidget::class.java, views)
+            WidgetUtils.updateOne(context, NothingSunriseWidget::class.java, appWidgetId, views)
         }
     }
 }

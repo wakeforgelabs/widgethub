@@ -56,11 +56,24 @@ class SoundModeWidget : AppWidgetProvider() {
             }
             val views = RemoteViews(context.packageName, R.layout.widget_sound_mode)
             views.setImageViewResource(R.id.sound_icon, icon)
+            // Raised glossy disc whose colour follows the real mode:
+            // orange Ring, amber Vibrate, grey Silent.
+            val discColor = when (audio.ringerMode) {
+                AudioManager.RINGER_MODE_VIBRATE ->
+                    android.graphics.Color.parseColor("#FFB300")
+                AudioManager.RINGER_MODE_SILENT ->
+                    android.graphics.Color.parseColor("#BDBDBD")
+                else -> com.widgethub.app.WidgetHubPrefs.accent(context)
+            }
+            views.setImageViewBitmap(
+                R.id.sound_disc,
+                WidgetUtils.drawGlossyButton(256, discColor),
+            )
             views.setTextViewText(R.id.sound_state, label)
             views.setTextColor(R.id.sound_state, WidgetUtils.inkColor())
             views.setTextViewTextSize(
                 R.id.sound_state, TypedValue.COMPLEX_UNIT_SP,
-                WidgetUtils.scaledSp(context, 14f),
+                WidgetUtils.scaledSp(context, 15f),
             )
             views.setOnClickPendingIntent(
                 R.id.widget_root,

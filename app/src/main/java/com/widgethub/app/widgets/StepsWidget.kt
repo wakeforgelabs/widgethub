@@ -56,8 +56,6 @@ class StepsWidget : AppWidgetProvider() {
 
             if (!hasSensor || !available) {
                 views.setViewVisibility(R.id.steps_ring, View.GONE)
-                views.setViewVisibility(R.id.steps_count, View.GONE)
-                views.setViewVisibility(R.id.steps_goal_label, View.GONE)
                 views.setViewVisibility(R.id.steps_unavailable, View.VISIBLE)
                 views.setTextViewText(
                     R.id.steps_unavailable,
@@ -75,25 +73,15 @@ class StepsWidget : AppWidgetProvider() {
                     WidgetHubPrefs.DEFAULT_STEPS_GOAL,
                 )
                 views.setViewVisibility(R.id.steps_ring, View.VISIBLE)
-                views.setViewVisibility(R.id.steps_count, View.VISIBLE)
-                views.setViewVisibility(R.id.steps_goal_label, View.VISIBLE)
                 views.setViewVisibility(R.id.steps_unavailable, View.GONE)
-                val bitmap = WidgetUtils.drawRing(
-                    context, 512, steps.toFloat() / goal.toFloat(), accent,
+                // 3D donut with the count and goal drawn INTO the ring, so
+                // the value can never drift off the ring or overlap it.
+                val bitmap = WidgetUtils.drawDonut3D(
+                    512, steps.toFloat() / goal.toFloat(), accent,
+                    android.graphics.Color.parseColor("#22000000"),
+                    steps.toString(), "of $goal steps",
                 )
                 views.setImageViewBitmap(R.id.steps_ring, bitmap)
-                views.setTextViewText(R.id.steps_count, steps.toString())
-                views.setTextViewText(R.id.steps_goal_label, "of $goal steps")
-                views.setTextColor(R.id.steps_count, WidgetUtils.inkColor())
-                views.setTextColor(R.id.steps_goal_label, WidgetUtils.inkSecondary())
-                views.setTextViewTextSize(
-                    R.id.steps_count, TypedValue.COMPLEX_UNIT_SP,
-                    WidgetUtils.scaledSp(context, 26f),
-                )
-                views.setTextViewTextSize(
-                    R.id.steps_goal_label, TypedValue.COMPLEX_UNIT_SP,
-                    WidgetUtils.scaledSp(context, 12f),
-                )
             }
             views.setOnClickPendingIntent(
                 R.id.widget_root,

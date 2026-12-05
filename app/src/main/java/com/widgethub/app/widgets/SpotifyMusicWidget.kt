@@ -7,18 +7,20 @@ import android.content.Intent
 import android.graphics.Color
 import android.util.TypedValue
 import android.widget.RemoteViews
-import com.widgethub.app.MusicPlaybackService
 import com.widgethub.app.R
 import com.widgethub.app.WidgetHubPrefs
 
 /**
  * Music 10. Spotify style — 4×2. Big album-art banner on top, song +
- * artist, progress bar, prev / play / next / stop. Green (#1DB954) accent.
+ * artist, progress bar, prev / BIG play-pause / next / stop. Green
+ * (#1DB954) accent.
  *
  * STYLE ONLY: this is not the Spotify app and does not talk to Spotify.
- * It controls WidgetHub's own player (songs on this phone) — or, when the
- * user picks "Spotify / YT Music" as the source, whatever is playing in
- * another app via notification access (MediaControlService).
+ * It controls whatever is ALREADY playing in another app via notification
+ * access (MediaControlService) — see MusicWidgetActions. When nothing is
+ * playing anywhere, every button (and the widget body) opens the phone's
+ * local music app so the song plays from there. WidgetHub plays nothing
+ * itself any more.
  */
 class SpotifyMusicWidget : AppWidgetProvider() {
 
@@ -42,8 +44,8 @@ class SpotifyMusicWidget : AppWidgetProvider() {
             val state = WidgetUtils.musicUiState(context)
             val accent = WidgetHubPrefs.accent(context)
             val views = RemoteViews(context.packageName, R.layout.widget_music_spotify)
-            val art = state.art?.let { WidgetUtils.centerCrop(it, 512, 200) }
-                ?: WidgetUtils.drawAlbumPlaceholder(context, 512, 200, GREEN)
+            val art = state.art?.let { WidgetUtils.centerCrop(it, 512, 220) }
+                ?: WidgetUtils.drawAlbumPlaceholder(context, 512, 220, GREEN)
             views.setImageViewBitmap(R.id.banner_art, art)
             views.setTextViewText(R.id.song_title, state.title)
             views.setTextViewText(R.id.song_artist, state.artist)
@@ -65,14 +67,28 @@ class SpotifyMusicWidget : AppWidgetProvider() {
                 if (state.isPlaying) R.drawable.ic_pause_white else R.drawable.ic_play_white,
             )
             wireButtons(context, views, SpotifyMusicWidget::class.java, 211)
-            views.setOnClickPendingIntent(
-                R.id.song_title,
-                WidgetUtils.openAppTabPendingIntent(context, "music"),
-            )
+            // Empty state: tapping the widget body opens the phone's music
+            // app. While a session is playing, the title opens the Music tab.
+            if (!state.hasSongs) {
+                views.setOnClickPendingIntent(
+                    R.id.widget_root,
+                    WidgetUtils.openMusicAppPendingIntent(context, 219),
+                )
+            } else {
+                views.setOnClickPendingIntent(
+                    R.id.song_title,
+                    WidgetUtils.openAppTabPendingIntent(context, "music"),
+                )
+            }
             WidgetUtils.updateAll(context, SpotifyMusicWidget::class.java, views)
         }
 
-        /** Shared button wiring for the banner-style music widgets. */
+        /** Shared button wiring for the music widgets. Every button goes
+         *  through the new external-only musicButtonIntent: session active
+         *  -> broadcast to the provider (MusicWidgetActions forwards it to
+         *  the active media session); nothing playing -> opens the phone's
+         *  music app. Request codes: base = prev, +1 play/pause, +2 next,
+         *  +3 stop. */
         fun wireButtons(
             context: Context,
             views: RemoteViews,
@@ -82,29 +98,25 @@ class SpotifyMusicWidget : AppWidgetProvider() {
             views.setOnClickPendingIntent(
                 R.id.btn_prev,
                 WidgetUtils.musicButtonIntent(
-                    context, MusicPlaybackService.ACTION_PREV,
-                    MusicWidgetActions.EXT_PREV, baseCode, providerClass,
+                    context, MusicWidgetActions.EXT_PREV, baseCode, providerClass,
                 ),
             )
             views.setOnClickPendingIntent(
                 R.id.btn_play_pause,
                 WidgetUtils.musicButtonIntent(
-                    context, MusicPlaybackService.ACTION_PLAY_PAUSE,
-                    MusicWidgetActions.EXT_PLAY_PAUSE, baseCode + 1, providerClass,
+                    context, MusicWidgetActions.EXT_PLAY_PAUSE, baseCode + 1, providerClass,
                 ),
             )
             views.setOnClickPendingIntent(
                 R.id.btn_next,
                 WidgetUtils.musicButtonIntent(
-                    context, MusicPlaybackService.ACTION_NEXT,
-                    MusicWidgetActions.EXT_NEXT, baseCode + 2, providerClass,
+                    context, MusicWidgetActions.EXT_NEXT, baseCode + 2, providerClass,
                 ),
             )
             views.setOnClickPendingIntent(
                 R.id.btn_stop,
                 WidgetUtils.musicButtonIntent(
-                    context, MusicPlaybackService.ACTION_STOP,
-                    MusicWidgetActions.EXT_STOP, baseCode + 3, providerClass,
+                    context, MusicWidgetActions.EXT_STOP, baseCode + 3, providerClass,
                 ),
             )
         }

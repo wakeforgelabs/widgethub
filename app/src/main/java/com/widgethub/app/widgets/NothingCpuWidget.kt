@@ -2,6 +2,7 @@ package com.widgethub.app.widgets
 
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -13,10 +14,12 @@ import com.widgethub.app.R
 import com.widgethub.app.WidgetHubPrefs
 
 /**
- * Nothing 2. CPU — 2×2. Black square: live CPU % (from /proc/stat),
- * real chip model, real battery temperature, and a dot bar graph of the
- * last 12 CPU samples (kept in prefs, one per refresh). No made-up
- * numbers — if /proc/stat cannot be read, the last known value is shown.
+ * Nothing 2. CPU — 2×2. Black rounded-square face: live CPU % (from
+ * /proc/stat), real chip model, real battery temperature, and a dot bar
+ * graph of the last 12 CPU samples (kept in prefs, one per refresh). No
+ * made-up numbers — if /proc/stat cannot be read, the last known value
+ * is shown. The face bitmap is drawn per instance at the widget's real
+ * size (nothingWidgetSizePx) so it always fills the widget exactly.
  */
 class NothingCpuWidget : AppWidgetProvider() {
 
@@ -25,11 +28,28 @@ class NothingCpuWidget : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
-        refresh(context)
+        for (id in appWidgetIds) refreshOne(context, id)
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: android.os.Bundle,
+    ) {
+        refreshOne(context, appWidgetId)
     }
 
     companion object {
         fun refresh(context: Context) {
+            val manager = AppWidgetManager.getInstance(context)
+            val ids = manager.getAppWidgetIds(
+                ComponentName(context, NothingCpuWidget::class.java),
+            )
+            for (id in ids) refreshOne(context, id)
+        }
+
+        fun refreshOne(context: Context, appWidgetId: Int) {
             val prefs = WidgetHubPrefs.prefs(context)
             val cpu = readCpuPercent()
             val samples = prefs.getString(WidgetHubPrefs.KEY_CPU_SAMPLES, "")
@@ -54,16 +74,17 @@ class NothingCpuWidget : AppWidgetProvider() {
                 Build.HARDWARE ?: "SOC"
             }
 
+            val (wPx, hPx) = WidgetUtils.nothingWidgetSizePx(context, appWidgetId, 250, 250)
             val views = RemoteViews(context.packageName, R.layout.widget_nothing_cpu)
             val bitmap = WidgetUtils.drawNothingCpu(
-                context, 512, shown, tempC, soc, samples,
+                context, minOf(wPx, hPx), shown, tempC, soc, samples,
             )
             views.setImageViewBitmap(R.id.clock_face, bitmap)
             views.setOnClickPendingIntent(
                 R.id.widget_root,
                 WidgetUtils.openAppPendingIntent(context),
             )
-            WidgetUtils.updateAll(context, NothingCpuWidget::class.java, views)
+            WidgetUtils.updateOne(context, NothingCpuWidget::class.java, appWidgetId, views)
         }
 
         /** Overall CPU busy % since boot, from /proc/stat. -1 if unreadable. */

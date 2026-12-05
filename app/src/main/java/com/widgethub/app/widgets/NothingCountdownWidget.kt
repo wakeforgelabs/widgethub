@@ -2,6 +2,7 @@ package com.widgethub.app.widgets
 
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
@@ -16,7 +17,10 @@ import java.util.concurrent.TimeUnit
  * Nothing 8. Countdown — 4×1. Black wide pill, dot-matrix DD:HH:MM:SS.
  * Shares the countdown target with the normal Countdown widget (same
  * per-widget prefs key) and the same config screen — tap to pick a date.
- * Unconfigured it shows 00:00:00:00 and "TAP TO SET".
+ * Unconfigured it shows 00:00:00:00 and "TAP TO SET". The label is
+ * truncated (take(14)) before drawing, and the face bitmap is drawn per
+ * instance at the widget's real size (nothingWidgetSizePx) so it always
+ * fills the widget exactly.
  */
 class NothingCountdownWidget : AppWidgetProvider() {
 
@@ -26,6 +30,15 @@ class NothingCountdownWidget : AppWidgetProvider() {
         appWidgetIds: IntArray,
     ) {
         for (id in appWidgetIds) refreshOne(context, id)
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: android.os.Bundle,
+    ) {
+        refreshOne(context, appWidgetId)
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
@@ -42,7 +55,7 @@ class NothingCountdownWidget : AppWidgetProvider() {
         fun refresh(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(
-                android.content.ComponentName(context, NothingCountdownWidget::class.java),
+                ComponentName(context, NothingCountdownWidget::class.java),
             )
             for (id in ids) refreshOne(context, id)
         }
@@ -52,10 +65,11 @@ class NothingCountdownWidget : AppWidgetProvider() {
             val target = prefs.getLong(WidgetHubPrefs.countdownTargetKey(appWidgetId), 0L)
             val label = prefs.getString(WidgetHubPrefs.countdownLabelKey(appWidgetId), "")
                 ?: ""
+            val (wPx, hPx) = WidgetUtils.nothingWidgetSizePx(context, appWidgetId, 500, 120)
             val views = RemoteViews(context.packageName, R.layout.widget_nothing_countdown)
             if (target == 0L) {
                 val bitmap = WidgetUtils.drawNothingCountdown(
-                    context, 512, 128, "TAP TO SET", 0L, 0L, 0L, 0L,
+                    context, wPx, hPx, "TAP TO SET", 0L, 0L, 0L, 0L,
                 )
                 views.setImageViewBitmap(R.id.clock_face, bitmap)
             } else {
@@ -67,8 +81,8 @@ class NothingCountdownWidget : AppWidgetProvider() {
                 val minutes = TimeUnit.MILLISECONDS.toMinutes(remaining) % 60
                 val seconds = TimeUnit.MILLISECONDS.toSeconds(remaining) % 60
                 val bitmap = WidgetUtils.drawNothingCountdown(
-                    context, 512, 128,
-                    label.ifBlank { "COUNTDOWN" }, days, hours, minutes, seconds,
+                    context, wPx, hPx,
+                    label.ifBlank { "COUNTDOWN" }.take(14), days, hours, minutes, seconds,
                 )
                 views.setImageViewBitmap(R.id.clock_face, bitmap)
             }

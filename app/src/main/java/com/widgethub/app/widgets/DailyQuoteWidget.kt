@@ -90,7 +90,7 @@ class DailyQuoteWidget : AppWidgetProvider() {
             views.setTextColor(R.id.quote_author, WidgetUtils.inkSecondary())
             views.setTextViewTextSize(
                 R.id.quote_text, TypedValue.COMPLEX_UNIT_SP,
-                WidgetUtils.scaledSp(context, 14f),
+                WidgetUtils.scaledSp(context, 13f),
             )
             views.setTextViewTextSize(
                 R.id.quote_author, TypedValue.COMPLEX_UNIT_SP,

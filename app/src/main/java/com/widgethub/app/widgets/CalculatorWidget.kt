@@ -117,7 +117,7 @@ class CalculatorWidget : AppWidgetProvider() {
             views.setTextColor(R.id.calc_display, WidgetUtils.inkColor())
             views.setTextViewTextSize(
                 R.id.calc_display, TypedValue.COMPLEX_UNIT_SP,
-                WidgetUtils.scaledSp(context, 24f),
+                WidgetUtils.scaledSp(context, 28f),
             )
             val keys = mapOf(
                 R.id.calc_c to "C", R.id.calc_div to "÷", R.id.calc_mul to "×",

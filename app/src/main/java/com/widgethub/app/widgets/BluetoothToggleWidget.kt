@@ -11,6 +11,7 @@ import android.provider.Settings
 import android.util.TypedValue
 import android.widget.RemoteViews
 import com.widgethub.app.R
+import com.widgethub.app.WidgetHubPrefs
 
 /**
  * Tools 6. Bluetooth — 2×1. Shows the real Bluetooth state (On / Off).
@@ -42,11 +43,23 @@ class BluetoothToggleWidget : AppWidgetProvider() {
 
         fun refresh(context: Context) {
             val views = RemoteViews(context.packageName, R.layout.widget_bluetooth)
-            views.setTextViewText(R.id.bt_state, state(context))
+            val stateText = state(context)
+            views.setTextViewText(R.id.bt_state, stateText)
             views.setTextColor(R.id.bt_state, WidgetUtils.inkColor())
             views.setTextViewTextSize(
                 R.id.bt_state, TypedValue.COMPLEX_UNIT_SP,
-                WidgetUtils.scaledSp(context, 14f),
+                WidgetUtils.scaledSp(context, 15f),
+            )
+            // Raised glossy disc: orange when Bluetooth is on, grey when
+            // off (or unknown — "Tap to allow" / "No Bluetooth").
+            val on = stateText == "Bluetooth on"
+            views.setImageViewBitmap(
+                R.id.bt_disc,
+                WidgetUtils.drawGlossyButton(
+                    256,
+                    if (on) WidgetHubPrefs.accent(context)
+                    else android.graphics.Color.parseColor("#BDBDBD"),
+                ),
             )
             // NOTE: Settings.Panel has NO ACTION_BLUETOOTH (only WIFI, NFC,
             // VOLUME, INTERNET_CONNECTIVITY) — using it fails compilation

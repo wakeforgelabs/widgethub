@@ -82,6 +82,15 @@ class ChecklistWidget : AppWidgetProvider() {
                     ) { putExtra(EXTRA_INDEX, i) },
                 )
             }
+            // Header count + progress bar: how many of the three are done.
+            val doneCount = done.count { it == '1' }
+            views.setTextViewText(R.id.check_count, "$doneCount/3")
+            views.setTextColor(R.id.check_count, WidgetHubPrefs.accent(context))
+            views.setTextViewTextSize(
+                R.id.check_count, TypedValue.COMPLEX_UNIT_SP,
+                WidgetUtils.scaledSp(context, 12f),
+            )
+            views.setProgressBar(R.id.check_progress, 3, doneCount, false)
             WidgetUtils.updateAll(context, ChecklistWidget::class.java, views)
         }
     }

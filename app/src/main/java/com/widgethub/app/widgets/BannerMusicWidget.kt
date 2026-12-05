@@ -11,7 +11,9 @@ import com.widgethub.app.WidgetHubPrefs
 
 /** Music 13. Big banner player — 4×2. The whole widget IS the album art
  *  (or an accent placeholder when the song has none), with the song name
- *  and white controls overlaid on a dark strip at the bottom. */
+ *  and white controls overlaid on a dark strip at the bottom. External-
+ *  only: controls the active session via MediaControlService; when
+ *  nothing is playing, tapping the widget opens the phone's music app. */
 class BannerMusicWidget : AppWidgetProvider() {
 
     override fun onUpdate(
@@ -52,6 +54,19 @@ class BannerMusicWidget : AppWidgetProvider() {
                 if (state.isPlaying) R.drawable.ic_pause_white else R.drawable.ic_play_white,
             )
             SpotifyMusicWidget.wireButtons(context, views, BannerMusicWidget::class.java, 241)
+            // Empty state: tapping the widget body opens the phone's music
+            // app. While a session is playing, the title opens the Music tab.
+            if (!state.hasSongs) {
+                views.setOnClickPendingIntent(
+                    R.id.widget_root,
+                    WidgetUtils.openMusicAppPendingIntent(context, 249),
+                )
+            } else {
+                views.setOnClickPendingIntent(
+                    R.id.song_title,
+                    WidgetUtils.openAppTabPendingIntent(context, "music"),
+                )
+            }
             WidgetUtils.updateAll(context, BannerMusicWidget::class.java, views)
         }
     }

@@ -6,7 +6,6 @@ import android.content.Context
 import android.util.TypedValue
 import android.widget.RemoteViews
 import com.widgethub.app.R
-import com.widgethub.app.WidgetHubPrefs
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -26,7 +25,6 @@ class CalendarWidget : AppWidgetProvider() {
 
     companion object {
         fun refresh(context: Context) {
-            val accent = WidgetHubPrefs.accent(context)
             val views = RemoteViews(context.packageName, R.layout.widget_calendar)
 
             val today = Calendar.getInstance()
@@ -39,7 +37,7 @@ class CalendarWidget : AppWidgetProvider() {
             views.setTextColor(R.id.month_text, WidgetUtils.inkColor())
             views.setTextViewTextSize(
                 R.id.month_text, TypedValue.COMPLEX_UNIT_SP,
-                WidgetUtils.scaledSp(context, 15f),
+                WidgetUtils.scaledSp(context, 16f),
             )
 
             val firstDayOfWeek = today.firstDayOfWeek
@@ -58,7 +56,12 @@ class CalendarWidget : AppWidgetProvider() {
                 if (dayNumber in 1..daysInMonth) {
                     views.setTextViewText(viewId, dayNumber.toString())
                     if (isThisMonth && dayNumber == todayDay) {
-                        views.setTextColor(viewId, accent)
+                        // Today: white bold number on a raised orange pill.
+                        views.setTextColor(viewId, android.graphics.Color.WHITE)
+                        views.setInt(
+                            viewId, "setBackgroundResource",
+                            R.drawable.today_pill_3d,
+                        )
                     } else {
                         views.setTextColor(viewId, WidgetUtils.inkColor())
                     }

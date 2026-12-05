@@ -9,7 +9,9 @@ import android.widget.RemoteViews
 import com.widgethub.app.R
 
 /** Music 12. Minimal player — 4×1. Transparent: just the song name and
- *  prev / play / next / stop. No banner, no progress bar. */
+ *  prev / play / next / stop. No banner, no progress bar. External-only:
+ *  controls the active session via MediaControlService; when nothing is
+ *  playing, tapping the widget opens the phone's music app. */
 class MinimalMusicWidget : AppWidgetProvider() {
 
     override fun onUpdate(
@@ -46,10 +48,19 @@ class MinimalMusicWidget : AppWidgetProvider() {
                 if (state.isPlaying) R.drawable.ic_pause else R.drawable.ic_play,
             )
             SpotifyMusicWidget.wireButtons(context, views, MinimalMusicWidget::class.java, 231)
-            views.setOnClickPendingIntent(
-                R.id.song_text_area,
-                WidgetUtils.openAppTabPendingIntent(context, "music"),
-            )
+            // Empty state: tapping the widget body opens the phone's music
+            // app. While a session is playing, the text opens the Music tab.
+            if (!state.hasSongs) {
+                views.setOnClickPendingIntent(
+                    R.id.song_text_area,
+                    WidgetUtils.openMusicAppPendingIntent(context, 239),
+                )
+            } else {
+                views.setOnClickPendingIntent(
+                    R.id.song_text_area,
+                    WidgetUtils.openAppTabPendingIntent(context, "music"),
+                )
+            }
             WidgetUtils.updateAll(context, MinimalMusicWidget::class.java, views)
         }
     }

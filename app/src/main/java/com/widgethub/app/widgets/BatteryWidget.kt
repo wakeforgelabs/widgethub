@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
-import android.util.TypedValue
 import android.widget.RemoteViews
 import com.widgethub.app.R
 import com.widgethub.app.WidgetHubPrefs
@@ -40,27 +39,28 @@ class BatteryWidget : AppWidgetProvider() {
 
             val views = RemoteViews(context.packageName, R.layout.widget_battery)
             if (percent >= 0) {
-                val bitmap = WidgetUtils.drawRing(context, 512, percent / 100f, accent)
-                views.setImageViewBitmap(R.id.battery_ring, bitmap)
-                views.setTextViewText(R.id.battery_percent, "$percent%")
-                views.setTextViewText(
-                    R.id.battery_label,
-                    if (charging) "Charging" else "Battery",
+                // 3D donut with the % and label drawn INTO the ring, so the
+                // value can never drift off the ring or overlap it. Green
+                // while charging, accent otherwise.
+                val ringColor = if (charging) {
+                    android.graphics.Color.parseColor("#34A853")
+                } else {
+                    accent
+                }
+                val bitmap = WidgetUtils.drawDonut3D(
+                    512, percent / 100f, ringColor,
+                    android.graphics.Color.parseColor("#22000000"),
+                    "$percent%", if (charging) "charging" else "battery",
                 )
+                views.setImageViewBitmap(R.id.battery_ring, bitmap)
             } else {
-                views.setTextViewText(R.id.battery_percent, "—")
-                views.setTextViewText(R.id.battery_label, "Battery unavailable")
+                val bitmap = WidgetUtils.drawDonut3D(
+                    512, 0f, accent,
+                    android.graphics.Color.parseColor("#22000000"),
+                    "—", "battery",
+                )
+                views.setImageViewBitmap(R.id.battery_ring, bitmap)
             }
-            views.setTextColor(R.id.battery_percent, WidgetUtils.inkColor())
-            views.setTextColor(R.id.battery_label, WidgetUtils.inkSecondary())
-            views.setTextViewTextSize(
-                R.id.battery_percent, TypedValue.COMPLEX_UNIT_SP,
-                WidgetUtils.scaledSp(context, 30f),
-            )
-            views.setTextViewTextSize(
-                R.id.battery_label, TypedValue.COMPLEX_UNIT_SP,
-                WidgetUtils.scaledSp(context, 13f),
-            )
             views.setOnClickPendingIntent(
                 R.id.widget_root,
                 WidgetUtils.openAppPendingIntent(context),

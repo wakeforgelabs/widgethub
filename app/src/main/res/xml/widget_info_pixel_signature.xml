@@ -5,7 +5,7 @@
     android:targetCellWidth="2"
     android:targetCellHeight="2"
     android:updatePeriodMillis="0"
-    android:initialLayout="@layout/widget_pixel_signature"
+    android:initialLayout="@layout/widget_pixel_sig"
     android:previewImage="@drawable/preview_clock_pixel_signature"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"

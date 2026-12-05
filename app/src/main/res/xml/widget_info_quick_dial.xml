@@ -9,6 +9,6 @@
     android:previewImage="@drawable/preview_quick_dial"
     android:configure="com.widgethub.app.QuickDialConfigActivity"
     android:resizeMode="horizontal|vertical"
-    android:widgetCategory="home_screen"
+    android:widgetCategory="home_screen|keyguard"
     android:description="@string/widget_quick_dial_label"
     />

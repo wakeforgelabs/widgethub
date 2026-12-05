@@ -80,7 +80,7 @@ fun WallpapersScreen(
                         val manager = WallpaperManager.getInstance(context)
                         if (lockToo && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                             manager.setBitmap(bitmap, null, true, WallpaperManager.FLAG_SYSTEM)
-                            manager.setBitmap(bitmap, null, true, WallpaperManager.FLAG_LOCK_SCREEN)
+                            manager.setBitmap(bitmap, null, true, WallpaperManager.FLAG_LOCK)
                         } else if (lockToo) {
                             // Below API 24 there is no lock-screen flag — the
                             // plain setBitmap applies to both screens.

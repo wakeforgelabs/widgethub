@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- AOD Music 4x1 — pure BLACK root. White song title / grey artist,
-     thin progress bar drawn on a bitmap (red fill on a dark track),
-     white prev / play / next / stop controls. Same structure as
-     widget_music (4x1), minus the album art — AOD is minimal. -->
+<!-- AOD Music 4x1 — TRANSPARENT root (v1.5: no black card). White
+     song title / grey artist (both with a soft dark shadow, so they
+     stay readable on a light wallpaper), thin progress bar drawn on a
+     bitmap (red fill on a translucent dark track), white prev / play /
+     next / stop controls. Same structure as widget_music (4x1), minus
+     the album art — AOD is minimal. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#FF000000"
     android:gravity="center_vertical"
     android:orientation="vertical"
     android:padding="8dp">
@@ -35,7 +36,11 @@
                 android:text="Tap to open your music app"
                 android:textColor="#FFFFFF"
                 android:textSize="14sp"
-                android:textStyle="bold" />
+                android:textStyle="bold"
+                android:shadowColor="#B3000000"
+                android:shadowDx="0"
+                android:shadowDy="1"
+                android:shadowRadius="2" />
 
             <TextView
                 android:id="@+id/song_artist"
@@ -45,7 +50,11 @@
                 android:maxLines="1"
                 android:text="Nothing playing right now"
                 android:textColor="#AAAAAA"
-                android:textSize="12sp" />
+                android:textSize="12sp"
+                android:shadowColor="#B3000000"
+                android:shadowDx="0"
+                android:shadowDy="1"
+                android:shadowRadius="2" />
 
         </LinearLayout>
 

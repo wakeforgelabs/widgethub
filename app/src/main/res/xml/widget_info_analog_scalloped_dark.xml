@@ -8,6 +8,6 @@
     android:initialLayout="@layout/widget_analog_scalloped_dark"
     android:previewImage="@drawable/preview_clock_analog_scalloped_dark"
     android:resizeMode="horizontal|vertical"
-    android:widgetCategory="home_screen"
+    android:widgetCategory="home_screen|keyguard"
     android:description="@string/widget_analog_scalloped_dark_label"
     />

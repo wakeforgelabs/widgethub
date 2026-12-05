@@ -8,6 +8,6 @@
     android:initialLayout="@layout/widget_aod_wide"
     android:previewImage="@drawable/preview_aod_edge_clock"
     android:resizeMode="horizontal|vertical"
-    android:widgetCategory="home_screen"
+    android:widgetCategory="home_screen|keyguard"
     android:description="@string/widget_aod_edge_clock_label"
     />

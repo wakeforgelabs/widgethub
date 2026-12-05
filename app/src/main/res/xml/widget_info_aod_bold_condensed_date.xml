@@ -8,6 +8,6 @@
     android:initialLayout="@layout/widget_aod_square"
     android:previewImage="@drawable/preview_aod_bold_condensed_date"
     android:resizeMode="horizontal|vertical"
-    android:widgetCategory="home_screen"
+    android:widgetCategory="home_screen|keyguard"
     android:description="@string/widget_aod_bold_condensed_date_label"
     />

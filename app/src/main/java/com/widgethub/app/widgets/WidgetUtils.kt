@@ -2783,7 +2783,7 @@ fun drawPixelOutlineDigital(
         val cy = sizePx / 2f
         val radius = sizePx * 0.44f
         val thin = sizePx * 0.012f
-        canvas.drawCircle(cx, cy, radius, aodPaint(Color.WHITE, thin * 1.2f, Paint.Style.STROKE, sizePx))
+        canvas.drawCircle(cx, cy, radius, aodPaint(Color.WHITE, thin * 1.2f, Paint.Style.STROKE, sizePx.toFloat()))
         for (i in 0 until 12) {
             val angle = Math.toRadians((i * 30).toDouble())
             val long = i % 3 == 0
@@ -2792,7 +2792,7 @@ fun drawPixelOutlineDigital(
             canvas.drawLine(
                 (cx + r1 * sin(angle)).toFloat(), (cy - r1 * cos(angle)).toFloat(),
                 (cx + r2 * sin(angle)).toFloat(), (cy - r2 * cos(angle)).toFloat(),
-                aodPaint(Color.WHITE, if (long) thin * 1.4f else thin, Paint.Style.STROKE, sizePx),
+                aodPaint(Color.WHITE, if (long) thin * 1.4f else thin, Paint.Style.STROKE, sizePx.toFloat()),
             )
         }
         // Thin (light-weight) 12 / 3 / 6 / 9 — not bold like the other analogs.
@@ -2812,7 +2812,7 @@ fun drawPixelOutlineDigital(
             thin * 2.0f, thin * 1.5f, thin * 0.9f,
             shadow = true,
         )
-        canvas.drawCircle(cx, cy, thin * 1.6f, aodPaint(Color.WHITE, 0f, Paint.Style.FILL, sizePx))
+        canvas.drawCircle(cx, cy, thin * 1.6f, aodPaint(Color.WHITE, 0f, Paint.Style.FILL, sizePx.toFloat()))
         return bitmap
     }
 
@@ -2851,13 +2851,13 @@ fun drawPixelOutlineDigital(
             0f, cy - trackH / 2f, widthPx.toFloat(), cy + trackH / 2f,
             // Translucent dark (v1.5): the wallpaper shows faintly
             // through — a solid dark bar would read as a black block.
-            aodPaint(Color.parseColor("#80000000"), 0f, Paint.Style.FILL, heightPx),
+            aodPaint(Color.parseColor("#80000000"), 0f, Paint.Style.FILL, heightPx.toFloat()),
         )
         val fillW = widthPx * (progress.coerceIn(0, 100) / 100f)
         if (fillW > 0f) {
             canvas.drawRect(
                 0f, cy - trackH / 2f, fillW, cy + trackH / 2f,
-                aodPaint(aodRed(), 0f, Paint.Style.FILL, heightPx),
+                aodPaint(aodRed(), 0f, Paint.Style.FILL, heightPx.toFloat()),
             )
         }
         return bitmap
@@ -2872,12 +2872,12 @@ fun drawPixelOutlineDigital(
         val cy = sizePx * 0.46f
         val radius = sizePx * 0.34f
         val thin = sizePx * 0.012f
-        canvas.drawCircle(cx, cy, radius, aodPaint(Color.parseColor("#333333"), thin * 1.6f, Paint.Style.STROKE, sizePx))
+        canvas.drawCircle(cx, cy, radius, aodPaint(Color.parseColor("#333333"), thin * 1.6f, Paint.Style.STROKE, sizePx.toFloat()))
         if (percent > 0) {
             val arc = RectF(cx - radius, cy - radius, cx + radius, cy + radius)
             canvas.drawArc(
                 arc, -90f, 360f * (percent.coerceIn(0, 100) / 100f), false,
-                aodPaint(aodRed(), thin * 1.6f, Paint.Style.STROKE, sizePx),
+                aodPaint(aodRed(), thin * 1.6f, Paint.Style.STROKE, sizePx.toFloat()),
             )
         }
         val pctPaint = aodTextPaint(Color.WHITE, sizePx * 0.17f)
@@ -2905,7 +2905,7 @@ fun drawPixelOutlineDigital(
         val frame = RectF(pad, pad, widthPx - pad, heightPx - pad)
         canvas.drawRoundRect(
             frame, widthPx * 0.04f, widthPx * 0.04f,
-            aodPaint(Color.WHITE, thin * 1.6f, Paint.Style.STROKE, widthPx),
+            aodPaint(Color.WHITE, thin * 1.6f, Paint.Style.STROKE, widthPx.toFloat()),
         )
         val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = aodGrey()
@@ -2961,7 +2961,7 @@ fun drawPixelOutlineDigital(
         val cy = sizePx * 0.44f
         val radius = sizePx * 0.36f
         val thin = sizePx * 0.012f
-        canvas.drawCircle(cx, cy, radius, aodPaint(Color.WHITE, thin * 1.2f, Paint.Style.STROKE, sizePx))
+        canvas.drawCircle(cx, cy, radius, aodPaint(Color.WHITE, thin * 1.2f, Paint.Style.STROKE, sizePx.toFloat()))
         for (i in 0 until 12) {
             val angle = Math.toRadians((i * 30).toDouble())
             val long = i % 3 == 0
@@ -2970,14 +2970,14 @@ fun drawPixelOutlineDigital(
             canvas.drawLine(
                 (cx + r1 * sin(angle)).toFloat(), (cy - r1 * cos(angle)).toFloat(),
                 (cx + r2 * sin(angle)).toFloat(), (cy - r2 * cos(angle)).toFloat(),
-                aodPaint(Color.WHITE, if (long) thin * 1.4f else thin, Paint.Style.STROKE, sizePx),
+                aodPaint(Color.WHITE, if (long) thin * 1.4f else thin, Paint.Style.STROKE, sizePx.toFloat()),
             )
         }
         val (name, illumination, age) = moonPhaseInfo()
         val fraction = illumination / 100.0
         val synodic = 29.530588853
         val moonR = radius * 0.52f
-        canvas.drawCircle(cx, cy, moonR, aodPaint(Color.parseColor("#EDE8D6"), 0f, Paint.Style.FILL, sizePx))
+        canvas.drawCircle(cx, cy, moonR, aodPaint(Color.parseColor("#EDE8D6"), 0f, Paint.Style.FILL, sizePx.toFloat()))
         // Dark side punched out with CLEAR (v1.5): the wallpaper shows
         // through the unlit part, so the moon reads as a crescent — no
         // black blob on the home screen.
@@ -2990,7 +2990,7 @@ fun drawPixelOutlineDigital(
         } else {
             canvas.drawOval(RectF(cx + t, cy - moonR, cx + moonR, cy + moonR), shadowPaint)
         }
-        canvas.drawCircle(cx, cy, moonR, aodPaint(Color.parseColor("#CFC8B4"), thin * 0.8f, Paint.Style.STROKE, sizePx))
+        canvas.drawCircle(cx, cy, moonR, aodPaint(Color.parseColor("#CFC8B4"), thin * 0.8f, Paint.Style.STROKE, sizePx.toFloat()))
         val namePaint = aodTextPaint(Color.WHITE, sizePx * 0.075f)
         canvas.drawText(name, cx, sizePx * 0.86f, namePaint)
         val illumPaint = aodTextPaint(aodGrey(), sizePx * 0.055f)
@@ -3012,7 +3012,7 @@ fun drawPixelOutlineDigital(
         val blob = scallopedPath(cx, cy, radius, 7, sizePx * 0.045f)
         // Outline only (v1.5): the old solid navy fill read as a black
         // block on the home screen.
-        canvas.drawPath(blob, aodPaint(Color.WHITE, thin * 1.6f, Paint.Style.STROKE, sizePx))
+        canvas.drawPath(blob, aodPaint(Color.WHITE, thin * 1.6f, Paint.Style.STROKE, sizePx.toFloat()))
         val now = Calendar.getInstance()
         val day = java.text.SimpleDateFormat(
             "EEE", java.util.Locale.getDefault(),
@@ -3032,7 +3032,7 @@ fun drawPixelOutlineDigital(
         // Small grey dot at 9 o'clock.
         canvas.drawCircle(
             cx - radius * 0.72f, cy, sizePx * 0.028f,
-            aodPaint(Color.parseColor("#9AA3B2"), 0f, Paint.Style.FILL, sizePx),
+            aodPaint(Color.parseColor("#9AA3B2"), 0f, Paint.Style.FILL, sizePx.toFloat()),
         )
         analogHands(
             canvas, cx, cy, radius, Color.WHITE, Color.parseColor("#C7CDD6"), null,
@@ -3131,7 +3131,7 @@ fun drawPixelOutlineDigital(
         val circleCx = widthPx * 0.88f
         val circleCy = heightPx * 0.44f
         val circleR = heightPx * 0.14f
-        canvas.drawCircle(circleCx, circleCy, circleR, aodPaint(pillGrey, 0f, Paint.Style.FILL, heightPx))
+        canvas.drawCircle(circleCx, circleCy, circleR, aodPaint(pillGrey, 0f, Paint.Style.FILL, heightPx.toFloat()))
         val numPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.BLACK
             textSize = heightPx * 0.17f
@@ -3144,7 +3144,7 @@ fun drawPixelOutlineDigital(
             circleCx - circleR * 0.7f, circleCy + circleR * 1.3f,
         )
         canvas.drawArc(swoosh, 200f, 110f, false,
-            aodPaint(pillGrey, heightPx * 0.012f, Paint.Style.STROKE, heightPx))
+            aodPaint(pillGrey, heightPx * 0.012f, Paint.Style.STROKE, heightPx.toFloat()))
         // "TODAY IS" small above the pill, pill bottom left, both tilted.
         canvas.save()
         canvas.rotate(-6f, widthPx * 0.22f, heightPx * 0.80f)
@@ -3161,7 +3161,7 @@ fun drawPixelOutlineDigital(
             widthPx * 0.42f, heightPx * 0.92f,
         )
         canvas.drawRoundRect(pill, heightPx * 0.09f, heightPx * 0.09f,
-            aodPaint(pillGrey, 0f, Paint.Style.FILL, heightPx))
+            aodPaint(pillGrey, 0f, Paint.Style.FILL, heightPx.toFloat()))
         val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.BLACK
             textSize = heightPx * 0.10f
@@ -3260,13 +3260,13 @@ fun drawPixelOutlineDigital(
             canvas.drawLine(
                 cx, cy,
                 (cx + length * sin(a)).toFloat(), (cy - length * cos(a)).toFloat(),
-                aodPaint(color, width, Paint.Style.STROKE, sizePx),
+                aodPaint(color, width, Paint.Style.STROKE, sizePx.toFloat()),
             )
         }
         hand((hour + minute / 60.0) * 30.0, ringR * 0.55f, thin * 3.0f, Color.WHITE)
         hand((minute + second / 60.0) * 6.0, ringR * 0.72f, thin * 3.0f, Color.WHITE)
         hand(second * 6.0, ringR * 0.75f, thin * 0.9f, Color.parseColor("#FFF3D6"))
-        canvas.drawCircle(cx, cy, thin * 1.4f, aodPaint(Color.parseColor("#9AA3B2"), 0f, Paint.Style.FILL, sizePx))
+        canvas.drawCircle(cx, cy, thin * 1.4f, aodPaint(Color.parseColor("#9AA3B2"), 0f, Paint.Style.FILL, sizePx.toFloat()))
         return bitmap
     }
 
@@ -3294,11 +3294,11 @@ fun drawPixelOutlineDigital(
                 val x = sizePx * colXs[col]
                 val y = sizePx * rowYs[row]
                 if (lit) {
-                    canvas.drawCircle(x, y, dotR, aodPaint(Color.WHITE, 0f, Paint.Style.FILL, sizePx))
+                    canvas.drawCircle(x, y, dotR, aodPaint(Color.WHITE, 0f, Paint.Style.FILL, sizePx.toFloat()))
                 } else {
                     canvas.drawCircle(
                         x, y, dotR,
-                        aodPaint(Color.parseColor("#444444"), sizePx * 0.006f, Paint.Style.STROKE, sizePx),
+                        aodPaint(Color.parseColor("#444444"), sizePx * 0.006f, Paint.Style.STROKE, sizePx.toFloat()),
                     )
                 }
             }

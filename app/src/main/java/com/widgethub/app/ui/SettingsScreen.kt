@@ -270,7 +270,8 @@ fun SettingsScreen(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
                             .background(
-                                if (themeId == id) Color(0xFFF1EEFB) else Color.Transparent,
+                                if (themeId == id) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                                else Color.Transparent,
                             )
                             .clickable { onThemeChange(id) }
                             .padding(10.dp),
@@ -280,7 +281,7 @@ fun SettingsScreen(
                                 .size(28.dp)
                                 .clip(CircleShape)
                                 .background(Color(bgArgb))
-                                .border(1.dp, Color(0xFFE2DCF5), CircleShape),
+                                .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
                         )
                         Text(
                             name,
@@ -291,7 +292,11 @@ fun SettingsScreen(
                                 .padding(start = 12.dp),
                         )
                         if (themeId == id) {
-                            Text("✓", color = WidgetHubPurple, fontWeight = FontWeight.Bold)
+                            Text(
+                                "✓",
+                                color = brightenForDark(MaterialTheme.colorScheme.primary),
+                                fontWeight = FontWeight.Bold,
+                            )
                         }
                     }
                 }
@@ -510,10 +515,10 @@ fun SettingsScreen(
                 Text("About", fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "WidgetHub 1.3.0 — 71 transparent home-screen widgets in " +
-                        "9 categories: Clocks (20), Weather (3), Calendar (4), " +
+                    "WidgetHub 1.4.0 — 100 transparent home-screen widgets in " +
+                        "10 categories: Clocks (26), Weather (5), Calendar (4), " +
                         "Battery (1), Health (3), Steps (1), Music (6), " +
-                        "More (24), Nothing (9).\n\n" +
+                        "More (24), Nothing (15), AOD (15).\n\n" +
                         "• Clocks update every minute; weather every 30 minutes.\n" +
                         "• 1-tap adding works on launchers that support pinning; " +
                         "others need the manual long-press route.\n" +

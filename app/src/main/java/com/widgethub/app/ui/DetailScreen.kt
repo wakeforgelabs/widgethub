@@ -243,12 +243,12 @@ fun DetailScreen(
                 },
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(Color.White),
+                    .background(MaterialTheme.colorScheme.surface),
             ) {
                 Icon(
                     if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                     contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
-                    tint = if (isFavorite) Color(0xFFDB2777) else Color(0xFF1B1530),
+                    tint = if (isFavorite) Color(0xFFDB2777) else MaterialTheme.colorScheme.onSurface,
                 )
             }
         }
@@ -298,7 +298,7 @@ fun DetailScreen(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(24.dp))
                         .background(previewBrush)
-                        .border(1.dp, Color(0xFFE2DCF5), RoundedCornerShape(24.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(24.dp))
                         .padding(28.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -328,12 +328,13 @@ fun DetailScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                // Minimal: smallest, most whitespace, plain white.
+                // Minimal: smallest, most whitespace, plain surface
+                // (v1.4: dark surface instead of the old white block).
                 else -> Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(24.dp))
-                        .background(Color.White)
+                        .background(MaterialTheme.colorScheme.surface)
                         .padding(36.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -360,7 +361,7 @@ fun DetailScreen(
                 Text(
                     widget.category.label,
                     style = MaterialTheme.typography.labelLarge,
-                    color = accent,
+                    color = brightenForDark(accent),
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
@@ -389,7 +390,7 @@ fun DetailScreen(
             if (hasLocationOption) {
                 Card(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -479,7 +480,7 @@ fun DetailScreen(
             // immediately; Pixel Signature clocks redraw live too.
             Card(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -536,7 +537,7 @@ fun DetailScreen(
             // Widget Size — display only, honest note.
             Card(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -549,7 +550,7 @@ fun DetailScreen(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(50))
                                     .background(
-                                        if (sizeChoice == size) accent else Color(0xFFF1EEFB),
+                                        if (sizeChoice == size) accent else MaterialTheme.colorScheme.surfaceVariant,
                                     )
                                     .clickable { sizeChoice = size }
                                     .padding(horizontal = 20.dp, vertical = 10.dp),
@@ -558,7 +559,7 @@ fun DetailScreen(
                                 Text(
                                     size,
                                     color = if (sizeChoice == size) Color.White
-                                    else Color(0xFF1B1530),
+                                    else MaterialTheme.colorScheme.onSurface,
                                     fontWeight = FontWeight.Bold,
                                 )
                             }
@@ -577,7 +578,7 @@ fun DetailScreen(
             // Background — Gradient + colour dots, saved per widget.
             Card(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -605,7 +606,7 @@ fun DetailScreen(
                                     )
                                     .border(
                                         width = if (selected) 3.dp else 1.dp,
-                                        color = if (selected) accent else Color(0xFFE2DCF5),
+                                        color = if (selected) accent else MaterialTheme.colorScheme.outline,
                                         shape = CircleShape,
                                     )
                                     .clickable {
@@ -629,7 +630,7 @@ fun DetailScreen(
             if (isClock) {
                 Card(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -646,7 +647,7 @@ fun DetailScreen(
                                         .background(color)
                                         .border(
                                             width = if (selected) 3.dp else 1.dp,
-                                            color = if (selected) accent else Color(0xFFE2DCF5),
+                                            color = if (selected) accent else MaterialTheme.colorScheme.outline,
                                             shape = CircleShape,
                                         )
                                         .clickable {
@@ -671,7 +672,7 @@ fun DetailScreen(
             if (isBattery) {
                 Card(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -711,7 +712,7 @@ fun DetailScreen(
                 )
                 Card(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -738,7 +739,7 @@ fun DetailScreen(
                                         else -> "Asked first"
                                     },
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = accent,
+                                    color = brightenForDark(accent),
                                 )
                             }
                         }
@@ -788,7 +789,7 @@ private fun StyleThumb(
     onClick: () -> Unit,
 ) {
     val borderWidth = if (selected) 2.dp else 1.dp
-    val borderColor = if (selected) accent else Color(0xFFE2DCF5)
+    val borderColor = if (selected) accent else MaterialTheme.colorScheme.outline
     val shape = RoundedCornerShape(12.dp)
     when (styleId) {
         WidgetHubPrefs.STYLE_3D -> Box(
@@ -823,7 +824,7 @@ private fun StyleThumb(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(shape)
-                .background(Color.White)
+                .background(MaterialTheme.colorScheme.surface)
                 .border(borderWidth, borderColor, shape)
                 .clickable { onClick() }
                 .padding(12.dp),
@@ -858,7 +859,7 @@ private fun StyleThumb(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(shape)
-                .background(Color.White)
+                .background(MaterialTheme.colorScheme.surface)
                 .border(borderWidth, borderColor, shape)
                 .clickable { onClick() }
                 .padding(16.dp),
@@ -882,7 +883,7 @@ private fun OptionRowHeader(
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, tint = WidgetHubPurple, modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription = null, tint = brightenForDark(MaterialTheme.colorScheme.primary), modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
         }
         Text(title, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))

@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
@@ -88,22 +89,26 @@ private data class CategoryTile(
     val icon: ImageVector,
 )
 
-/** The 8 pastel category tiles from the reference, in the same order. */
+/** The 9 category tiles, in the same order — v1.4: deep tinted
+ *  versions of the old pastels, with brighter icon tints, so the
+ *  tiles read on a dark background instead of glowing light. */
 private val TILES = listOf(
-    CategoryTile(Category.CLOCK, Color(0xFFE9E4FF), Color(0xFF7C3AED), Icons.Filled.AccessTime),
-    CategoryTile(Category.WEATHER, Color(0xFFFFF3C4), Color(0xFFD97706), Icons.Filled.WbSunny),
-    CategoryTile(Category.CALENDAR, Color(0xFFD9F5E3), Color(0xFF059669), Icons.Filled.CalendarMonth),
-    CategoryTile(Category.BATTERY, Color(0xFFFFE3C7), Color(0xFFEA580C), Icons.Filled.BatteryFull),
-    CategoryTile(Category.HEALTH, Color(0xFFFFDCE8), Color(0xFFDB2777), Icons.Filled.Favorite),
-    CategoryTile(Category.STEPS, Color(0xFFC9F2EE), Color(0xFF0D9488), Icons.Filled.DirectionsWalk),
-    CategoryTile(Category.MUSIC, Color(0xFFE4E0FF), Color(0xFF7C3AED), Icons.Filled.MusicNote),
-    CategoryTile(Category.MORE, Color(0xFFD6E6FF), Color(0xFF2563EB), Icons.Filled.MoreHoriz),
+    CategoryTile(Category.CLOCK, Color(0xFF2A2140), Color(0xFFB79CFF), Icons.Filled.AccessTime),
+    CategoryTile(Category.WEATHER, Color(0xFF3A2E14), Color(0xFFFBBF24), Icons.Filled.WbSunny),
+    CategoryTile(Category.CALENDAR, Color(0xFF14291F), Color(0xFF34D399), Icons.Filled.CalendarMonth),
+    CategoryTile(Category.BATTERY, Color(0xFF33200F), Color(0xFFFB923C), Icons.Filled.BatteryFull),
+    CategoryTile(Category.HEALTH, Color(0xFF331A24), Color(0xFFF472B6), Icons.Filled.Favorite),
+    CategoryTile(Category.STEPS, Color(0xFF122B28), Color(0xFF2DD4BF), Icons.Filled.DirectionsWalk),
+    CategoryTile(Category.MUSIC, Color(0xFF241B3D), Color(0xFFA78BFA), Icons.Filled.MusicNote),
+    CategoryTile(Category.AOD, Color(0xFF1A1A1A), Color(0xFFFFFFFF), Icons.Filled.NightsStay),
+    CategoryTile(Category.MORE, Color(0xFF16233A), Color(0xFF60A5FA), Icons.Filled.MoreHoriz),
 )
 
 /**
- * Home tab, rebuilt exactly like Jeetu's reference screenshot:
- * light lavender background, purple logo + "Widgets / Smart Widgets,
- * Better You", purple gradient hero, pastel category tiles, a separate
+ * Home tab, rebuilt exactly like Jeetu's reference screenshot —
+ * v1.4: dark theme (near-black background tinted by the selected
+ * bokeh theme), purple logo + "Widgets / Smart Widgets, Better You",
+ * purple gradient hero, dark tinted category tiles, a separate
  * Nothing section, "Popular Widgets", then the full catalogue.
  * Widget previews sit on the theme bokeh background (never a
  * checkerboard, never a black block) — the widgets themselves stay
@@ -126,6 +131,7 @@ fun HomeScreen(
     val totalCount = WidgetCatalog.all.size
     val popular = remember { WidgetCatalog.popular() }
     val nothingWidgets = remember { WidgetCatalog.byCategory(Category.NOTHING) }
+    val aodWidgets = remember { WidgetCatalog.byCategory(Category.AOD) }
     val featured3d = remember {
         FEATURED_3D_IDS.mapNotNull { id -> WidgetCatalog.all.firstOrNull { it.id == id } }
     }
@@ -181,7 +187,7 @@ fun HomeScreen(
                     modifier = Modifier
                         .size(48.dp)
                         .clip(CircleShape)
-                        .background(Color.White),
+                        .background(MaterialTheme.colorScheme.surface),
                 ) {
                     Icon(Icons.Filled.Settings, contentDescription = "Settings")
                 }
@@ -198,8 +204,8 @@ fun HomeScreen(
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = Color.White,
-                    unfocusedContainerColor = Color.White,
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
                     focusedBorderColor = Color.Transparent,
                     unfocusedBorderColor = Color.Transparent,
                 ),
@@ -302,6 +308,32 @@ fun HomeScreen(
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(nothingWidgets, key = { it.id }) { widget ->
+                    WidgetGridCard(
+                        widget = widget,
+                        themeBg = themeBg,
+                        accent = accent,
+                        onClick = { onWidgetClick(widget) },
+                        onAdd = { addFlow.start(widget) },
+                        modifier = Modifier.width(180.dp),
+                    )
+                }
+            }
+        }
+
+
+        // AOD: its own section, like Nothing — pure black faces.
+        item {
+            SectionHeader(
+                title = "AOD",
+                onSeeAll = {
+                    selectedCategory = Category.AOD
+                    scrollToCatalogue()
+                },
+            )
+        }
+        item {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(aodWidgets, key = { it.id }) { widget ->
                     WidgetGridCard(
                         widget = widget,
                         themeBg = themeBg,
@@ -556,7 +588,11 @@ private fun SectionHeader(title: String, onSeeAll: (() -> Unit)?) {
         )
         if (onSeeAll != null) {
             TextButton(onClick = onSeeAll) {
-                Text("See All →", color = WidgetHubPurple, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "See All →",
+                    color = brightenForDark(MaterialTheme.colorScheme.primary),
+                    fontWeight = FontWeight.SemiBold,
+                )
             }
         }
     }
@@ -570,7 +606,7 @@ private fun CategoryTileView(
     modifier: Modifier = Modifier,
 ) {
     val count = WidgetCatalog.byCategory(tile.category).size
-    // 3D: pastel tile, raised with a deeper drop shadow + top gloss
+    // 3D: dark tinted tile, raised with a deeper drop shadow + top gloss
     // (RaisedCard), clearer icon, and a "N widgets" count.
     RaisedCard(
         shape = RoundedCornerShape(20.dp),
@@ -607,7 +643,7 @@ private fun CategoryTileView(
                 modifier = Modifier
                     .size(8.dp)
                     .clip(CircleShape)
-                    .background(WidgetHubPurple),
+                    .background(brightenForDark(MaterialTheme.colorScheme.primary)),
             )
         }
         }
@@ -678,17 +714,20 @@ private fun WidgetGridCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(50))
-                    .background(accent.copy(alpha = 0.12f))
+                    .background(accent.copy(alpha = 0.16f))
                     .clickable { onAdd() }
                     .padding(vertical = 8.dp),
             ) {
+                // Accent text on dark needs lifting (brightenForDark) —
+                // the raw accent (e.g. purple, ink black) is too dim here.
+                val addTint = brightenForDark(accent)
                 Icon(
                     Icons.Filled.Add,
                     contentDescription = null,
-                    tint = accent,
+                    tint = addTint,
                     modifier = Modifier.size(16.dp),
                 )
-                Text("Add", color = accent, fontWeight = FontWeight.Bold)
+                Text("Add", color = addTint, fontWeight = FontWeight.Bold)
             }
         }
     }

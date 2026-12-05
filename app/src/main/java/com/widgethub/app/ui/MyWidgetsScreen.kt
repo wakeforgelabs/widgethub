@@ -134,7 +134,7 @@ fun MyWidgetsScreen(
             item {
                 Card(
                     shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -158,7 +158,7 @@ fun MyWidgetsScreen(
         items(added, key = { it.first.id }) { (widget, count) ->
             Card(
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -177,7 +177,7 @@ fun MyWidgetsScreen(
                         )
                     }
                     TextButton(onClick = { removeWidget = widget }) {
-                        Text("Remove", color = Color(0xFFDC2626))
+                        Text("Remove", color = Color(0xFFF87171))
                     }
                 }
             }
@@ -245,7 +245,7 @@ fun FavoritesScreen(
             item {
                 Card(
                     shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -273,7 +273,7 @@ fun FavoritesScreen(
         items(favorites, key = { it.id }) { widget ->
             Card(
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -312,7 +312,7 @@ private data class PermissionStatus(
 )
 
 /**
- * Profile tab: About (WidgetHub 1.3.0, 71 widgets, 9 categories), a link
+ * Profile tab: About (WidgetHub 1.4.0, 100 widgets, 10 categories), a link
  * to Settings, and a permissions status list — each row shows
  * granted / not granted, with a button to grant it or open settings.
  */
@@ -428,7 +428,7 @@ fun ProfileScreen(
         item {
             Card(
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -439,7 +439,7 @@ fun ProfileScreen(
                         Column {
                             Text("WidgetHub", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
                             Text(
-                                "Version 1.3.0",
+                                "Version 1.4.0",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                             )
@@ -466,7 +466,7 @@ fun ProfileScreen(
         // line under the About section.
         item {
             Text(
-                "Designed & Created by Muse AI  •  WidgetHub 1.3.0  •  71 widgets",
+                "Designed & Created by Muse AI  •  WidgetHub 1.4.0  •  100 widgets",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -490,7 +490,7 @@ fun ProfileScreen(
         items(statuses) { status ->
             Card(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -501,7 +501,7 @@ fun ProfileScreen(
                     Icon(
                         if (status.granted) Icons.Filled.Check else Icons.Filled.Warning,
                         contentDescription = null,
-                        tint = if (status.granted) Color(0xFF059669) else Color(0xFFD97706),
+                        tint = if (status.granted) Color(0xFF34D399) else Color(0xFFFBBF24),
                     )
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
@@ -514,7 +514,7 @@ fun ProfileScreen(
                         Text(
                             if (status.granted) "Granted" else "Not granted",
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (status.granted) Color(0xFF059669) else Color(0xFFD97706),
+                            color = if (status.granted) Color(0xFF34D399) else Color(0xFFFBBF24),
                             fontWeight = FontWeight.SemiBold,
                         )
                     }

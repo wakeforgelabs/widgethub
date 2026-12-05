@@ -4,7 +4,7 @@
     android:minHeight="110dp"
     android:targetCellWidth="4"
     android:targetCellHeight="2"
-    android:updatePeriodMillis="0"
+    android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_aod_wide"
     android:previewImage="@drawable/preview_aod_playful_handdrawn"
     android:resizeMode="horizontal|vertical"

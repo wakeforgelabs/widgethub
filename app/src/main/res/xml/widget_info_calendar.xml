@@ -4,7 +4,7 @@
     android:minHeight="110dp"
     android:targetCellWidth="3"
     android:targetCellHeight="2"
-    android:updatePeriodMillis="0"
+    android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_calendar"
     android:previewImage="@drawable/preview_calendar_mini"
     android:resizeMode="horizontal|vertical"

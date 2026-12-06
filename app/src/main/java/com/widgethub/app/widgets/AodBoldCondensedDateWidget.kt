@@ -33,7 +33,7 @@ class AodBoldCondensedDateWidget : AppWidgetProvider() {
     companion object {
         fun refresh(context: Context) {
             val views = RemoteViews(context.packageName, R.layout.widget_aod_square)
-            val bitmap = WidgetUtils.drawAodBoldCondensedDate(512, WidgetHubPrefs.is24Hour(context, "aod_bold_condensed_date"))
+            val bitmap = WidgetUtils.styleClockBitmap(context, "aod_bold_condensed_date", WidgetUtils.drawAodBoldCondensedDate(512, WidgetHubPrefs.is24Hour(context, "aod_bold_condensed_date")))
             views.setImageViewBitmap(R.id.clock_face, bitmap)
             views.setOnClickPendingIntent(
                 R.id.widget_root,

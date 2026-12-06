@@ -34,10 +34,10 @@ class Digital3DBlockWidget : AppWidgetProvider() {
     companion object {
         fun refresh(context: Context) {
             val views = RemoteViews(context.packageName, R.layout.widget_pixel_sig)
-            val bitmap = WidgetUtils.drawDigital3DBlock(
+            val bitmap = WidgetUtils.styleClockBitmap(context, "digital_3d_block", WidgetUtils.drawDigital3DBlock(
                 512, WidgetHubPrefs.widgetStyle(context, "digital_3d_block"),
                 WidgetHubPrefs.is24Hour(context, "digital_3d_block"),
-            )
+            ))
             views.setImageViewBitmap(R.id.pixel_face, bitmap)
             views.setOnClickPendingIntent(
                 R.id.widget_root,

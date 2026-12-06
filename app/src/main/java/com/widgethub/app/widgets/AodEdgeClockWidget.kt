@@ -47,7 +47,7 @@ class AodEdgeClockWidget : AppWidgetProvider() {
                 status == BatteryManager.BATTERY_STATUS_FULL
 
             val views = RemoteViews(context.packageName, R.layout.widget_aod_wide)
-            val bitmap = WidgetUtils.drawAodEdgeClock(1024, 512, percent, charging, WidgetHubPrefs.is24Hour(context, "aod_edge_clock"))
+            val bitmap = WidgetUtils.styleClockBitmap(context, "aod_edge_clock", WidgetUtils.drawAodEdgeClock(1024, 512, percent, charging, WidgetHubPrefs.is24Hour(context, "aod_edge_clock")))
             views.setImageViewBitmap(R.id.clock_face, bitmap)
             views.setOnClickPendingIntent(
                 R.id.widget_root,

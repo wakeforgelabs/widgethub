@@ -33,7 +33,7 @@ class ChunkyDigitalWidget : AppWidgetProvider() {
     companion object {
         fun refresh(context: Context) {
             val views = RemoteViews(context.packageName, R.layout.widget_aod_square)
-            val bitmap = WidgetUtils.drawChunkyDigital(context, 512, WidgetHubPrefs.is24Hour(context, "aod_chunky_digital"))
+            val bitmap = WidgetUtils.styleClockBitmap(context, "aod_chunky_digital", WidgetUtils.drawChunkyDigital(context, 512, WidgetHubPrefs.is24Hour(context, "aod_chunky_digital")))
             views.setImageViewBitmap(R.id.clock_face, bitmap)
             views.setOnClickPendingIntent(
                 R.id.widget_root,

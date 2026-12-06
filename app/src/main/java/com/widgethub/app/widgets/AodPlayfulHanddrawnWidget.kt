@@ -34,7 +34,7 @@ class AodPlayfulHanddrawnWidget : AppWidgetProvider() {
     companion object {
         fun refresh(context: Context) {
             val views = RemoteViews(context.packageName, R.layout.widget_aod_wide)
-            val bitmap = WidgetUtils.drawAodPlayfulHanddrawn(context, 1024, 512, WidgetHubPrefs.is24Hour(context, "aod_playful_handdrawn"))
+            val bitmap = WidgetUtils.styleClockBitmap(context, "aod_playful_handdrawn", WidgetUtils.drawAodPlayfulHanddrawn(context, 1024, 512, WidgetHubPrefs.is24Hour(context, "aod_playful_handdrawn")))
             views.setImageViewBitmap(R.id.clock_face, bitmap)
             views.setOnClickPendingIntent(
                 R.id.widget_root,

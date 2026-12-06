@@ -34,7 +34,7 @@ class AodDigitalClockWidget : AppWidgetProvider() {
     companion object {
         fun refresh(context: Context) {
             val views = RemoteViews(context.packageName, R.layout.widget_aod_wide)
-            val bitmap = WidgetUtils.drawAodDigital(1024, 512, WidgetHubPrefs.is24Hour(context, "aod_digital_clock"))
+            val bitmap = WidgetUtils.styleClockBitmap(context, "aod_digital_clock", WidgetUtils.drawAodDigital(1024, 512, WidgetHubPrefs.is24Hour(context, "aod_digital_clock")))
             views.setImageViewBitmap(R.id.clock_face, bitmap)
             views.setOnClickPendingIntent(
                 R.id.widget_root,

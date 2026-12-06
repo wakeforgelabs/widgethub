@@ -34,10 +34,10 @@ class DigitalGlass3DWidget : AppWidgetProvider() {
     companion object {
         fun refresh(context: Context) {
             val views = RemoteViews(context.packageName, R.layout.widget_digital_wide)
-            val bitmap = WidgetUtils.drawGlass3DDigital(
+            val bitmap = WidgetUtils.styleClockBitmap(context, "digital_glass_3d", WidgetUtils.drawGlass3DDigital(
                 1024, 512, WidgetHubPrefs.widgetStyle(context, "digital_glass_3d"),
                 WidgetHubPrefs.is24Hour(context, "digital_glass_3d"),
-            )
+            ))
             views.setImageViewBitmap(R.id.clock_face, bitmap)
             views.setOnClickPendingIntent(
                 R.id.widget_root,

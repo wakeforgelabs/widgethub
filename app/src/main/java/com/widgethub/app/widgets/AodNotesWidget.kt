@@ -29,7 +29,7 @@ class AodNotesWidget : AppWidgetProvider() {
         fun refresh(context: Context) {
             val notes = WidgetHubPrefs.notes(context)
             val views = RemoteViews(context.packageName, R.layout.widget_aod_square)
-            val bitmap = WidgetUtils.drawAodNotes(1024, 1024, notes)
+            val bitmap = WidgetUtils.styleClockBitmap(context, "aod_notes", WidgetUtils.drawAodNotes(1024, 1024, notes))
             views.setImageViewBitmap(R.id.clock_face, bitmap)
             val editIntent = Intent(context, NotesEditActivity::class.java)
             val pending = android.app.PendingIntent.getActivity(

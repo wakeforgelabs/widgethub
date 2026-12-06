@@ -34,10 +34,10 @@ class DigitalGold3DWidget : AppWidgetProvider() {
     companion object {
         fun refresh(context: Context) {
             val views = RemoteViews(context.packageName, R.layout.widget_pixel_sig)
-            val bitmap = WidgetUtils.drawGold3DDigital(
+            val bitmap = WidgetUtils.styleClockBitmap(context, "digital_gold_3d", WidgetUtils.drawGold3DDigital(
                 512, WidgetHubPrefs.widgetStyle(context, "digital_gold_3d"),
                 WidgetHubPrefs.is24Hour(context, "digital_gold_3d"),
-            )
+            ))
             views.setImageViewBitmap(R.id.pixel_face, bitmap)
             views.setOnClickPendingIntent(
                 R.id.widget_root,

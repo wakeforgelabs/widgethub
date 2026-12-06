@@ -1,13 +1,12 @@
 package com.widgethub.app
 
-import android.app.Activity
+import androidx.activity.ComponentActivity
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import com.widgethub.app.widgets.PhotoFrameWidget
-import com.widgethub.app.widgets.WidgetUtils
 
 /**
  * v2.1: transparent photo picker for the Photo Frame widget — the
@@ -21,7 +20,7 @@ import com.widgethub.app.widgets.WidgetUtils
  * the frame falls back to the newest gallery photo instead of going
  * blank. A cancelled pick just closes.
  */
-class PhotoPickerActivity : Activity() {
+class PhotoPickerActivity : ComponentActivity() {
 
     private val pickPhoto = registerForActivityResult(
         ActivityResultContracts.PickVisualMedia(),

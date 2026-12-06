@@ -21,6 +21,7 @@ Usage: python3 tools/gen_previews.py
 Writes to app/src/main/res/drawable/preview_*.png (max 512px) and copies
 the same files into previews/ for reference.
 """
+import json
 import math
 import os
 import shutil
@@ -57,6 +58,134 @@ AOD_PILL = (0xC9, 0xD6, 0xE0, 255)       # hand-drawn pill / DECEMBER
 AOD_BEIGE = (0xE8, 0xD8, 0xD0, 255)      # serif minute digits
 AOD_NUM_GREY = (0xC9, 0xD2, 0xDC, 255)   # chunky numerals
 AOD_DIM = (0x2E, 0x2E, 0x2E, 255)        # word-clock inactive words
+
+# Glyph sheets (v1.8): the digit/word art for the hand-drawn, chunky and
+# sage faces lives in app/src/main/assets/glyphs/ as sprite sheets plus
+# glyph_index.json. These helpers are the PIL mirror of GlyphSheet.kt —
+# same sheets, same rects, same top-left placement — so the preview PNGs
+# are exactly what the live widget draws. Sheets are loaded at full
+# resolution here (previews are the sharp reference); the Kotlin side
+# decodes them at inSampleSize 2, which is still supersampled at live
+# widget sizes.
+GLYPH_DIR = os.path.join(ROOT, "app/src/main/assets/glyphs")
+_glyph_index = None
+_glyph_sheets = {}
+
+
+def glyph_index():
+    global _glyph_index
+    if _glyph_index is None:
+        with open(os.path.join(GLYPH_DIR, "glyph_index.json")) as f:
+            _glyph_index = json.load(f)
+    return _glyph_index
+
+
+def glyph_img(sheet, name):
+    """Cropped glyph bitmap from the sprite sheet (full resolution)."""
+    idx = glyph_index()
+    entry = idx[sheet]
+    x, y, w, h = entry["glyphs"][name]
+    if sheet not in _glyph_sheets:
+        _glyph_sheets[sheet] = Image.open(
+            os.path.join(GLYPH_DIR, entry["sheet"])).convert("RGBA")
+    return _glyph_sheets[sheet].crop((x, y, x + w, y + h))
+
+
+def glyph_width(sheet, name, height):
+    idx = glyph_index()
+    x, y, w, h = idx[sheet]["glyphs"][name]
+    return height * w / h
+
+
+def glyph_digits_width(sheet, text, height, gap=0):
+    w = 0
+    for ch in text:
+        if ch.isdigit():
+            w += glyph_width(sheet, "digit_" + ch, height) + gap
+    return w - gap if text else 0
+
+
+def draw_glyph_digits(img, sheet, text, height, x, y, gap=0):
+    """Mirror of GlyphSheet.drawDigits: glyphs top-left at (x, y), each
+    `height` tall. Returns the x just after the last glyph."""
+    cx = x
+    for ch in text:
+        if not ch.isdigit():
+            continue
+        name = "digit_" + ch
+        w = glyph_width(sheet, name, height)
+        g = glyph_img(sheet, name)
+        img.alpha_composite(
+            g.resize((max(1, int(round(w))), int(round(height))), Image.LANCZOS),
+            (int(round(cx)), int(round(y))))
+        cx += w + gap
+    return cx - gap
+
+
+def draw_glyph_word(img, sheet, word, height, x, y):
+    """Mirror of GlyphSheet.drawWord. Returns the x just after the word."""
+    w = glyph_width(sheet, word, height)
+    g = glyph_img(sheet, word)
+    img.alpha_composite(
+        g.resize((max(1, int(round(w))), int(round(height))), Image.LANCZOS),
+        (int(round(x)), int(round(y))))
+    return x + w
+
+
+def draw_glyph_date_label(img, d, word_sheet, digit_sheet, day_short,
+                          day_num, month_short, s, color, digit_color):
+    """Mirror of WidgetUtils.drawDateLabelTopLeft: SAT, 5 Dec top left."""
+    label_h = s * 0.054
+    lx = s * 0.056
+    lx = draw_glyph_word(img, word_sheet, day_short, label_h, lx, s * 0.056)
+    comma_cx = lx + s * 0.008
+    d.ellipse([comma_cx - s * 0.006, s * 0.094 - s * 0.006,
+               comma_cx + s * 0.006, s * 0.094 + s * 0.006], fill=color)
+    lx = comma_cx + s * 0.006 + s * 0.017
+    lx = draw_glyph_digits(img, digit_sheet, day_num, s * 0.057, lx, s * 0.054)
+    draw_glyph_word(img, word_sheet, month_short, label_h, lx + s * 0.017, s * 0.056)
+
+
+def draw_glyph_date_line(img, d, sheet, day_short, day_num, month_short,
+                         s, color):
+    """Mirror of WidgetUtils.drawDateLineCentered: centred SAT . 5 DEC."""
+    word_h = s * 0.0574
+    digit_h = s * 0.0611
+    gap = s * 0.0130
+    dot_r = s * 0.0056
+    total_w = (glyph_width(sheet, day_short, word_h) + gap +
+               dot_r * 2 + gap +
+               glyph_digits_width(sheet, day_num, digit_h) + gap +
+               glyph_width(sheet, month_short, word_h))
+    x = (s - total_w) / 2
+    x = draw_glyph_word(img, sheet, day_short, word_h, x, s * 0.7685)
+    x += gap
+    d.ellipse([x, s * 0.8037 - dot_r, x + 2 * dot_r, s * 0.8037 + dot_r],
+              fill=color)
+    x += dot_r * 2 + gap
+    x = draw_glyph_digits(img, sheet, day_num, digit_h, x, s * 0.7667)
+    x += gap
+    draw_glyph_word(img, sheet, month_short, word_h, x, s * 0.7685)
+
+
+def draw_glyph_time(img, d, sheet, hour, minute, height, top_y, s, gap,
+                    color, colon_color):
+    """Mirror of WidgetUtils.drawDigitalTime: centred HH:MM row, the
+    colon drawn as two solid dots."""
+    dot_r = height / 16
+    colon_w = height / 8 + height / 10
+    total_w = (glyph_digits_width(sheet, hour, height, gap) + gap +
+               colon_w + gap +
+               glyph_digits_width(sheet, minute, height, gap))
+    x = (s - total_w) / 2
+    x = draw_glyph_digits(img, sheet, hour, height, x, top_y, gap=gap)
+    x += gap
+    d.ellipse([x, top_y + height * 0.25 - dot_r,
+               x + 2 * dot_r, top_y + height * 0.25 + dot_r], fill=colon_color)
+    d.ellipse([x, top_y + height * 0.75 - dot_r,
+               x + 2 * dot_r, top_y + height * 0.75 + dot_r], fill=colon_color)
+    x += colon_w + gap
+    draw_glyph_digits(img, sheet, minute, height, x, top_y, gap=gap)
 
 
 def font(px, bold=False):
@@ -2485,38 +2614,43 @@ def aod_bold_condensed_date():
 
 
 def aod_playful_handdrawn():
-    img = canvas(1024, 512)
+    # v1.8: Gochi Hand glyph PNGs (same fractions as
+    # WidgetUtils.drawAodPlayfulHanddrawn). Fixed sample 10:09, Dec 5 2026.
+    # The live face is 4x2 wide, so the layout is recomposed for the wide
+    # canvas (bigger digits than the square design preview) — same
+    # elements, same playful stagger, filling the wide face.
+    w, h = 1024, 512
+    img = canvas(w, h)
     d = ImageDraw.Draw(img)
-    # Big cream digits tilted -6 deg, double-stroked for a hand-drawn
-    # wobble: darker-cream copy offset down-right, cream face on top.
-    tmp = Image.new("RGBA", (1024, 512), (0, 0, 0, 0))
-    td = ImageDraw.Draw(tmp)
-    td.text((471 + 4, 297 + 5), "10:08", font=font(266, bold=True),
-            fill=(0xD8, 0xCD, 0xB2, 255), anchor="mb")
-    td.text((471, 297), "10:08", font=font(266, bold=True), fill=AOD_CREAM,
-            anchor="mb")
-    tmp = tmp.rotate(6, resample=Image.BICUBIC, center=(471, 266))
-    img.alpha_composite(tmp)
+    cream = (0xFE, 0xF8, 0xEC, 255)
+    pill = (0xCF, 0xD8, 0xDD, 255)
+    digit_h = h * 0.58
+    draw_glyph_digits(img, "playful-cream", "10", digit_h, w * 0.03, h * 0.10, gap=w * 0.006)
+    dot_r = h * 0.028
+    dot_cx = w * 0.475
+    d.ellipse([dot_cx - dot_r, h * 0.30 - dot_r, dot_cx + dot_r, h * 0.30 + dot_r], fill=cream)
+    d.ellipse([dot_cx - dot_r, h * 0.46 - dot_r, dot_cx + dot_r, h * 0.46 + dot_r], fill=cream)
+    draw_glyph_digits(img, "playful-cream", "09", digit_h, w * 0.51, h * 0.20, gap=w * 0.006)
     # DECEMBER top right.
-    aod_text(d, 983, 92, "DECEMBER", font(67, bold=True), AOD_PILL, anchor="rs")
-    # Date circle + swoosh arc.
-    ccx, ccy, cr = 901, 225, 72
-    d.ellipse([ccx - cr, ccy - cr, ccx + cr, ccy + cr], fill=AOD_PILL)
-    text_c(d, ccx, ccy + 30, "5", font(87, bold=True), INK, anchor="mb")
-    d.arc([ccx - cr * 1.7, ccy - cr * 1.1, ccx - cr * 0.7, ccy + cr * 1.3],
-          200, 310, fill=AOD_PILL, width=6)
-    # TODAY IS + pill, tilted -6 deg around (225, 410).
-    tmp = Image.new("RGBA", (1024, 512), (0, 0, 0, 0))
-    td = ImageDraw.Draw(tmp)
-    td.text((51 + 5, 358 + 6), "TODAY IS", font=font(38, bold=True),
-            fill=(0, 0, 0, 170), anchor="ls")
-    td.text((51, 358), "TODAY IS", font=font(38, bold=True), fill=AOD_PILL,
-            anchor="ls")
-    td.rounded_rectangle([31, 379, 430, 471], radius=46, fill=AOD_PILL)
-    td.text((230, 425), "SATURDAY", font=font(51, bold=True), fill=INK,
-            anchor="mm")
-    tmp = tmp.rotate(6, resample=Image.BICUBIC, center=(225, 410))
-    img.alpha_composite(tmp)
+    month_h = h * 0.10
+    month_w = glyph_width("playful-grey", "DECEMBER", month_h)
+    draw_glyph_word(img, "playful-grey", "DECEMBER", month_h, w * 0.97 - month_w, h * 0.07)
+    # Date circle top right with the day number in ink.
+    ccx, ccy, cr = w * 0.885, h * 0.38, h * 0.115
+    d.ellipse([ccx - cr, ccy - cr, ccx + cr, ccy + cr], fill=pill)
+    day_h = h * 0.17
+    day_w = glyph_digits_width("playful-ink", "5", day_h)
+    draw_glyph_digits(img, "playful-ink", "5", day_h, ccx - day_w / 2, ccy - day_h / 2)
+    # TODAY IS + pill bottom left.
+    today_h = h * 0.075
+    tx = w * 0.03
+    tx = draw_glyph_word(img, "playful-grey", "TODAY", today_h, tx, h * 0.60)
+    draw_glyph_word(img, "playful-grey", "IS", today_h, tx + w * 0.017, h * 0.60)
+    d.rounded_rectangle([w * 0.01, h * 0.70, w * 0.46, h * 0.93], radius=h * 0.08, fill=pill)
+    pill_h = h * 0.11
+    pill_w = glyph_width("playful-ink", "SATURDAY", pill_h)
+    draw_glyph_word(img, "playful-ink", "SATURDAY", pill_h,
+                    (w * 0.46 - pill_w) / 2, h * 0.70 + (h * 0.23 - pill_h) / 2)
     save(img, "preview_aod_playful_handdrawn.png")
 
 
@@ -2531,31 +2665,207 @@ def aod_serif_stacked():
 
 
 def aod_chunky_numerals():
+    # v1.8: Baloo 2 ExtraBold glyph PNGs (same fractions as
+    # WidgetUtils.drawAodChunkyNumerals). Fixed sample 10:09, Sat 5 Dec.
     s = 512
     img = canvas(s, s)
     d = ImageDraw.Draw(img)
-    aod_text(d, 41, 56, "Sat, 5 Dec", font_light(31), WHITE, anchor="ls")
-    cx, cy, ring_r = 256, int(s * 0.56), int(s * 0.28)
-    num_size = int(s * 0.24)
-    f = font(num_size, bold=True)
-    for label, deg in (("12", 0), ("3", 90), ("6", 180), ("9", 270)):
-        a = math.radians(deg)
-        x = cx + ring_r * math.sin(a)
-        y = cy - ring_r * math.cos(a) + num_size * 0.35
-        d.text((x + 6, y + 7), label, font=f, fill=(0x5A, 0x64, 0x70, 255),
-               anchor="mb")
-        d.text((x, y), label, font=f, fill=AOD_NUM_GREY, anchor="mb")
+    grey = (0xCF, 0xD8, 0xDD, 255)
+    cream = (0xFE, 0xF8, 0xEC, 255)
+    # "Sat, 5 Dec" top left, from glyphs.
+    label_h = s * 0.054
+    lx = s * 0.056
+    lx = draw_glyph_word(img, "chunky-grey", "SAT", label_h, lx, s * 0.056)
+    comma_cx = lx + s * 0.008
+    d.ellipse([comma_cx - s * 0.006, s * 0.094 - s * 0.006,
+               comma_cx + s * 0.006, s * 0.094 + s * 0.006], fill=grey)
+    lx = comma_cx + s * 0.006 + s * 0.017
+    lx = draw_glyph_digits(img, "chunky-grey", "5", s * 0.057, lx, s * 0.054)
+    draw_glyph_word(img, "chunky-grey", "DEC", label_h, lx + s * 0.017, s * 0.056)
+    cx, cy = s / 2, s * 0.556
+    num_h = s * 0.25
+    w12 = glyph_digits_width("chunky-grey", "12", num_h)
+    draw_glyph_digits(img, "chunky-grey", "12", num_h, cx - w12 / 2, s * 0.25)
+    draw_glyph_digits(img, "chunky-grey", "3", num_h, s * 0.769, s * 0.431)
+    w6 = glyph_digits_width("chunky-grey", "6", num_h)
+    draw_glyph_digits(img, "chunky-grey", "6", num_h, cx - w6 / 2, s * 0.722)
+    draw_glyph_digits(img, "chunky-grey", "9", num_h, s * 0.083, s * 0.431)
     thin = s * 0.012
     # Hands for 10:09: hour 304.5 deg, minute 54 deg, second 0 deg.
-    hand(d, cx + 5, cy + 6, 304.5, ring_r * 0.55, thin * 3.0, (0, 0, 0, 80))
-    hand(d, cx + 5, cy + 6, 54.0, ring_r * 0.72, thin * 3.0, (0, 0, 0, 80))
-    hand(d, cx + 5, cy + 6, 0.0, ring_r * 0.75, thin * 0.9, (0, 0, 0, 80))
-    hand(d, cx, cy, 304.5, ring_r * 0.55, thin * 3.0, WHITE)
-    hand(d, cx, cy, 54.0, ring_r * 0.72, thin * 3.0, WHITE)
-    hand(d, cx, cy, 0.0, ring_r * 0.75, thin * 0.9, (0xFF, 0xF3, 0xD6, 255))
+    # Dark offset copies mirror the Kotlin aodPaint shadow.
+    hand(d, cx + 5, cy + 6, 304.5, s * 0.199, thin * 2.6, (0, 0, 0, 80))
+    hand(d, cx + 5, cy + 6, 54.0, s * 0.278, thin * 1.25, (0, 0, 0, 80))
+    hand(d, cx + 5, cy + 6, 0.0, s * 0.306, thin * 0.5, (0, 0, 0, 80))
+    hand(d, cx, cy, 304.5, s * 0.199, thin * 2.6, grey)
+    hand(d, cx, cy, 54.0, s * 0.278, thin * 1.25, cream)
+    hand(d, cx, cy, 0.0, s * 0.306, thin * 0.5, grey)
     d.ellipse([cx - thin * 1.4, cy - thin * 1.4, cx + thin * 1.4, cy + thin * 1.4],
               fill=(0x9A, 0xA3, 0xB2, 255))
     save(img, "preview_aod_chunky_numerals.png")
+
+
+def aod_sage_stacked():
+    # v1.8: Montserrat Black sage glyphs (same fractions as
+    # WidgetUtils.drawSageStackedClock). Fixed sample 10:09. Digits
+    # only — the dark green in the design preview is the wallpaper.
+    s = 512
+    img = canvas(s, s)
+    digit_h = s * 0.435
+    gap = s * 0.004
+    w10 = glyph_digits_width("sage-sage", "10", digit_h, gap)
+    draw_glyph_digits(img, "sage-sage", "10", digit_h, (s - w10) / 2, s * 0.102, gap=gap)
+    w09 = glyph_digits_width("sage-sage", "09", digit_h, gap)
+    draw_glyph_digits(img, "sage-sage", "09", digit_h, (s - w09) / 2, s * 0.463, gap=gap)
+    save(img, "preview_aod_sage_stacked.png")
+
+
+def aod_playful_date():
+    # v1.8: Gochi Hand glyphs (same fractions as
+    # WidgetUtils.drawPlayfulDate). Fixed sample Sat 5 Dec 2026.
+    s = 512
+    img = canvas(s, s)
+    d = ImageDraw.Draw(img)
+    pill = (0xCF, 0xD8, 0xDD, 255)
+    word_h = s * 0.076
+    month_w = glyph_width("playful-grey", "DECEMBER", word_h)
+    draw_glyph_word(img, "playful-grey", "DECEMBER", word_h, (s - month_w) / 2, s * 0.157)
+    digit_h = s * 0.435
+    gap = s * 0.006
+    day_w = glyph_digits_width("playful-cream", "05", digit_h, gap)
+    draw_glyph_digits(img, "playful-cream", "05", digit_h, (s - day_w) / 2, s * 0.269, gap=gap)
+    d.rounded_rectangle([s * 0.222, s * 0.75, s * 0.778, s * 0.861],
+                        radius=s * 0.056, fill=pill)
+    pill_w = glyph_width("playful-ink", "SATURDAY", word_h)
+    draw_glyph_word(img, "playful-ink", "SATURDAY", word_h,
+                    (s - pill_w) / 2, s * 0.75 + (s * 0.111 - word_h) / 2)
+    save(img, "preview_aod_playful_date.png")
+
+
+def aod_chunky_date():
+    # v1.8: Baloo 2 ExtraBold glyphs (same fractions as
+    # WidgetUtils.drawChunkyDate). Fixed sample Sat 5 Dec 2026.
+    s = 512
+    img = canvas(s, s)
+    word_h = s * 0.072
+    name_w = glyph_width("chunky-grey", "SATURDAY", word_h)
+    draw_glyph_word(img, "chunky-grey", "SATURDAY", word_h, (s - name_w) / 2, s * 0.167)
+    digit_h = s * 0.444
+    gap = s * 0.006
+    day_w = glyph_digits_width("chunky-grey", "05", digit_h, gap)
+    draw_glyph_digits(img, "chunky-grey", "05", digit_h, (s - day_w) / 2, s * 0.259, gap=gap)
+    month_w = glyph_width("chunky-grey", "DECEMBER", word_h)
+    draw_glyph_word(img, "chunky-grey", "DECEMBER", word_h, (s - month_w) / 2, s * 0.741)
+    save(img, "preview_aod_chunky_date.png")
+
+
+def aod_playful_analog():
+    # v1.8b: Gochi Hand glyphs (same fractions as
+    # WidgetUtils.drawPlayfulAnalog). Fixed sample 10:09, Sat 5 Dec.
+    s = 512
+    img = canvas(s, s)
+    d = ImageDraw.Draw(img)
+    grey = (0xCF, 0xD8, 0xDD, 255)
+    cream = (0xFE, 0xF8, 0xEC, 255)
+    draw_glyph_date_label(img, d, "playful-grey", "playful-cream",
+                          "SAT", "5", "DEC", s, grey, cream)
+    cx, cy = s / 2, s * 0.556
+    num_h = s * 0.2315
+    w12 = glyph_digits_width("playful-cream", "12", num_h)
+    draw_glyph_digits(img, "playful-cream", "12", num_h, cx - w12 / 2, s * 0.2685)
+    draw_glyph_digits(img, "playful-cream", "3", num_h, s * 0.7593, s * 0.4444)
+    w6 = glyph_digits_width("playful-cream", "6", num_h)
+    draw_glyph_digits(img, "playful-cream", "6", num_h, cx - w6 / 2, s * 0.7222)
+    draw_glyph_digits(img, "playful-cream", "9", num_h, s * 0.0926, s * 0.4444)
+    thin = s * 0.012
+    # Hands for 10:09: hour 304.5 deg, minute 54 deg, second 0 deg.
+    # Dark offset copies mirror the Kotlin aodPaint shadow.
+    hand(d, cx + 5, cy + 6, 304.5, s * 0.199, thin * 2.6, (0, 0, 0, 80))
+    hand(d, cx + 5, cy + 6, 54.0, s * 0.278, thin * 1.25, (0, 0, 0, 80))
+    hand(d, cx + 5, cy + 6, 0.0, s * 0.306, thin * 0.5, (0, 0, 0, 80))
+    hand(d, cx, cy, 304.5, s * 0.199, thin * 2.6, grey)
+    hand(d, cx, cy, 54.0, s * 0.278, thin * 1.25, cream)
+    hand(d, cx, cy, 0.0, s * 0.306, thin * 0.5, grey)
+    d.ellipse([cx - thin * 1.4, cy - thin * 1.4, cx + thin * 1.4, cy + thin * 1.4],
+              fill=(0x9A, 0xA3, 0xB2, 255))
+    save(img, "preview_aod_playful_analog.png")
+
+
+def aod_chunky_digital():
+    # v1.8b: Baloo 2 ExtraBold glyphs (same fractions as
+    # WidgetUtils.drawChunkyDigital). Fixed sample 10:09, Sat 5 Dec.
+    s = 512
+    img = canvas(s, s)
+    d = ImageDraw.Draw(img)
+    grey = (0xCF, 0xD8, 0xDD, 255)
+    digit_h = s * 0.3519
+    draw_glyph_time(img, d, "chunky-grey", "10", "09", digit_h,
+                    s * 0.3519, s, s * 0.0037, grey, grey)
+    draw_glyph_date_line(img, d, "chunky-grey", "SAT", "5", "DEC", s, grey)
+    save(img, "preview_aod_chunky_digital.png")
+
+
+def aod_sage_analog():
+    # v1.8b: Montserrat Black sage glyphs (same fractions as
+    # WidgetUtils.drawSageAnalog). Fixed sample 10:09, Sat 5 Dec.
+    s = 512
+    img = canvas(s, s)
+    d = ImageDraw.Draw(img)
+    grey = (0xCF, 0xD8, 0xDD, 255)
+    sage = (0x7F, 0xA0, 0x8D, 255)
+    draw_glyph_date_label(img, d, "sage-sage", "sage-sage",
+                          "SAT", "5", "DEC", s, sage, sage)
+    cx, cy = s / 2, s * 0.556
+    num_h = s * 0.2315
+    w12 = glyph_digits_width("sage-sage", "12", num_h)
+    draw_glyph_digits(img, "sage-sage", "12", num_h, cx - w12 / 2, s * 0.2685)
+    draw_glyph_digits(img, "sage-sage", "3", num_h, s * 0.7593, s * 0.4444)
+    w6 = glyph_digits_width("sage-sage", "6", num_h)
+    draw_glyph_digits(img, "sage-sage", "6", num_h, cx - w6 / 2, s * 0.7222)
+    draw_glyph_digits(img, "sage-sage", "9", num_h, s * 0.0926, s * 0.4444)
+    thin = s * 0.012
+    # Hands for 10:09: hour 304.5 deg, minute 54 deg, second 0 deg.
+    hand(d, cx + 5, cy + 6, 304.5, s * 0.199, thin * 2.6, (0, 0, 0, 80))
+    hand(d, cx + 5, cy + 6, 54.0, s * 0.278, thin * 1.25, (0, 0, 0, 80))
+    hand(d, cx + 5, cy + 6, 0.0, s * 0.306, thin * 0.5, (0, 0, 0, 80))
+    hand(d, cx, cy, 304.5, s * 0.199, thin * 2.6, sage)
+    hand(d, cx, cy, 54.0, s * 0.278, thin * 1.25, sage)
+    hand(d, cx, cy, 0.0, s * 0.306, thin * 0.5, grey)
+    d.ellipse([cx - thin * 1.4, cy - thin * 1.4, cx + thin * 1.4, cy + thin * 1.4],
+              fill=sage)
+    save(img, "preview_aod_sage_analog.png")
+
+
+def aod_sage_date():
+    # v1.8b: Montserrat Black sage glyphs (same fractions as
+    # WidgetUtils.drawSageDate). Fixed sample Sat 5 Dec 2026.
+    s = 512
+    img = canvas(s, s)
+    sage = (0x7F, 0xA0, 0x8D, 255)
+    word_h = s * 0.0722
+    month_w = glyph_width("sage-sage", "DECEMBER", word_h)
+    draw_glyph_word(img, "sage-sage", "DECEMBER", word_h, (s - month_w) / 2, s * 0.1667)
+    digit_h = s * 0.4352
+    gap = s * 0.0056
+    day_w = glyph_digits_width("sage-sage", "05", digit_h, gap)
+    draw_glyph_digits(img, "sage-sage", "05", digit_h, (s - day_w) / 2, s * 0.2685, gap=gap)
+    name_w = glyph_width("sage-sage", "SATURDAY", word_h)
+    draw_glyph_word(img, "sage-sage", "SATURDAY", word_h, (s - name_w) / 2, s * 0.7407)
+    save(img, "preview_aod_sage_date.png")
+
+
+def aod_outline_digital():
+    # v1.8b: Baloo 2 ExtraBold stroke-only outline glyphs (same
+    # fractions as WidgetUtils.drawOutlineDigital). Fixed sample
+    # 10:09, Sat 5 Dec. Date line is solid chunky-grey.
+    s = 512
+    img = canvas(s, s)
+    d = ImageDraw.Draw(img)
+    grey = (0xCF, 0xD8, 0xDD, 255)
+    digit_h = s * 0.3519
+    draw_glyph_time(img, d, "chunky-outline-grey", "10", "09", digit_h,
+                    s * 0.3519, s, s * 0.0037, grey, grey)
+    draw_glyph_date_line(img, d, "chunky-grey", "SAT", "5", "DEC", s, grey)
+    save(img, "preview_aod_outline_digital.png")
 
 
 def aod_binary_clock():
@@ -2812,12 +3122,20 @@ def main():
     aod_playful_handdrawn()
     aod_serif_stacked()
     aod_chunky_numerals()
+    aod_sage_stacked()
+    aod_playful_date()
+    aod_chunky_date()
+    aod_playful_analog()
+    aod_chunky_digital()
+    aod_sage_analog()
+    aod_sage_date()
+    aod_outline_digital()
     aod_binary_clock()
     aod_word_clock()
     aod_edge_clock()
     sunrise_sunset()
     moon_phase_pro()
-    print("done: 100 previews")
+    print("done: 103 previews")
 
 
 if __name__ == "__main__":

@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -69,6 +70,7 @@ import androidx.core.content.edit
 import com.widgethub.app.Category
 import com.widgethub.app.PermissionKind
 import com.widgethub.app.WeatherRepository
+import com.widgethub.app.WidgetCatalog
 import com.widgethub.app.WidgetHubPrefs
 import com.widgethub.app.WidgetInfo
 import com.widgethub.app.WidgetUpdateScheduler
@@ -120,6 +122,16 @@ private val SKETCH_OPTION = Triple(
 /** Widgets that offer the Sketch style (and default to it). */
 private val NOTES_STYLE_IDS = setOf("notes_todo", "quick_note", "sketch_checklist")
 
+/** The 3 time-format options for digital clocks (v1.9): follow the
+ *  phone setting (default), or force 12-hour / 24-hour. Stored per
+ *  widget via WidgetHubPrefs.setWidgetTimeFormat. Only shown for the
+ *  widgets in WidgetCatalog.DIGITAL_CLOCK_IDS. */
+private val TIME_FORMAT_OPTIONS = listOf(
+    Triple(WidgetHubPrefs.TIME_FORMAT_SYSTEM, "System default", "Follows your phone setting"),
+    Triple(WidgetHubPrefs.TIME_FORMAT_12, "12-hour", "01–12"),
+    Triple(WidgetHubPrefs.TIME_FORMAT_24, "24-hour", "00–23"),
+)
+
 /**
  * Widget detail screen, like the reference: big preview on a theme-bokeh
  * background (never a checkerboard), name + one-line description,
@@ -165,6 +177,18 @@ fun DetailScreen(
         style = newStyle
         WidgetHubPrefs.setWidgetStyle(context, widget.id, newStyle)
         // Live widgets that read the style (Pixel Signature clocks) redraw.
+        WidgetUtils.refreshAll(context)
+    }
+    // Time format, digital clocks only (v1.9): System default follows the
+    // phone setting, so a widget added on a 12-hour phone already shows
+    // 12-hour time until the user picks otherwise here.
+    var timeFormat by remember(widget.id) {
+        mutableStateOf(WidgetHubPrefs.widgetTimeFormat(context, widget.id))
+    }
+    fun applyTimeFormat(newFormat: String) {
+        timeFormat = newFormat
+        WidgetHubPrefs.setWidgetTimeFormat(context, widget.id, newFormat)
+        // Live digital clocks redraw with the new format.
         WidgetUtils.refreshAll(context)
     }
     var bgChoice by remember(widget.id) {
@@ -532,6 +556,70 @@ fun DetailScreen(
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                         modifier = Modifier.padding(top = 8.dp),
                     )
+                }
+            }
+
+            // Time format — digital clocks only (v1.9). System default
+            // follows the phone setting, so a widget added on a 12-hour
+            // phone already shows 12-hour time.
+            if (widget.id in WidgetCatalog.DIGITAL_CLOCK_IDS) {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        OptionRowHeader(
+                            icon = Icons.Filled.Schedule,
+                            title = "Time format",
+                            value = TIME_FORMAT_OPTIONS.firstOrNull { it.first == timeFormat }?.second ?: "System default",
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            TIME_FORMAT_OPTIONS.forEach { (id, name, desc) ->
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(50))
+                                            .background(
+                                                if (timeFormat == id) accent else MaterialTheme.colorScheme.surfaceVariant,
+                                            )
+                                            .clickable { applyTimeFormat(id) }
+                                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            name,
+                                            color = if (timeFormat == id) Color.White
+                                            else MaterialTheme.colorScheme.onSurface,
+                                            fontWeight = FontWeight.Bold,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                    }
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        desc,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            "System default follows your phone setting — a 12-hour " +
+                                "phone shows 12-hour time, a 24-hour phone shows " +
+                                "24-hour time. Pick 12-hour or 24-hour to force it " +
+                                "for this widget only.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
                 }
             }
 

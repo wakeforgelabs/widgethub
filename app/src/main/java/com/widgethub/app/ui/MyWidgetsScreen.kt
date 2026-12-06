@@ -6,7 +6,9 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.os.Process
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -56,6 +58,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.widgethub.app.BuildConfig
+import com.widgethub.app.Category
 import com.widgethub.app.MediaControlService
 import com.widgethub.app.WidgetCatalog
 import com.widgethub.app.WidgetHubPrefs
@@ -312,7 +316,7 @@ private data class PermissionStatus(
 )
 
 /**
- * Profile tab: About (WidgetHub 1.4.0, 100 widgets, 10 categories), a link
+ * Profile tab: About (version, widget + category counts), a link
  * to Settings, and a permissions status list — each row shows
  * granted / not granted, with a button to grant it or open settings.
  */
@@ -358,9 +362,26 @@ fun ProfileScreen(
         }
     }
 
+    // v1.9: battery-optimizations exemption — the same grant the app-open
+    // gate asks for. Recomputed on every resume (refreshTick).
+    fun batteryOptGranted(): Boolean {
+        return try {
+            val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+            power.isIgnoringBatteryOptimizations(context.packageName)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     // Recomputed on every resume (refreshTick) so statuses stay true.
     val statuses = remember(refreshTick) {
         listOf(
+        PermissionStatus(
+            label = "Background running",
+            detail = "Lets the clock keep ticking when the phone is idle. Without it, clocks can freeze.",
+            granted = batteryOptGranted(),
+            settingsAction = Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+        ),
         PermissionStatus(
             label = "Notification access",
             detail = "Lets music widgets control Spotify / YT Music that is already playing.",
@@ -439,7 +460,7 @@ fun ProfileScreen(
                         Column {
                             Text("WidgetHub", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
                             Text(
-                                "Version 1.4.0",
+                                "Version ${BuildConfig.VERSION_NAME}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                             )
@@ -447,9 +468,8 @@ fun ProfileScreen(
                     }
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        "71 transparent home-screen widgets in 9 categories: " +
-                            "Clocks (20), Weather (3), Calendar (4), Battery (1), " +
-                            "Health (3), Steps (1), Music (6), More (24), Nothing (9).",
+                        "${WidgetCatalog.all.size} transparent home-screen widgets in " +
+                            "${Category.values().size} categories.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
                     )
@@ -466,7 +486,7 @@ fun ProfileScreen(
         // line under the About section.
         item {
             Text(
-                "Designed & Created by Muse AI  •  WidgetHub 1.4.0  •  100 widgets",
+                "Designed & Created by Muse AI  •  WidgetHub ${BuildConfig.VERSION_NAME}  •  ${WidgetCatalog.all.size} widgets",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -525,7 +545,14 @@ fun ProfileScreen(
                                     singlePermissionLauncher.launch(it)
                                 } ?: status.settingsAction?.let { action ->
                                     try {
-                                        context.startActivity(Intent(action))
+                                        // v1.9: the battery request page
+                                        // needs the package Uri to open
+                                        // this app's entry directly.
+                                        val intent = Intent(action)
+                                        if (action == Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS) {
+                                            intent.data = Uri.parse("package:${context.packageName}")
+                                        }
+                                        context.startActivity(intent)
                                     } catch (_: Exception) {
                                         // No system page — status stays as-is.
                                     }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,7 +24,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -56,12 +56,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -70,11 +72,12 @@ import com.widgethub.app.WidgetCatalog
 import com.widgethub.app.WidgetInfo
 import kotlinx.coroutines.launch
 
-// Fixed LazyColumn positions (search is empty) so the hero button and the
-// category tiles can scroll straight to the catalogue. v1.3: the Featured
-// 3D carousel added two items (header + row) after Popular, so the
-// catalogue header moved from 10 to 12.
-private const val CATALOGUE_INDEX = 12
+// Fixed LazyColumn position of the catalogue header (search is empty):
+// 0 top bar, 1 search, 2 hero, 3 categories header, 4-5 category rows,
+// 6 Nothing header, 7 Nothing row, 8 AOD header, 9 AOD row, 10 Popular
+// header, 11 Popular row, 12 Featured header, 13 Featured row,
+// 14 catalogue header. (Was 12 before the AOD section was added.)
+private const val CATALOGUE_INDEX = 14
 
 /** The six new real-3D digital clocks (v1.3), in carousel order. */
 private val FEATURED_3D_IDS = listOf(
@@ -106,13 +109,10 @@ private val TILES = listOf(
 
 /**
  * Home tab, rebuilt exactly like Jeetu's reference screenshot —
- * v1.4: dark theme (near-black background tinted by the selected
- * bokeh theme), purple logo + "Widgets / Smart Widgets, Better You",
- * purple gradient hero, dark tinted category tiles, a separate
- * Nothing section, "Popular Widgets", then the full catalogue.
- * Widget previews sit on the theme bokeh background (never a
- * checkerboard, never a black block) — the widgets themselves stay
- * transparent on the real home screen.
+ * v1.9: tapping a category opens a dedicated CategoryScreen (a new
+ * destination) instead of filtering the catalogue inline. Cards are
+ * uniform now (fixed 3:2 preview box, preview fitted inside) and the
+ * Add button lives ONLY on the detail screen — cards just open it.
  */
 @Composable
 fun HomeScreen(
@@ -121,14 +121,14 @@ fun HomeScreen(
     themeBg: Color,
     onOpenSettings: () -> Unit,
     onWidgetClick: (WidgetInfo) -> Unit,
+    onCategoryClick: (Category?) -> Unit,
 ) {
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    val addFlow = rememberAddWidgetFlow()
     var query by remember { mutableStateOf("") }
-    var selectedCategory by remember { mutableStateOf<Category?>(null) }
 
     val totalCount = WidgetCatalog.all.size
+    val categoryCount = Category.values().size
     val popular = remember { WidgetCatalog.popular() }
     val nothingWidgets = remember { WidgetCatalog.byCategory(Category.NOTHING) }
     val aodWidgets = remember { WidgetCatalog.byCategory(Category.AOD) }
@@ -136,9 +136,9 @@ fun HomeScreen(
         FEATURED_3D_IDS.mapNotNull { id -> WidgetCatalog.all.firstOrNull { it.id == id } }
     }
 
-    val catalogue: List<WidgetInfo> = remember(selectedCategory) {
-        selectedCategory?.let { WidgetCatalog.byCategory(it) } ?: WidgetCatalog.all
-    }
+    // v1.9: the catalogue is always the full list — categories open
+    // their own screen (onCategoryClick), never a filter here.
+    val catalogue: List<WidgetInfo> = remember { WidgetCatalog.all }
     val searchResults = remember(query) {
         if (query.isBlank()) emptyList()
         else {
@@ -228,7 +228,6 @@ fun HomeScreen(
                             themeBg = themeBg,
                             accent = accent,
                             onClick = { onWidgetClick(widget) },
-                            onAdd = { addFlow.start(widget) },
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -254,14 +253,12 @@ fun HomeScreen(
             HeroCard(onExplore = ::scrollToCatalogue)
         }
 
-        // 3–5 — Categories.
+        // 3–5 — Categories. v1.9: tapping a tile opens its dedicated
+        // screen — the Home list never filters or scrolls for it.
         item {
             SectionHeader(
                 title = "Categories",
-                onSeeAll = {
-                    selectedCategory = null
-                    scrollToCatalogue()
-                },
+                onSeeAll = { onCategoryClick(null) },
             )
         }
         item {
@@ -269,11 +266,7 @@ fun HomeScreen(
                 TILES.take(4).forEach { tile ->
                     CategoryTileView(
                         tile = tile,
-                        selected = selectedCategory == tile.category,
-                        onClick = {
-                            selectedCategory = tile.category
-                            scrollToCatalogue()
-                        },
+                        onClick = { onCategoryClick(tile.category) },
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -284,11 +277,7 @@ fun HomeScreen(
                 TILES.drop(4).forEach { tile ->
                     CategoryTileView(
                         tile = tile,
-                        selected = selectedCategory == tile.category,
-                        onClick = {
-                            selectedCategory = tile.category
-                            scrollToCatalogue()
-                        },
+                        onClick = { onCategoryClick(tile.category) },
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -299,10 +288,7 @@ fun HomeScreen(
         item {
             SectionHeader(
                 title = "Nothing",
-                onSeeAll = {
-                    selectedCategory = Category.NOTHING
-                    scrollToCatalogue()
-                },
+                onSeeAll = { onCategoryClick(Category.NOTHING) },
             )
         }
         item {
@@ -313,7 +299,6 @@ fun HomeScreen(
                         themeBg = themeBg,
                         accent = accent,
                         onClick = { onWidgetClick(widget) },
-                        onAdd = { addFlow.start(widget) },
                         modifier = Modifier.width(180.dp),
                     )
                 }
@@ -325,10 +310,7 @@ fun HomeScreen(
         item {
             SectionHeader(
                 title = "AOD",
-                onSeeAll = {
-                    selectedCategory = Category.AOD
-                    scrollToCatalogue()
-                },
+                onSeeAll = { onCategoryClick(Category.AOD) },
             )
         }
         item {
@@ -339,21 +321,17 @@ fun HomeScreen(
                         themeBg = themeBg,
                         accent = accent,
                         onClick = { onWidgetClick(widget) },
-                        onAdd = { addFlow.start(widget) },
                         modifier = Modifier.width(180.dp),
                     )
                 }
             }
         }
 
-        // 8–9 — Popular Widgets.
+        // 10–11 — Popular Widgets.
         item {
             SectionHeader(
                 title = "✦ Popular Widgets",
-                onSeeAll = {
-                    selectedCategory = null
-                    scrollToCatalogue()
-                },
+                onSeeAll = { onCategoryClick(null) },
             )
         }
         item {
@@ -364,21 +342,17 @@ fun HomeScreen(
                         themeBg = themeBg,
                         accent = accent,
                         onClick = { onWidgetClick(widget) },
-                        onAdd = { addFlow.start(widget) },
                         modifier = Modifier.width(240.dp),
                     )
                 }
             }
         }
 
-        // 10–11 — Featured 3D: the six new real-3D digital clocks (v1.3).
+        // 12–13 — Featured 3D: the six new real-3D digital clocks (v1.3).
         item {
             SectionHeader(
                 title = "✦ Featured 3D",
-                onSeeAll = {
-                    selectedCategory = Category.CLOCK
-                    scrollToCatalogue()
-                },
+                onSeeAll = { onCategoryClick(Category.CLOCK) },
             )
         }
         item {
@@ -389,24 +363,24 @@ fun HomeScreen(
                         themeBg = themeBg,
                         accent = accent,
                         onClick = { onWidgetClick(widget) },
-                        onAdd = { addFlow.start(widget) },
                         modifier = Modifier.width(200.dp),
                     )
                 }
             }
         }
 
-        // 12+ — Catalogue (filtered by the tapped category tile).
+        // 14 — Catalogue: always the full list (v1.9 — categories open
+        // their own screen, the Home catalogue never filters).
         item(key = "catalogue_header") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = selectedCategory?.label ?: "All Widgets",
+                    text = "All Widgets",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
-                    text = "$totalCount widgets · 9 categories",
+                    text = "$totalCount widgets · $categoryCount categories",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                 )
@@ -420,7 +394,6 @@ fun HomeScreen(
                         themeBg = themeBg,
                         accent = accent,
                         onClick = { onWidgetClick(widget) },
-                        onAdd = { addFlow.start(widget) },
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -429,8 +402,6 @@ fun HomeScreen(
         }
         item { Spacer(Modifier.height(16.dp)) }
     }
-
-    addFlow.Dialogs()
 }
 
 /** Purple rounded-square logo with 4 white dots, like the reference. */
@@ -601,64 +572,83 @@ private fun SectionHeader(title: String, onSeeAll: (() -> Unit)?) {
 @Composable
 private fun CategoryTileView(
     tile: CategoryTile,
-    selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val count = WidgetCatalog.byCategory(tile.category).size
-    // 3D: dark tinted tile, raised with a deeper drop shadow + top gloss
-    // (RaisedCard), clearer icon, and a "N widgets" count.
+    // v1.9 premium tile: soft diagonal gradient (tile tint fading into
+    // near-black), the icon in a tinted circle, bold label, and the
+    // count as a small pill — no selection dot anymore (a tap opens
+    // the dedicated category screen instead of filtering here).
     RaisedCard(
         shape = RoundedCornerShape(20.dp),
         elevation = 12.dp,
-        background = Brush.linearGradient(listOf(tile.bg, tile.bg)),
+        background = Brush.linearGradient(
+            listOf(tile.bg, lerp(tile.bg, Color.Black, 0.45f)),
+        ),
         modifier = modifier.clickable { onClick() },
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 16.dp, horizontal = 4.dp),
+                .padding(vertical = 14.dp, horizontal = 4.dp),
         ) {
-        Icon(
-            tile.icon,
-            contentDescription = tile.category.label,
-            tint = tile.iconTint,
-            modifier = Modifier.size(32.dp),
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            tile.category.label,
-            fontWeight = FontWeight.SemiBold,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Text(
-            "$count widgets",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-        )
-        if (selected) {
-            Spacer(Modifier.height(4.dp))
             Box(
                 modifier = Modifier
-                    .size(8.dp)
+                    .size(52.dp)
                     .clip(CircleShape)
-                    .background(brightenForDark(MaterialTheme.colorScheme.primary)),
+                    .background(tile.iconTint.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    tile.icon,
+                    contentDescription = tile.category.label,
+                    tint = tile.iconTint,
+                    modifier = Modifier.size(28.dp),
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                tile.category.label,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-        }
+            Spacer(Modifier.height(6.dp))
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.White.copy(alpha = 0.08f))
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+            ) {
+                Text(
+                    "$count widgets",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
 
-/** Compact widget card: preview on the theme background, name, rating, Add.
- *  3D: raised with drop shadow + top gloss (RaisedCard). */
+/** Uniform widget card (v1.9): EVERY card is the same size, whatever
+ *  the widget. The preview sits in a fixed 3:2 box and is FITTED
+ *  inside it (never cropped, never stretched) on the theme
+ *  background, so a square clock and a wide digital clock make
+ *  identical cards. Name is one line (ellipsised), the meta row is
+ *  one line — no variable-height rows. There is NO Add button here:
+ *  tapping the card opens the detail screen, and Add lives only
+ *  there (permission-first flow, unchanged). 3D: raised with drop
+ *  shadow + top gloss (RaisedCard). */
 @Composable
-private fun WidgetGridCard(
+fun WidgetGridCard(
     widget: WidgetInfo,
     themeBg: Color,
     accent: Color,
     onClick: () -> Unit,
-    onAdd: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     RaisedCard(
@@ -670,14 +660,16 @@ private fun WidgetGridCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .aspectRatio(1.5f)
                     .clip(RoundedCornerShape(12.dp))
                     .background(themeBg),
+                contentAlignment = Alignment.Center,
             ) {
                 Image(
                     painter = painterResource(widget.previewRes),
                     contentDescription = "${widget.name} preview",
-                    contentScale = ContentScale.FillWidth,
-                    modifier = Modifier.fillMaxWidth(),
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
             Spacer(Modifier.height(8.dp))
@@ -686,6 +678,7 @@ private fun WidgetGridCard(
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (widget.rating > 0f) {
@@ -705,29 +698,8 @@ private fun WidgetGridCard(
                     widget.sizeLabel,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                    maxLines = 1,
                 )
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(50))
-                    .background(accent.copy(alpha = 0.16f))
-                    .clickable { onAdd() }
-                    .padding(vertical = 8.dp),
-            ) {
-                // Accent text on dark needs lifting (brightenForDark) —
-                // the raw accent (e.g. purple, ink black) is too dim here.
-                val addTint = brightenForDark(accent)
-                Icon(
-                    Icons.Filled.Add,
-                    contentDescription = null,
-                    tint = addTint,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text("Add", color = addTint, fontWeight = FontWeight.Bold)
             }
         }
     }

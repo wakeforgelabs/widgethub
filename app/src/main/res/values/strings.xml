@@ -55,6 +55,9 @@
     <string name="widget_storage_label">Storage</string>
     <string name="widget_moon_phase_label">Moon Phase</string>
     <string name="widget_photo_frame_label">Photo Frame</string>
+    <string name="photo_empty_need_permission">Photo access needed — tap to allow</string>
+    <string name="photo_empty_no_photos">No photos yet — tap to take one</string>
+    <string name="photo_load_failed">Could not load this photo — tap for the next one</string>
     <string name="widget_daily_quote_label">Daily Quote</string>
     <string name="widget_pixel_sig_blue_label">Pixel Signature Blue</string>
     <string name="widget_pixel_sig_pink_label">Pixel Signature Pink</string>
@@ -96,6 +99,14 @@
     <string name="widget_aod_playful_handdrawn_label">AOD Playful Hand-Drawn</string>
     <string name="widget_aod_serif_stacked_label">AOD Serif Stacked</string>
     <string name="widget_aod_chunky_numerals_label">AOD Chunky Numerals</string>
+    <string name="widget_sage_stacked_clock_label">AOD Iconic Green</string>
+    <string name="widget_playful_date_label">AOD Playful Date</string>
+    <string name="widget_chunky_date_label">AOD Chunky Date</string>
+    <string name="widget_playful_analog_label">AOD Playful Analog</string>
+    <string name="widget_chunky_digital_label">AOD Chunky Digital</string>
+    <string name="widget_sage_analog_label">AOD Sage Analog</string>
+    <string name="widget_sage_date_label">AOD Sage Date</string>
+    <string name="widget_outline_digital_label">AOD Outline Digital</string>
     <string name="widget_aod_binary_clock_label">AOD Binary Clock</string>
     <string name="widget_aod_word_clock_label">AOD Word Clock</string>
     <string name="widget_aod_edge_clock_label">AOD Edge Clock</string>

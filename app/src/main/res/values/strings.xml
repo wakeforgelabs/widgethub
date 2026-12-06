@@ -57,7 +57,8 @@
     <string name="widget_photo_frame_label">Photo Frame</string>
     <string name="photo_empty_need_permission">Photo access needed — tap to allow</string>
     <string name="photo_empty_no_photos">No photos yet — tap to take one</string>
-    <string name="photo_load_failed">Could not load this photo — tap for the next one</string>
+    <string name="photo_empty_partial">Only some photos are visible — tap to choose photos</string>
+    <string name="photo_load_failed">Could not load this photo — tap to pick one</string>
     <string name="widget_daily_quote_label">Daily Quote</string>
     <string name="widget_pixel_sig_blue_label">Pixel Signature Blue</string>
     <string name="widget_pixel_sig_pink_label">Pixel Signature Pink</string>

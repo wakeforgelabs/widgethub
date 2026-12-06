@@ -15,6 +15,12 @@
     <!-- Per-minute clock tick via AlarmManager (exact when the user allows it). -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
+    <!-- v1.9: battery gate on app open — lets the app ask to be exempt
+         from battery optimizations so Doze cannot pause the clock tick.
+         A normal permission; the grant itself happens on the system
+         settings page (Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS). -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
     <!-- Foreground services: step counting. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
@@ -46,6 +52,15 @@
 
     <!-- Re-arm the clock tick after a reboot. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- v1.9: Screen Time tap opens the Digital Wellbeing app. On
+         Android 11+ a specific package is only visible to
+         getLaunchIntentForPackage when it is declared here — without
+         this the lookup always returns null and the tap would fall back
+         to Settings even when Wellbeing is installed. -->
+    <queries>
+        <package android:name="com.google.android.apps.wellbeing" />
+    </queries>
 
     <uses-feature
         android:name="android.hardware.sensor.stepcounter"
@@ -88,6 +103,14 @@
             android:name=".NotesEditActivity"
             android:exported="false"
             android:theme="@style/Theme.WidgetHub" />
+
+        <!-- Transparent permission trampoline for widget taps (v1.7):
+             asks for one runtime permission and refreshes the widgets.
+             Never shows a screen; not exported. -->
+        <activity
+            android:name=".PermissionRequestActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <!-- Per-minute clock tick + time/date changes + boot. -->
         <receiver
@@ -1282,6 +1305,102 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info_aod_chunky_numerals" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.SageStackedClockWidget"
+            android:exported="true"
+            android:label="@string/widget_sage_stacked_clock_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_aod_sage_stacked" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.PlayfulDateWidget"
+            android:exported="true"
+            android:label="@string/widget_playful_date_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_aod_playful_date" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.ChunkyDateWidget"
+            android:exported="true"
+            android:label="@string/widget_chunky_date_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_aod_chunky_date" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.PlayfulAnalogWidget"
+            android:exported="true"
+            android:label="@string/widget_playful_analog_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_aod_playful_analog" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.ChunkyDigitalWidget"
+            android:exported="true"
+            android:label="@string/widget_chunky_digital_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_aod_chunky_digital" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.SageAnalogWidget"
+            android:exported="true"
+            android:label="@string/widget_sage_analog_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_aod_sage_analog" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.SageDateWidget"
+            android:exported="true"
+            android:label="@string/widget_sage_date_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_aod_sage_date" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.OutlineDigitalWidget"
+            android:exported="true"
+            android:label="@string/widget_outline_digital_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_aod_outline_digital" />
         </receiver>
 
         <receiver

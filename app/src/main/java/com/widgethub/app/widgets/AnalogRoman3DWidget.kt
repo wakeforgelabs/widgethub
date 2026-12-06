@@ -27,6 +27,7 @@ class AnalogRoman3DWidget : AppWidgetProvider() {
 
     override fun onEnabled(context: Context) {
         WidgetUpdateScheduler.startClockTicks(context)
+        WidgetUpdateScheduler.startClockWork(context)
         refresh(context)
     }
 
@@ -37,7 +38,7 @@ class AnalogRoman3DWidget : AppWidgetProvider() {
             views.setImageViewBitmap(R.id.clock_face, bitmap)
             views.setOnClickPendingIntent(
                 R.id.widget_root,
-                WidgetUtils.openAppPendingIntent(context),
+                WidgetUtils.openAlarmAppPendingIntent(context),
             )
             WidgetUtils.updateAll(context, AnalogRoman3DWidget::class.java, views)
         }

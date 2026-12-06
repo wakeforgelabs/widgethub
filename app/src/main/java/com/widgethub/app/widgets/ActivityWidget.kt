@@ -12,6 +12,7 @@ import androidx.core.content.edit
 import com.widgethub.app.R
 import com.widgethub.app.StepCounterService
 import com.widgethub.app.WidgetHubPrefs
+import com.widgethub.app.WidgetUpdateScheduler
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -31,10 +32,21 @@ class ActivityWidget : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
+        // Re-start counting after a reboot: the service is only started
+        // in onEnabled (widget added) and from the app, so after a reboot
+        // the steps froze until the app was opened. Guarded: starting a
+        // foreground service from the background can be refused on
+        // Android 12+, in which case the last saved count still shows.
+        try {
+            StepCounterService.startIfAvailable(context)
+        } catch (_: Exception) {
+        }
         refresh(context)
     }
 
     override fun onEnabled(context: Context) {
+        WidgetUpdateScheduler.startClockTicks(context)
+        WidgetUpdateScheduler.startClockWork(context)
         val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         if (sensorManager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) == null) {
             WidgetHubPrefs.prefs(context).edit {

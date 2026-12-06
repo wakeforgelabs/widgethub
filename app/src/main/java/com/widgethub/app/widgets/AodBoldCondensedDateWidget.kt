@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.widget.RemoteViews
 import com.widgethub.app.R
+import com.widgethub.app.WidgetHubPrefs
 import com.widgethub.app.WidgetUpdateScheduler
 
 /**
@@ -25,17 +26,18 @@ class AodBoldCondensedDateWidget : AppWidgetProvider() {
 
     override fun onEnabled(context: Context) {
         WidgetUpdateScheduler.startClockTicks(context)
+        WidgetUpdateScheduler.startClockWork(context)
         refresh(context)
     }
 
     companion object {
         fun refresh(context: Context) {
             val views = RemoteViews(context.packageName, R.layout.widget_aod_square)
-            val bitmap = WidgetUtils.drawAodBoldCondensedDate(512)
+            val bitmap = WidgetUtils.drawAodBoldCondensedDate(512, WidgetHubPrefs.is24Hour(context, "aod_bold_condensed_date"))
             views.setImageViewBitmap(R.id.clock_face, bitmap)
             views.setOnClickPendingIntent(
                 R.id.widget_root,
-                WidgetUtils.openAppPendingIntent(context),
+                WidgetUtils.openAlarmAppPendingIntent(context),
             )
             WidgetUtils.updateAll(context, AodBoldCondensedDateWidget::class.java, views)
         }

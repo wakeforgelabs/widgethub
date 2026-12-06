@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import com.widgethub.app.widgets.ActivityWidget
+import com.widgethub.app.widgets.WidgetUtils
 import com.widgethub.app.widgets.AnalogDarkWidget
 import com.widgethub.app.widgets.AnalogDateWidget
 import com.widgethub.app.widgets.AnalogRoman3DWidget
@@ -96,6 +97,8 @@ class ClockTickReceiver : BroadcastReceiver() {
             Intent.ACTION_BOOT_COMPLETED -> {
                 WidgetUpdateScheduler.startClockTicks(context)
                 WidgetUpdateScheduler.startClockWork(context)
+                // v2.0: restart the second-hand chain after a reboot too.
+                SecondHandScheduler.startIfNeeded(context)
                 // Restart step counting too: the service does not survive a
                 // reboot, and nothing else restarts it until the app opens.
                 // Guarded: a foreground-service start can be refused when
@@ -110,6 +113,27 @@ class ClockTickReceiver : BroadcastReceiver() {
                 // any refresh work, so a slow or failing refresh can never
                 // break the chain.
                 WidgetUpdateScheduler.rescheduleAfterTick(context)
+                // v2.0: the minute tick is the restarter for the second
+                // hand — if the screen is on and a second-hand widget is
+                // placed, the 1-second chain starts (again) here.
+                SecondHandScheduler.startIfNeeded(context)
+            }
+            SecondHandScheduler.ACTION_SECOND_TICK -> {
+                // v2.0: one second-hand step. The chain stops itself when
+                // the screen goes off or no second-hand widget is placed,
+                // and the minute tick / app open restarts it. No full
+                // refreshAll here — only the placed second-hand widgets.
+                if (!SecondHandScheduler.isScreenOn(context)) {
+                    SecondHandScheduler.stop(context)
+                    return
+                }
+                if (!SecondHandScheduler.hasPlacedSecondHandWidget(context)) {
+                    SecondHandScheduler.stop(context)
+                    return
+                }
+                WidgetUtils.refreshSecondHandWidgets(context)
+                SecondHandScheduler.scheduleNextSecond(context)
+                return
             }
         }
         refreshAll(context)
@@ -122,76 +146,76 @@ class ClockTickReceiver : BroadcastReceiver() {
          *  and the 15-minute WorkManager safety net — keep this as the only
          *  list, so the two can never drift. */
         fun refreshAll(context: Context) {
-            safeRefresh("LineClockWidget") { LineClockWidget.refresh(context) }
-            safeRefresh("DateDayWidget") { DateDayWidget.refresh(context) }
-            safeRefresh("PixelSignatureWidget") { PixelSignatureWidget.refresh(context) }
-            safeRefresh("PixelOutlineWidget") { PixelOutlineWidget.refresh(context) }
-            safeRefresh("PixelSignatureBlueWidget") { PixelSignatureBlueWidget.refresh(context) }
-            safeRefresh("PixelSignaturePinkWidget") { PixelSignaturePinkWidget.refresh(context) }
-            safeRefresh("PixelSignatureWhiteWidget") { PixelSignatureWhiteWidget.refresh(context) }
-            safeRefresh("PixelSignatureMintWidget") { PixelSignatureMintWidget.refresh(context) }
-            safeRefresh("ActivityWidget") { ActivityWidget.refresh(context) }
-            safeRefresh("RetroPixelClockWidget") { RetroPixelClockWidget.refresh(context) }
-            safeRefresh("AnalogWhiteWidget") { AnalogWhiteWidget.refresh(context) }
-            safeRefresh("AnalogDarkWidget") { AnalogDarkWidget.refresh(context) }
-            safeRefresh("AnalogScallopedDarkWidget") { AnalogScallopedDarkWidget.refresh(context) }
-            safeRefresh("AnalogScallopedMintWidget") { AnalogScallopedMintWidget.refresh(context) }
-            safeRefresh("AnalogDateWidget") { AnalogDateWidget.refresh(context) }
-            safeRefresh("Digital3DBlockWidget") { Digital3DBlockWidget.refresh(context) }
-            safeRefresh("DigitalNeon3DWidget") { DigitalNeon3DWidget.refresh(context) }
-            safeRefresh("DigitalGlass3DWidget") { DigitalGlass3DWidget.refresh(context) }
-            safeRefresh("DigitalMetal3DWidget") { DigitalMetal3DWidget.refresh(context) }
-            safeRefresh("DigitalClay3DWidget") { DigitalClay3DWidget.refresh(context) }
-            safeRefresh("DigitalMinimal3DWidget") { DigitalMinimal3DWidget.refresh(context) }
-            safeRefresh("DigitalAurora3DWidget") { DigitalAurora3DWidget.refresh(context) }
-            safeRefresh("DigitalGold3DWidget") { DigitalGold3DWidget.refresh(context) }
-            safeRefresh("DigitalOutlineNeon3DWidget") { DigitalOutlineNeon3DWidget.refresh(context) }
-            safeRefresh("DigitalWood3DWidget") { DigitalWood3DWidget.refresh(context) }
-            safeRefresh("AnalogRoman3DWidget") { AnalogRoman3DWidget.refresh(context) }
-            safeRefresh("AnalogSunset3DWidget") { AnalogSunset3DWidget.refresh(context) }
-            safeRefresh("RamMemoryWidget") { RamMemoryWidget.refresh(context) }
-            safeRefresh("NetworkSpeedWidget") { NetworkSpeedWidget.refresh(context) }
-            safeRefresh("DataUsageWidget") { DataUsageWidget.refresh(context) }
-            safeRefresh("VolumeControlWidget") { VolumeControlWidget.refresh(context) }
-            safeRefresh("NothingDotClockWidget") { NothingDotClockWidget.refresh(context) }
-            safeRefresh("NothingRedDotClockWidget") { NothingRedDotClockWidget.refresh(context) }
-            safeRefresh("NothingRedOutlineDateWidget") { NothingRedOutlineDateWidget.refresh(context) }
-            safeRefresh("NothingRedAnalogWidget") { NothingRedAnalogWidget.refresh(context) }
-            safeRefresh("NothingWorldClockWidget") { NothingWorldClockWidget.refresh(context) }
-            safeRefresh("NothingSunriseWidget") { NothingSunriseWidget.refresh(context) }
-            safeRefresh("NothingCountdownWidget") { NothingCountdownWidget.refresh(context) }
-            safeRefresh("CountdownWidget") { CountdownWidget.refresh(context) }
-            safeRefresh("NothingPomodoroWidget") { NothingPomodoroWidget.refresh(context) }
-            safeRefresh("CalendarWidget") { CalendarWidget.refresh(context) }
-            safeRefresh("TodayAlarmWidget") { TodayAlarmWidget.refresh(context) }
-            safeRefresh("MoonPhaseWidget") { MoonPhaseWidget.refresh(context) }
-            safeRefresh("MoonPhaseProWidget") { MoonPhaseProWidget.refresh(context) }
-            safeRefresh("SunriseSunsetWidget") { SunriseSunsetWidget.refresh(context) }
-            safeRefresh("DailyQuoteWidget") { DailyQuoteWidget.refresh(context) }
-            safeRefresh("AodDigitalClockWidget") { AodDigitalClockWidget.refresh(context) }
-            safeRefresh("AodAnalogClockWidget") { AodAnalogClockWidget.refresh(context) }
-            safeRefresh("AodDateClockWidget") { AodDateClockWidget.refresh(context) }
-            safeRefresh("AodMoonRingWidget") { AodMoonRingWidget.refresh(context) }
-            safeRefresh("AodBlobAnalogWidget") { AodBlobAnalogWidget.refresh(context) }
-            safeRefresh("AodBoldCondensedDateWidget") { AodBoldCondensedDateWidget.refresh(context) }
-            safeRefresh("AodPlayfulHanddrawnWidget") { AodPlayfulHanddrawnWidget.refresh(context) }
-            safeRefresh("AodSerifStackedWidget") { AodSerifStackedWidget.refresh(context) }
-            safeRefresh("AodChunkyNumeralsWidget") { AodChunkyNumeralsWidget.refresh(context) }
-            safeRefresh("SageStackedClockWidget") { SageStackedClockWidget.refresh(context) }
-            safeRefresh("PlayfulDateWidget") { PlayfulDateWidget.refresh(context) }
-            safeRefresh("ChunkyDateWidget") { ChunkyDateWidget.refresh(context) }
-            safeRefresh("PlayfulAnalogWidget") { PlayfulAnalogWidget.refresh(context) }
-            safeRefresh("ChunkyDigitalWidget") { ChunkyDigitalWidget.refresh(context) }
-            safeRefresh("SageAnalogWidget") { SageAnalogWidget.refresh(context) }
-            safeRefresh("SageDateWidget") { SageDateWidget.refresh(context) }
-            safeRefresh("OutlineDigitalWidget") { OutlineDigitalWidget.refresh(context) }
-            safeRefresh("AodBinaryClockWidget") { AodBinaryClockWidget.refresh(context) }
-            safeRefresh("AodWordClockWidget") { AodWordClockWidget.refresh(context) }
-            safeRefresh("AodEdgeClockWidget") { AodEdgeClockWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, LineClockWidget::class.java, "LineClockWidget") { LineClockWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, DateDayWidget::class.java, "DateDayWidget") { DateDayWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, PixelSignatureWidget::class.java, "PixelSignatureWidget") { PixelSignatureWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, PixelOutlineWidget::class.java, "PixelOutlineWidget") { PixelOutlineWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, PixelSignatureBlueWidget::class.java, "PixelSignatureBlueWidget") { PixelSignatureBlueWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, PixelSignaturePinkWidget::class.java, "PixelSignaturePinkWidget") { PixelSignaturePinkWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, PixelSignatureWhiteWidget::class.java, "PixelSignatureWhiteWidget") { PixelSignatureWhiteWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, PixelSignatureMintWidget::class.java, "PixelSignatureMintWidget") { PixelSignatureMintWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, ActivityWidget::class.java, "ActivityWidget") { ActivityWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, RetroPixelClockWidget::class.java, "RetroPixelClockWidget") { RetroPixelClockWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, AnalogWhiteWidget::class.java, "AnalogWhiteWidget") { AnalogWhiteWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, AnalogDarkWidget::class.java, "AnalogDarkWidget") { AnalogDarkWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, AnalogScallopedDarkWidget::class.java, "AnalogScallopedDarkWidget") { AnalogScallopedDarkWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, AnalogScallopedMintWidget::class.java, "AnalogScallopedMintWidget") { AnalogScallopedMintWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, AnalogDateWidget::class.java, "AnalogDateWidget") { AnalogDateWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, Digital3DBlockWidget::class.java, "Digital3DBlockWidget") { Digital3DBlockWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, DigitalNeon3DWidget::class.java, "DigitalNeon3DWidget") { DigitalNeon3DWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, DigitalGlass3DWidget::class.java, "DigitalGlass3DWidget") { DigitalGlass3DWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, DigitalMetal3DWidget::class.java, "DigitalMetal3DWidget") { DigitalMetal3DWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, DigitalClay3DWidget::class.java, "DigitalClay3DWidget") { DigitalClay3DWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, DigitalMinimal3DWidget::class.java, "DigitalMinimal3DWidget") { DigitalMinimal3DWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, DigitalAurora3DWidget::class.java, "DigitalAurora3DWidget") { DigitalAurora3DWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, DigitalGold3DWidget::class.java, "DigitalGold3DWidget") { DigitalGold3DWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, DigitalOutlineNeon3DWidget::class.java, "DigitalOutlineNeon3DWidget") { DigitalOutlineNeon3DWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, DigitalWood3DWidget::class.java, "DigitalWood3DWidget") { DigitalWood3DWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, AnalogRoman3DWidget::class.java, "AnalogRoman3DWidget") { AnalogRoman3DWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, AnalogSunset3DWidget::class.java, "AnalogSunset3DWidget") { AnalogSunset3DWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, RamMemoryWidget::class.java, "RamMemoryWidget") { RamMemoryWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, NetworkSpeedWidget::class.java, "NetworkSpeedWidget") { NetworkSpeedWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, DataUsageWidget::class.java, "DataUsageWidget") { DataUsageWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, VolumeControlWidget::class.java, "VolumeControlWidget") { VolumeControlWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, NothingDotClockWidget::class.java, "NothingDotClockWidget") { NothingDotClockWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, NothingRedDotClockWidget::class.java, "NothingRedDotClockWidget") { NothingRedDotClockWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, NothingRedOutlineDateWidget::class.java, "NothingRedOutlineDateWidget") { NothingRedOutlineDateWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, NothingRedAnalogWidget::class.java, "NothingRedAnalogWidget") { NothingRedAnalogWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, NothingWorldClockWidget::class.java, "NothingWorldClockWidget") { NothingWorldClockWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, NothingSunriseWidget::class.java, "NothingSunriseWidget") { NothingSunriseWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, NothingCountdownWidget::class.java, "NothingCountdownWidget") { NothingCountdownWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, CountdownWidget::class.java, "CountdownWidget") { CountdownWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, NothingPomodoroWidget::class.java, "NothingPomodoroWidget") { NothingPomodoroWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, CalendarWidget::class.java, "CalendarWidget") { CalendarWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, TodayAlarmWidget::class.java, "TodayAlarmWidget") { TodayAlarmWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, MoonPhaseWidget::class.java, "MoonPhaseWidget") { MoonPhaseWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, MoonPhaseProWidget::class.java, "MoonPhaseProWidget") { MoonPhaseProWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, SunriseSunsetWidget::class.java, "SunriseSunsetWidget") { SunriseSunsetWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, DailyQuoteWidget::class.java, "DailyQuoteWidget") { DailyQuoteWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, AodDigitalClockWidget::class.java, "AodDigitalClockWidget") { AodDigitalClockWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, AodAnalogClockWidget::class.java, "AodAnalogClockWidget") { AodAnalogClockWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, AodDateClockWidget::class.java, "AodDateClockWidget") { AodDateClockWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, AodMoonRingWidget::class.java, "AodMoonRingWidget") { AodMoonRingWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, AodBlobAnalogWidget::class.java, "AodBlobAnalogWidget") { AodBlobAnalogWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, AodBoldCondensedDateWidget::class.java, "AodBoldCondensedDateWidget") { AodBoldCondensedDateWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, AodPlayfulHanddrawnWidget::class.java, "AodPlayfulHanddrawnWidget") { AodPlayfulHanddrawnWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, AodSerifStackedWidget::class.java, "AodSerifStackedWidget") { AodSerifStackedWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, AodChunkyNumeralsWidget::class.java, "AodChunkyNumeralsWidget") { AodChunkyNumeralsWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, SageStackedClockWidget::class.java, "SageStackedClockWidget") { SageStackedClockWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, PlayfulDateWidget::class.java, "PlayfulDateWidget") { PlayfulDateWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, ChunkyDateWidget::class.java, "ChunkyDateWidget") { ChunkyDateWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, PlayfulAnalogWidget::class.java, "PlayfulAnalogWidget") { PlayfulAnalogWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, ChunkyDigitalWidget::class.java, "ChunkyDigitalWidget") { ChunkyDigitalWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, SageAnalogWidget::class.java, "SageAnalogWidget") { SageAnalogWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, SageDateWidget::class.java, "SageDateWidget") { SageDateWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, OutlineDigitalWidget::class.java, "OutlineDigitalWidget") { OutlineDigitalWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, AodBinaryClockWidget::class.java, "AodBinaryClockWidget") { AodBinaryClockWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, AodWordClockWidget::class.java, "AodWordClockWidget") { AodWordClockWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, AodEdgeClockWidget::class.java, "AodEdgeClockWidget") { AodEdgeClockWidget.refresh(context) }
             // v1.9: Screen Time re-reads UsageStats every minute — the
             // query is one light single-day lookup, and refresh() always
             // reads the CURRENT day (startOfDay..now), never a cached value.
-            safeRefresh("ScreenTimeWidget") { ScreenTimeWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, ScreenTimeWidget::class.java, "ScreenTimeWidget") { ScreenTimeWidget.refresh(context) }
         }
 
         /** One widget's refresh, guarded on its own: a failure is logged

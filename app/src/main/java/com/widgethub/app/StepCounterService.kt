@@ -41,8 +41,21 @@ class StepCounterService : Service(), SensorEventListener {
         fun todayString(): String =
             SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
 
-        /** Start counting if the device has a step sensor. Returns false if not. */
+        /** Start counting if the device has a step sensor. Returns false if not.
+         *  v2.0: guarded end to end — startForegroundService can throw
+         *  (background-start restrictions, missing service) and a throw
+         *  here used to escape into the widget refresh / Settings tap
+         *  that called it. A missing sensor is a normal false, never a
+         *  crash. */
         fun startIfAvailable(context: Context): Boolean {
+            return try {
+                startIfAvailableUnsafe(context)
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        private fun startIfAvailableUnsafe(context: Context): Boolean {
             val sensorManager =
                 context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
             val sensor = sensorManager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)

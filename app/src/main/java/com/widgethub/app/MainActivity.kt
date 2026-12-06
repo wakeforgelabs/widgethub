@@ -6,7 +6,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -34,6 +33,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -45,19 +45,25 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
-import com.widgethub.app.ui.BatteryGateScreen
 import com.widgethub.app.ui.CategoryScreen
 import com.widgethub.app.ui.DetailScreen
 import com.widgethub.app.ui.FavoritesScreen
 import com.widgethub.app.ui.HomeScreen
 import com.widgethub.app.ui.MusicScreen
 import com.widgethub.app.ui.MyWidgetsScreen
+import com.widgethub.app.ui.PermissionCardsScreen
 import com.widgethub.app.ui.ProfileScreen
 import com.widgethub.app.ui.SettingsScreen
+import com.widgethub.app.ui.SplashScreen
 import com.widgethub.app.ui.WallpapersScreen
 import com.widgethub.app.ui.WidgetHubTheme
 import com.widgethub.app.ui.darkTintOf
+import com.widgethub.app.ui.needsOnboarding
 import com.widgethub.app.widgets.WidgetUtils
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
@@ -90,29 +96,36 @@ class MainActivity : ComponentActivity() {
     // real destination, not just "closed".
     private var showCategoryScreen by mutableStateOf(false)
     private var categoryScreen by mutableStateOf<Category?>(null)
-    // v1.9: battery gate on app open — shown until the user allows the
-    // background exemption or skips once (decision remembered).
-    private var showBatteryGate by mutableStateOf(false)
+    // v2.0: onboarding — splash first, then permission cards. The v1.9
+    // BatteryGateScreen (blocking battery gate before app entry) is
+    // deleted: no permission may block app entry any more. Splash shows
+    // briefly, then cards appear only if any permission is still
+    // undecided; otherwise the app opens straight away.
+    private var showSplash by mutableStateOf(true)
+    private var showOnboarding by mutableStateOf(false)
+    // v2.0: permission review opened from Profile > Permissions — the
+    // same cards screen in review mode.
+    private var permissionsReviewOpen by mutableStateOf(false)
     // v1.6: exact-alarm nudge card on the Home tab — shown while the
     // Alarms & reminders permission is missing (see updateExactAlarmNudge).
     private var showExactAlarmNudge by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Re-arm the per-minute clock tick on every app open: the tick is
-        // otherwise armed only when a clock widget is first added or on
-        // reboot, so an app update / force-stop / broken chain left every
-        // clock frozen until a widget was re-added.
-        WidgetUpdateScheduler.startClockTicks(this)
-        // v1.6: (re)enqueue the 15-minute clock safety net — unique work,
-        // so this never duplicates it.
-        WidgetUpdateScheduler.startClockWork(this)
+        // v2.0: re-arming the tick / safety net runs off the main thread
+        // — WorkManager enqueue does disk I/O, and it used to sit on
+        // the startup path. The splash covers the brief wait.
+        CoroutineScope(Dispatchers.Default).launch {
+            // Re-arm the per-minute clock tick on every app open: the tick is
+            // otherwise armed only when a clock widget is first added or on
+            // reboot, so an app update / force-stop / broken chain left every
+            // clock frozen until a widget was re-added.
+            WidgetUpdateScheduler.startClockTicks(this@MainActivity)
+            // v1.6: (re)enqueue the 15-minute clock safety net — unique work,
+            // so this never duplicates it.
+            WidgetUpdateScheduler.startClockWork(this@MainActivity)
+        }
         updateExactAlarmNudge()
-        // v1.9: battery gate — show it on app open unless the phone
-        // already exempts WidgetHub from battery optimizations, or the
-        // user already decided once (allowed or skipped).
-        showBatteryGate = !isIgnoringBatteryOptimizations() &&
-            !WidgetHubPrefs.batteryGateDecided(this)
         accent = Color(WidgetHubPrefs.accent(this))
         textScale = WidgetHubPrefs.textScale(this)
         themeId = WidgetHubPrefs.themeId(this)
@@ -141,15 +154,25 @@ class MainActivity : ComponentActivity() {
                 accent
             }
             WidgetHubTheme(accent = effectiveAccent, themeBackground = themeBg) {
-                // v1.9: battery gate first — the main app only appears
-                // after the user allows the background exemption or
-                // skips once (the choice is remembered).
-                if (showBatteryGate) {
-                    BatteryGateScreen(
-                        onAllow = { openBatterySettings() },
-                        onSkipConfirmed = {
-                            WidgetHubPrefs.setBatteryGateDecided(this, true)
-                            showBatteryGate = false
+                // v2.0: splash first, then permission cards — nothing
+                // blocks app entry any more (the v1.9 battery gate is
+                // gone). The splash shows briefly while the app finishes
+                // starting; cards appear only when a permission is still
+                // undecided, otherwise the app opens straight away.
+                if (showSplash) {
+                    SplashScreen()
+                    LaunchedEffect(Unit) {
+                        delay(1200)
+                        showSplash = false
+                        showOnboarding = needsOnboarding(this@MainActivity)
+                    }
+                    return@WidgetHubTheme
+                }
+                if (showOnboarding) {
+                    PermissionCardsScreen(
+                        onDone = {
+                            WidgetHubPrefs.setOnboardingDone(this@MainActivity, true)
+                            showOnboarding = false
                         },
                     )
                     return@WidgetHubTheme
@@ -166,13 +189,16 @@ class MainActivity : ComponentActivity() {
                     musicOpen = false
                     selectedTab = TAB_INDEX_HOME
                 }
+                BackHandler(enabled = detailWidget == null && !showCategoryScreen && !settingsOpen && !musicOpen && permissionsReviewOpen) {
+                    permissionsReviewOpen = false
+                }
 
                 Scaffold(
                     bottomBar = {
                         // No bottom bar on the full-screen detail /
                         // settings / music / category screens — they have
                         // their own back action.
-                        if (detailWidget == null && !settingsOpen && !musicOpen && !showCategoryScreen) {
+                        if (detailWidget == null && !settingsOpen && !musicOpen && !showCategoryScreen && !permissionsReviewOpen) {
                             NavigationBar {
                                 // v1.9: icons ONLY — no text labels under
                                 // the icons (the "Wallpapers" label used
@@ -207,6 +233,7 @@ class MainActivity : ComponentActivity() {
                         showCategoryScreen -> "category"
                         settingsOpen -> "settings"
                         musicOpen -> "music"
+                        permissionsReviewOpen -> "permissions"
                         else -> "tab$selectedTab"
                     }
                     Crossfade(targetState = screenKey, label = "screen") {
@@ -235,6 +262,11 @@ class MainActivity : ComponentActivity() {
                                 onThemeChange = ::applyTheme,
                             )
                             musicOpen -> MusicScreen(modifier = modifier)
+                            permissionsReviewOpen -> PermissionCardsScreen(
+                                reviewMode = true,
+                                onDone = { permissionsReviewOpen = false },
+                                modifier = modifier,
+                            )
                             else -> when (selectedTab) {
                                 TAB_INDEX_HOME -> Column(modifier = modifier) {
                                     if (showExactAlarmNudge) {
@@ -269,6 +301,7 @@ class MainActivity : ComponentActivity() {
                                 TAB_INDEX_PROFILE -> ProfileScreen(
                                     themeBg = themeBg,
                                     onOpenSettings = { settingsOpen = true },
+                                    onOpenPermissions = { permissionsReviewOpen = true },
                                     modifier = modifier,
                                 )
                                 else -> WallpapersScreen(
@@ -286,6 +319,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        permissionsReviewOpen = false
         when (intent.getStringExtra(EXTRA_TAB)) {
             TAB_MUSIC -> {
                 musicOpen = true
@@ -311,11 +345,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        // v1.9: the user may have allowed the battery exemption on the
-        // system page — re-check, so the gate disappears on return.
-        if (isIgnoringBatteryOptimizations()) {
-            showBatteryGate = false
-        }
         // The permission may have been granted while the user was in
         // Settings — re-check, so the nudge disappears on return.
         updateExactAlarmNudge()
@@ -323,37 +352,13 @@ class MainActivity : ComponentActivity() {
         // in the foreground (Android 10+ blocks background clipboard reads,
         // so the widget cannot read it itself — the app captures it here).
         captureClipboard()
-        // Keep the widgets fresh (battery %, steps, clock) whenever the app opens.
-        WidgetUtils.refreshAll(this)
-    }
-
-    /** v1.9: is WidgetHub already exempt from battery optimizations? */
-    private fun isIgnoringBatteryOptimizations(): Boolean {
-        return try {
-            val power = getSystemService(Context.POWER_SERVICE) as PowerManager
-            power.isIgnoringBatteryOptimizations(packageName)
-        } catch (_: Exception) {
-            false
-        }
-    }
-
-    /** v1.9: open the system battery-optimizations page for this app.
-     *  The direct request page needs the package Uri; if the device
-     *  has no such page, fall back to the optimizations list. */
-    private fun openBatterySettings() {
-        try {
-            startActivity(
-                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                    data = Uri.parse("package:$packageName")
-                },
-            )
-        } catch (_: Exception) {
-            try {
-                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-            } catch (_: Exception) {
-                // No system page on this device — the gate stays.
-            }
-        }
+        // v2.0: keep the widgets fresh (battery %, steps, clock) whenever
+        // the app opens — OFF the main thread. Drawing every placed
+        // widget's bitmap here used to freeze the app on every open.
+        WidgetUtils.refreshAllAsync(this)
+        // v2.0: re-arm the per-second tick for second-hand widgets (the
+        // chain stops when the screen turns off).
+        SecondHandScheduler.startIfNeeded(this)
     }
 
     /** v1.6: show the exact-alarm nudge only on Android 12+, only while
@@ -449,18 +454,18 @@ class MainActivity : ComponentActivity() {
     private fun applyAccent(color: Color) {
         accent = color
         WidgetHubPrefs.setAccent(this, color.toArgb())
-        WidgetUtils.refreshAll(this)
+        WidgetUtils.refreshAllAsync(this)
     }
 
     private fun applyTextScale(scale: Float) {
         textScale = scale
         WidgetHubPrefs.setTextScale(this, scale)
-        WidgetUtils.refreshAll(this)
+        WidgetUtils.refreshAllAsync(this)
     }
 
     private fun applyTheme(id: String) {
         themeId = id
         WidgetHubPrefs.setTheme(this, id)
-        WidgetUtils.refreshAll(this)
+        WidgetUtils.refreshAllAsync(this)
     }
 }

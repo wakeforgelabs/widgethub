@@ -81,6 +81,36 @@ object WidgetHubPrefs {
             ?: TIME_FORMAT_SYSTEM
     fun setWidgetTimeFormat(context: Context, widgetId: String, format: String) =
         prefs(context).edit { putString(widgetTimeFormatKey(widgetId), format) }
+
+    // v2.0: Screen Time digit style — "classic" (default, clean bold
+    // TextView numbers, now larger) or one of the AOD num-clock glyph
+    // styles (same PNG digit sheets as the AOD chunky/playful/sage
+    // faces). Picked on the widget's detail screen.
+    const val KEY_SCREEN_TIME_STYLE = "screen_time_style"
+    const val SCREEN_TIME_CLASSIC = "classic"
+    const val SCREEN_TIME_CHUNKY = "chunky"
+    const val SCREEN_TIME_PLAYFUL = "playful"
+    const val SCREEN_TIME_SAGE = "sage"
+    fun screenTimeStyle(context: Context): String =
+        prefs(context).getString(KEY_SCREEN_TIME_STYLE, SCREEN_TIME_CLASSIC)
+            ?: SCREEN_TIME_CLASSIC
+    fun setScreenTimeStyle(context: Context, style: String) =
+        prefs(context).edit { putString(KEY_SCREEN_TIME_STYLE, style) }
+
+    // v2.0: per-widget clock face colour + shadow (#8). Tint is an ARGB
+    // int, 0 = the face's own colours (default). Shadow is off by
+    // default. Stored per widget, picked on the detail screen; applied
+    // by WidgetUtils.styleClockBitmap at draw time.
+    fun widgetTintKey(widgetId: String) = "widget_tint_$widgetId"
+    fun widgetShadowKey(widgetId: String) = "widget_shadow_$widgetId"
+    fun widgetTint(context: Context, widgetId: String): Int =
+        prefs(context).getInt(widgetTintKey(widgetId), 0)
+    fun setWidgetTint(context: Context, widgetId: String, color: Int) =
+        prefs(context).edit { putInt(widgetTintKey(widgetId), color) }
+    fun widgetShadow(context: Context, widgetId: String): Boolean =
+        prefs(context).getBoolean(widgetShadowKey(widgetId), false)
+    fun setWidgetShadow(context: Context, widgetId: String, on: Boolean) =
+        prefs(context).edit { putBoolean(widgetShadowKey(widgetId), on) }
     /** True when this widget must render hours 00-23. "system" follows
      *  the phone setting (DateFormat.is24HourFormat), so a widget added
      *  on a 12-hour phone shows 12-hour time until the user picks
@@ -163,6 +193,9 @@ object WidgetHubPrefs {
     // skipped) once, so the gate never nags on every launch. The grant
     // itself is a system setting (PowerManager), not a pref — this flag
     // only records that the user made a choice.
+    // v2.0: the blocking gate is GONE (Jeetu: permissions must never
+    // block app entry). The flag stays for backwards compatibility —
+    // old installs already have it set — but nothing reads it anymore.
     const val KEY_BATTERY_GATE_DECIDED = "battery_gate_decided"
 
     fun batteryGateDecided(context: Context): Boolean =
@@ -170,6 +203,26 @@ object WidgetHubPrefs {
 
     fun setBatteryGateDecided(context: Context, decided: Boolean) =
         prefs(context).edit { putBoolean(KEY_BATTERY_GATE_DECIDED, decided) }
+
+    // v2.0: splash + permission-cards onboarding (replaces the battery
+    // gate). One card per permission; each card's decision (allowed or
+    // skipped) is remembered separately, so a granted or skipped card is
+    // never asked again on the next app open. The user can change any
+    // decision later from Profile > Permissions.
+    const val KEY_ONBOARDING_DONE = "onboarding_done"
+    const val KEY_ONBOARD_SKIPPED_PREFIX = "onboard_skipped_"
+
+    fun onboardingDone(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_ONBOARDING_DONE, false)
+
+    fun setOnboardingDone(context: Context, done: Boolean) =
+        prefs(context).edit { putBoolean(KEY_ONBOARDING_DONE, done) }
+
+    fun onboardSkipped(context: Context, key: String): Boolean =
+        prefs(context).getBoolean(KEY_ONBOARD_SKIPPED_PREFIX + key, false)
+
+    fun setOnboardSkipped(context: Context, key: String, skipped: Boolean) =
+        prefs(context).edit { putBoolean(KEY_ONBOARD_SKIPPED_PREFIX + key, skipped) }
 
     const val DEFAULT_ACCENT = 0xFFF2500E.toInt() // WidgetHub orange
     const val DEFAULT_TEXT_SCALE = 1.0f

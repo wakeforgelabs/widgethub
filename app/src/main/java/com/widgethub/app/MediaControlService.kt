@@ -86,14 +86,21 @@ class MediaControlService : NotificationListenerService() {
         maybeRefresh()
     }
 
+    // v2.0: the whole refresh is guarded, not just the session lookup —
+    // pickSession / updateState / the widget refresh can all throw on a
+    // half-dead media session, and a throw here used to kill the service.
     private fun maybeRefresh() {
-        val manager = getSystemService(MEDIA_SESSION_SERVICE) as MediaSessionManager
         try {
-            pickSession(
-                manager.getActiveSessions(ComponentName(this, MediaControlService::class.java)),
-            )
-        } catch (e: SecurityException) {
-            // Not enabled.
+            val manager = getSystemService(MEDIA_SESSION_SERVICE) as MediaSessionManager
+            try {
+                pickSession(
+                    manager.getActiveSessions(ComponentName(this, MediaControlService::class.java)),
+                )
+            } catch (e: SecurityException) {
+                // Not enabled.
+            }
+        } catch (_: Exception) {
+            // Media session lookup failed — the widgets keep their last state.
         }
     }
 

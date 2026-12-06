@@ -1,7 +1,6 @@
 package com.widgethub.app.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -59,7 +58,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -665,8 +663,8 @@ fun WidgetGridCard(
                     .background(themeBg),
                 contentAlignment = Alignment.Center,
             ) {
-                Image(
-                    painter = painterResource(widget.previewRes),
+                PreviewImage(
+                    drawableRes = widget.previewRes,
                     contentDescription = "${widget.name} preview",
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize(),

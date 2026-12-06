@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -63,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.widgethub.app.AodService
 import com.widgethub.app.MediaControlService
 import com.widgethub.app.WidgetHubPrefs
 
@@ -147,14 +149,16 @@ fun onboardPhotoPermission(): String =
 /** The cards, in the order they are shown. Only permissions the code
  *  really uses — verified against WidgetCatalog + the widgets:
  *  notification access (music control), battery exemption (clock tick),
- *  exact alarms (per-minute tick + timers), photos (Photo Frame),
- *  calendar (Today's Schedule), Bluetooth (Bluetooth toggle), activity
- *  recognition (Steps). Deliberately NOT here: contacts (only Quick
- *  Dial needs it), location (optional — default city needs none),
- *  camera (only Torch), write settings (only Brightness), usage access
- *  (only Screen Time), POST_NOTIFICATIONS (step-service notices only).
- *  Those are all asked by the permission-first Add flow when the
- *  widget that needs them is added, or from Profile > Permissions. */
+ *  exact alarms (per-minute tick + timers), display over other apps
+ *  (v2.1: the AOD service needs it to open the AOD screen when the
+ *  screen turns off), photos (Photo Frame), calendar (Today's
+ *  Schedule), Bluetooth (Bluetooth toggle), activity recognition
+ *  (Steps). Deliberately NOT here: contacts (only Quick Dial needs
+ *  it), location (optional — default city needs none), camera (only
+ *  Torch), write settings (only Brightness), usage access (only Screen
+ *  Time), POST_NOTIFICATIONS (step-service notices only). Those are
+ *  all asked by the permission-first Add flow when the widget that
+ *  needs them is added, or from Profile > Permissions. */
 fun onboardPermissions(context: Context): List<OnboardPermission> = listOf(
     OnboardPermission(
         key = "notifications",
@@ -196,6 +200,14 @@ fun onboardPermissions(context: Context): List<OnboardPermission> = listOf(
                 }
             }
         },
+    ),
+    OnboardPermission(
+        key = "aod_overlay",
+        icon = Icons.Filled.Visibility,
+        title = "Display over other apps",
+        line = "Lets WidgetHub show your AOD clock when the screen turns off.",
+        settingsAction = Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+        isGranted = { AodService.isOverlayGranted(it) },
     ),
     OnboardPermission(
         key = "photos",
@@ -246,11 +258,12 @@ fun needsOnboarding(context: Context): Boolean {
 
 private fun openSpecialSettings(context: Context, action: String) {
     val intent = Intent(action).apply {
-        // The battery and exact-alarm pages open this app's own entry
-        // directly when the intent carries the package Uri; the
+        // The battery, exact-alarm and overlay pages open this app's own
+        // entry directly when the intent carries the package Uri; the
         // notification-listener page is a plain list and takes no Uri.
         if (action == Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS ||
-            action == Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM
+            action == Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM ||
+            action == Settings.ACTION_MANAGE_OVERLAY_PERMISSION
         ) {
             data = Uri.parse("package:${context.packageName}")
         }

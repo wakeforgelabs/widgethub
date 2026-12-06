@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.widgethub.app.AodService
 import com.widgethub.app.BuildConfig
 import com.widgethub.app.Category
 import com.widgethub.app.MediaControlService
@@ -326,6 +327,8 @@ fun ProfileScreen(
     themeBg: Color,
     onOpenSettings: () -> Unit,
     onOpenPermissions: () -> Unit = {},
+    // v2.1: opens the AOD setup screen (face picker + Set + service).
+    onOpenAodSetup: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -401,6 +404,12 @@ fun ProfileScreen(
             detail = "Lets clocks tick every minute and timers ring on time.",
             granted = exactAlarmGranted(),
             settingsAction = Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+        ),
+        PermissionStatus(
+            label = "Display over other apps",
+            detail = "Lets the Always On Display clock show when the screen turns off.",
+            granted = AodService.isOverlayGranted(context),
+            settingsAction = Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
         ),
         PermissionStatus(
             label = "Bluetooth",
@@ -512,6 +521,34 @@ fun ProfileScreen(
                 }
             }
         }
+        // v2.1: Always On Display — pick a face, Set it, and the clock
+        // shows on the lock screen when the screen turns off.
+        item {
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        "Always On Display",
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Set a clock face that shows on the lock screen when the screen turns off.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Button(onClick = onOpenAodSetup, modifier = Modifier.fillMaxWidth()) {
+                        Text("Set up Always On Display")
+                    }
+                }
+            }
+        }
         // Credit row — small and tasteful, NOT a banner: one clean, light
         // line under the About section.
         item {
@@ -584,9 +621,12 @@ fun ProfileScreen(
                                     try {
                                         // v1.9: the battery request page
                                         // needs the package Uri to open
-                                        // this app's entry directly.
+                                        // this app's entry directly. Same
+                                        // for the overlay page (v2.1 AOD).
                                         val intent = Intent(action)
-                                        if (action == Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS) {
+                                        if (action == Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS ||
+                                            action == Settings.ACTION_MANAGE_OVERLAY_PERMISSION
+                                        ) {
                                             intent.data = Uri.parse("package:${context.packageName}")
                                         }
                                         context.startActivity(intent)

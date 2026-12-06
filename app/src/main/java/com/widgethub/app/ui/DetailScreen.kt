@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.location.Geocoder
 import android.location.LocationManager
 import android.os.Build
@@ -48,7 +49,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -57,13 +60,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -71,6 +74,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import com.widgethub.app.AodModeActivity
 import com.widgethub.app.Category
+import com.widgethub.app.MainActivity
 import com.widgethub.app.PermissionKind
 import com.widgethub.app.WeatherRepository
 import com.widgethub.app.WidgetCatalog
@@ -79,6 +83,7 @@ import com.widgethub.app.WidgetInfo
 import com.widgethub.app.WidgetUpdateScheduler
 import com.widgethub.app.widgets.WidgetUtils
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -359,10 +364,11 @@ fun DetailScreen(
                             .padding(20.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Image(
-                            painter = painterResource(widget.previewRes),
-                            contentDescription = "${widget.name} preview",
-                            contentScale = ContentScale.FillWidth,
+                        DetailPreviewImage(
+                            widget = widget,
+                            tint = clockTint,
+                            shadow = clockShadow,
+                            timeFormat = timeFormat,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -377,10 +383,11 @@ fun DetailScreen(
                         .padding(28.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Image(
-                        painter = painterResource(widget.previewRes),
-                        contentDescription = "${widget.name} preview",
-                        contentScale = ContentScale.FillWidth,
+                    DetailPreviewImage(
+                        widget = widget,
+                        tint = clockTint,
+                        shadow = clockShadow,
+                        timeFormat = timeFormat,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -396,10 +403,11 @@ fun DetailScreen(
                         .padding(20.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Image(
-                        painter = painterResource(widget.previewRes),
-                        contentDescription = "${widget.name} preview",
-                        contentScale = ContentScale.FillWidth,
+                    DetailPreviewImage(
+                        widget = widget,
+                        tint = clockTint,
+                        shadow = clockShadow,
+                        timeFormat = timeFormat,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -413,10 +421,11 @@ fun DetailScreen(
                         .padding(36.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Image(
-                        painter = painterResource(widget.previewRes),
-                        contentDescription = "${widget.name} preview",
-                        contentScale = ContentScale.FillWidth,
+                    DetailPreviewImage(
+                        widget = widget,
+                        tint = clockTint,
+                        shadow = clockShadow,
+                        timeFormat = timeFormat,
                         modifier = Modifier.fillMaxWidth(0.8f),
                     )
                 }
@@ -939,8 +948,8 @@ fun DetailScreen(
                         Text(
                             "Colour tints the whole face one colour — Default " +
                                 "keeps the face's own colours. The preview above " +
-                                "shows the default look; the live widget follows " +
-                                "your pick.",
+                                "is live: it shows your colour and shadow pick " +
+                                "right away, exactly as the widget will look.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                             modifier = Modifier.padding(top = 8.dp),
@@ -1124,7 +1133,15 @@ fun DetailScreen(
                     // Android does not let a third-party app replace the
                     // system AOD, so this screen only runs while you open
                     // it; it cannot wake the phone by itself.
-                    if (widget.category == Category.AOD) {
+                    // v2.1: every clock gets the option, not just the
+                    // AOD category (Jeetu: "jitni bhi clock hai sab me
+                    // AOD ka option do"). date_day is the one exception:
+                    // it is text, not a bitmap face, so AOD Mode would
+                    // show a blank black screen for it.
+                    if ((widget.category == Category.AOD ||
+                        widget.category == Category.CLOCK) &&
+                        widget.id != "date_day"
+                    ) {
                         Spacer(Modifier.height(12.dp))
                         OutlinedButton(
                             onClick = {
@@ -1142,6 +1159,34 @@ fun DetailScreen(
                         Text(
                             "Opens this face full-screen over the lock " +
                                 "screen. Tap anywhere to exit.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                        // v2.1: the "set" Jeetu asked for — pick a face
+                        // and set it, so the AOD service shows it on its
+                        // own when the screen turns off. Preselects this
+                        // face in the setup picker.
+                        Spacer(Modifier.height(12.dp))
+                        OutlinedButton(
+                            onClick = {
+                                context.startActivity(
+                                    Intent(context, MainActivity::class.java).apply {
+                                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                                            Intent.FLAG_ACTIVITY_CLEAR_TOP
+                                        putExtra(MainActivity.EXTRA_OPEN_AOD_SETUP, true)
+                                        putExtra(MainActivity.EXTRA_AOD_PRESELECT, widget.id)
+                                    },
+                                )
+                            },
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Set up AOD", fontWeight = FontWeight.Bold)
+                        }
+                        Text(
+                            "Pick a face and set it — the AOD then shows " +
+                                "on its own when the screen turns off.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                             modifier = Modifier.padding(top = 8.dp),
@@ -1198,8 +1243,8 @@ private fun StyleThumb(
                 .padding(8.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Image(
-                painter = painterResource(widget.previewRes),
+            PreviewImage(
+                drawableRes = widget.previewRes,
                 contentDescription = "3D style preview",
                 contentScale = ContentScale.FillWidth,
                 modifier = Modifier.fillMaxWidth(),
@@ -1225,8 +1270,8 @@ private fun StyleThumb(
                 .padding(12.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Image(
-                painter = painterResource(widget.previewRes),
+            PreviewImage(
+                drawableRes = widget.previewRes,
                 contentDescription = "Simple style preview",
                 contentScale = ContentScale.FillWidth,
                 modifier = Modifier.fillMaxWidth(),
@@ -1243,8 +1288,8 @@ private fun StyleThumb(
                 .padding(8.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Image(
-                painter = painterResource(widget.previewRes),
+            PreviewImage(
+                drawableRes = widget.previewRes,
                 contentDescription = "Sketch style preview",
                 contentScale = ContentScale.FillWidth,
                 modifier = Modifier.fillMaxWidth(),
@@ -1260,13 +1305,96 @@ private fun StyleThumb(
                 .padding(16.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Image(
-                painter = painterResource(widget.previewRes),
+            PreviewImage(
+                drawableRes = widget.previewRes,
                 contentDescription = "Minimal style preview",
                 contentScale = ContentScale.FillWidth,
                 modifier = Modifier.fillMaxWidth(0.7f),
             )
         }
+    }
+}
+
+/**
+ * v2.1: live-drawn preview for tintable clock faces. The big preview
+ * on the detail screen is drawn by the SAME WidgetUtils calls as the
+ * home-screen widget (drawClockFaceBitmap + styleClockBitmap), not
+ * the static previewRes PNG — so picking a face colour, shadow or
+ * time format redraws it right away, exactly as the widget will
+ * look. It refreshes every minute while the screen is open, so the
+ * time stays current. The tint / shadow / timeFormat params are
+ * recompute keys: styleClockBitmap reads the saved prefs itself.
+ * Non-tintable widgets fall back to the async PreviewImage.
+ */
+@Composable
+private fun LiveClockPreview(
+    widget: WidgetInfo,
+    tint: Int,
+    shadow: Boolean,
+    timeFormat: String,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    var bitmap by remember(widget.id) { mutableStateOf<Bitmap?>(null) }
+    var minutesTick by remember(widget.id) { mutableIntStateOf(0) }
+    LaunchedEffect(widget.id) {
+        while (true) {
+            delay(60_000)
+            minutesTick++
+        }
+    }
+    LaunchedEffect(widget.id, tint, shadow, timeFormat, minutesTick) {
+        bitmap = withContext(Dispatchers.Default) {
+            WidgetUtils.drawClockFaceBitmap(context, widget.id)?.let {
+                WidgetUtils.styleClockBitmap(context, widget.id, it)
+            }
+        }
+    }
+    val drawn = bitmap
+    if (drawn != null) {
+        Image(
+            bitmap = drawn.asImageBitmap(),
+            contentDescription = "${widget.name} preview",
+            contentScale = ContentScale.FillWidth,
+            modifier = modifier,
+        )
+    } else {
+        PreviewImage(
+            drawableRes = widget.previewRes,
+            contentDescription = "${widget.name} preview",
+            modifier = modifier,
+        )
+    }
+}
+
+/** Big preview on the detail screen: live-drawn for tintable clocks,
+ *  static PNG for everything else (same rule as the Face Colour card:
+ *  CLOCK + AOD faces except aod_music and date_day). */
+@Composable
+private fun DetailPreviewImage(
+    widget: WidgetInfo,
+    tint: Int,
+    shadow: Boolean,
+    timeFormat: String,
+    modifier: Modifier = Modifier,
+) {
+    val isTintableClock = (widget.category == Category.CLOCK ||
+        widget.category == Category.AOD) &&
+        widget.id != "aod_music" && widget.id != "date_day"
+    if (isTintableClock) {
+        LiveClockPreview(
+            widget = widget,
+            tint = tint,
+            shadow = shadow,
+            timeFormat = timeFormat,
+            modifier = modifier,
+        )
+    } else {
+        PreviewImage(
+            drawableRes = widget.previewRes,
+            contentDescription = "${widget.name} preview",
+            modifier = modifier,
+        )
     }
 }
 

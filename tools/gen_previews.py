@@ -453,7 +453,8 @@ def water_intake():
 def screen_time():
     img = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    text_c(d, 256, 200, "3h 24m", font(84, bold=True), INK, anchor="mt")
+    # v2.0: Classic value is 36sp now (was 30sp) — bigger bold number.
+    text_c(d, 256, 200, "3h 24m", font(96, bold=True), INK, anchor="mt")
     text_c(d, 256, 310, "screen time today", font(32), INK2, anchor="mt")
     save(img, "preview_screen_time.png")
 

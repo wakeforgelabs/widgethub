@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.widget.RemoteViews
 import com.widgethub.app.R
+import com.widgethub.app.WidgetHubPrefs
 import com.widgethub.app.WidgetUpdateScheduler
 
 /**
@@ -36,6 +37,7 @@ class NothingWorldClockWidget : AppWidgetProvider() {
 
     override fun onEnabled(context: Context) {
         WidgetUpdateScheduler.startClockTicks(context)
+        WidgetUpdateScheduler.startClockWork(context)
         refresh(context)
     }
 
@@ -51,11 +53,11 @@ class NothingWorldClockWidget : AppWidgetProvider() {
         fun refreshOne(context: Context, appWidgetId: Int) {
             val (wPx, hPx) = WidgetUtils.nothingWidgetSizePx(context, appWidgetId, 500, 250)
             val views = RemoteViews(context.packageName, R.layout.widget_nothing_world_clock)
-            val bitmap = WidgetUtils.drawNothingWorldClock(context, wPx, hPx)
+            val bitmap = WidgetUtils.drawNothingWorldClock(context, wPx, hPx, WidgetHubPrefs.is24Hour(context, "nothing_world_clock"))
             views.setImageViewBitmap(R.id.clock_face, bitmap)
             views.setOnClickPendingIntent(
                 R.id.widget_root,
-                WidgetUtils.openAppPendingIntent(context),
+                WidgetUtils.openAlarmAppPendingIntent(context),
             )
             WidgetUtils.updateOne(context, NothingWorldClockWidget::class.java, appWidgetId, views)
         }

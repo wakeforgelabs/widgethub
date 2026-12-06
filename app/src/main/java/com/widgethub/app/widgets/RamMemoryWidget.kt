@@ -12,6 +12,7 @@ import android.util.TypedValue
 import android.widget.RemoteViews
 import com.widgethub.app.R
 import com.widgethub.app.WidgetHubPrefs
+import com.widgethub.app.WidgetUpdateScheduler
 
 /**
  * RAM / Memory — 2x2. Real RAM use from ActivityManager.MemoryInfo:
@@ -27,6 +28,12 @@ class RamMemoryWidget : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
+        refresh(context)
+    }
+
+    override fun onEnabled(context: Context) {
+        WidgetUpdateScheduler.startClockTicks(context)
+        WidgetUpdateScheduler.startClockWork(context)
         refresh(context)
     }
 

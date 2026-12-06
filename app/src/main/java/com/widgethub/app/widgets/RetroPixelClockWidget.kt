@@ -26,6 +26,7 @@ class RetroPixelClockWidget : AppWidgetProvider() {
 
     override fun onEnabled(context: Context) {
         WidgetUpdateScheduler.startClockTicks(context)
+        WidgetUpdateScheduler.startClockWork(context)
         refresh(context)
     }
 
@@ -35,11 +36,12 @@ class RetroPixelClockWidget : AppWidgetProvider() {
             val bitmap = WidgetUtils.drawRetroPixelClock(
                 512, 0xFFFFB000.toInt(),
                 WidgetHubPrefs.widgetStyle(context, "retro_pixel"),
+                WidgetHubPrefs.is24Hour(context, "retro_pixel"),
             )
             views.setImageViewBitmap(R.id.pixel_face, bitmap)
             views.setOnClickPendingIntent(
                 R.id.widget_root,
-                WidgetUtils.openAppPendingIntent(context),
+                WidgetUtils.openAlarmAppPendingIntent(context),
             )
             WidgetUtils.updateAll(context, RetroPixelClockWidget::class.java, views)
         }

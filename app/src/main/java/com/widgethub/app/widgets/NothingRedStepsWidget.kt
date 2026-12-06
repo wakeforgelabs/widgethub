@@ -26,6 +26,15 @@ class NothingRedStepsWidget : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
+        // Re-start counting after a reboot: the service is only started
+        // in onEnabled (widget added) and from the app, so after a reboot
+        // the steps froze until the app was opened. Guarded: starting a
+        // foreground service from the background can be refused on
+        // Android 12+, in which case the last saved count still shows.
+        try {
+            StepCounterService.startIfAvailable(context)
+        } catch (_: Exception) {
+        }
         refresh(context)
     }
 

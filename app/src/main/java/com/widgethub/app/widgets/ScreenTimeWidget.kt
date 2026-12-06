@@ -13,6 +13,7 @@ import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import com.widgethub.app.R
+import com.widgethub.app.WidgetUpdateScheduler
 
 /** Screen Time — 2×2 (More). Today's REAL screen-on time from the
  *  system's usage stats (UsageStatsManager, summed totalTimeInForeground
@@ -31,6 +32,11 @@ class ScreenTimeWidget : AppWidgetProvider() {
     }
 
     override fun onEnabled(context: Context) {
+        // Start the shared per-minute tick + 15-min WorkManager safety net
+        // (v1.9): the widget now refreshes every minute via
+        // ClockTickReceiver.refreshAll, even with no clock widget added.
+        WidgetUpdateScheduler.startClockTicks(context)
+        WidgetUpdateScheduler.startClockWork(context)
         refresh(context)
     }
 
@@ -109,9 +115,13 @@ class ScreenTimeWidget : AppWidgetProvider() {
                     R.id.screen_time_label, TypedValue.COMPLEX_UNIT_SP,
                     WidgetUtils.scaledSp(context, 13f),
                 )
+                // Tap opens the phone's Screen Time / Digital Wellbeing
+                // screen (v1.9), not the app — the value itself refreshes
+                // every minute via the tick, so the tap no longer needs to
+                // be the refresh trigger.
                 views.setOnClickPendingIntent(
                     R.id.widget_root,
-                    WidgetUtils.openAppPendingIntent(context),
+                    WidgetUtils.openScreenTimePendingIntent(context),
                 )
             }
             WidgetUtils.updateAll(context, ScreenTimeWidget::class.java, views)

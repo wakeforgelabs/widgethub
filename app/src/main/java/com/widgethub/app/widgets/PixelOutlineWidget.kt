@@ -26,6 +26,7 @@ class PixelOutlineWidget : AppWidgetProvider() {
 
     override fun onEnabled(context: Context) {
         WidgetUpdateScheduler.startClockTicks(context)
+        WidgetUpdateScheduler.startClockWork(context)
         refresh(context)
     }
 
@@ -33,11 +34,11 @@ class PixelOutlineWidget : AppWidgetProvider() {
         fun refresh(context: Context) {
             val accent = WidgetHubPrefs.accent(context)
             val views = RemoteViews(context.packageName, R.layout.widget_pixel_outline)
-            val bitmap = WidgetUtils.drawPixelOutlineDigital(context, 512, accent, WidgetHubPrefs.widgetStyle(context, "pixel_outline"))
+            val bitmap = WidgetUtils.drawPixelOutlineDigital(context, 512, accent, WidgetHubPrefs.widgetStyle(context, "pixel_outline"), WidgetHubPrefs.is24Hour(context, "pixel_outline"))
             views.setImageViewBitmap(R.id.clock_face, bitmap)
             views.setOnClickPendingIntent(
                 R.id.widget_root,
-                WidgetUtils.openAppPendingIntent(context),
+                WidgetUtils.openAlarmAppPendingIntent(context),
             )
             WidgetUtils.updateAll(context, PixelOutlineWidget::class.java, views)
         }

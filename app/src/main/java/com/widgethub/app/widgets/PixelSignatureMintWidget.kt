@@ -26,6 +26,7 @@ class PixelSignatureMintWidget : AppWidgetProvider() {
 
     override fun onEnabled(context: Context) {
         WidgetUpdateScheduler.startClockTicks(context)
+        WidgetUpdateScheduler.startClockWork(context)
         refresh(context)
     }
 
@@ -35,11 +36,12 @@ class PixelSignatureMintWidget : AppWidgetProvider() {
             val bitmap = WidgetUtils.drawPixelSignature(
                 context, 512, 0xFF7FE0AE.toInt(), null,
                 WidgetHubPrefs.widgetStyle(context, "pixel_sig_mint"),
+                WidgetHubPrefs.is24Hour(context, "pixel_sig_mint"),
             )
             views.setImageViewBitmap(R.id.pixel_face, bitmap)
             views.setOnClickPendingIntent(
                 R.id.widget_root,
-                WidgetUtils.openAppPendingIntent(context),
+                WidgetUtils.openAlarmAppPendingIntent(context),
             )
             WidgetUtils.updateAll(context, PixelSignatureMintWidget::class.java, views)
         }

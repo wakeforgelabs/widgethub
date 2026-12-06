@@ -1,0 +1,44 @@
+package com.widgethub.app.widgets
+
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.Context
+import android.widget.RemoteViews
+import com.widgethub.app.R
+import com.widgethub.app.WidgetUpdateScheduler
+
+/**
+ * AOD 22. Sage Date — 2×2. Always On Display style: transparent face,
+ * Montserrat Black sage glyphs — "DECEMBER", the big date "05",
+ * "SATURDAY" — all sage. Updates every minute via the shared tick
+ * (the date rolls over at midnight).
+ */
+class SageDateWidget : AppWidgetProvider() {
+
+    override fun onUpdate(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray,
+    ) {
+        refresh(context)
+    }
+
+    override fun onEnabled(context: Context) {
+        WidgetUpdateScheduler.startClockTicks(context)
+        WidgetUpdateScheduler.startClockWork(context)
+        refresh(context)
+    }
+
+    companion object {
+        fun refresh(context: Context) {
+            val views = RemoteViews(context.packageName, R.layout.widget_aod_square)
+            val bitmap = WidgetUtils.drawSageDate(context, 512)
+            views.setImageViewBitmap(R.id.clock_face, bitmap)
+            views.setOnClickPendingIntent(
+                R.id.widget_root,
+                WidgetUtils.openAppPendingIntent(context),
+            )
+            WidgetUtils.updateAll(context, SageDateWidget::class.java, views)
+        }
+    }
+}

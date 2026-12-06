@@ -33,6 +33,8 @@ import com.widgethub.app.widgets.AodSerifStackedWidget
 import com.widgethub.app.widgets.AodWordClockWidget
 import com.widgethub.app.widgets.BatteryWidget
 import com.widgethub.app.widgets.CalendarWidget
+import com.widgethub.app.widgets.ChunkyDateWidget
+import com.widgethub.app.widgets.ChunkyDigitalWidget
 import com.widgethub.app.widgets.CountdownWidget
 import com.widgethub.app.widgets.DataUsageWidget
 import com.widgethub.app.widgets.DateDayWidget
@@ -63,6 +65,7 @@ import com.widgethub.app.widgets.NothingFidgetWidget
 import com.widgethub.app.widgets.NothingMusicWidget
 import com.widgethub.app.widgets.NothingPomodoroWidget
 import com.widgethub.app.widgets.NothingRedAnalogWidget
+import com.widgethub.app.widgets.OutlineDigitalWidget
 import com.widgethub.app.widgets.NothingRedBatteryWidget
 import com.widgethub.app.widgets.NothingRedDotClockWidget
 import com.widgethub.app.widgets.NothingRedOutlineDateWidget
@@ -76,8 +79,13 @@ import com.widgethub.app.widgets.PixelSignatureMintWidget
 import com.widgethub.app.widgets.PixelSignaturePinkWidget
 import com.widgethub.app.widgets.PixelSignatureWhiteWidget
 import com.widgethub.app.widgets.PixelSignatureWidget
+import com.widgethub.app.widgets.PlayfulDateWidget
+import com.widgethub.app.widgets.PlayfulAnalogWidget
 import com.widgethub.app.widgets.QuickDialWidget
 import com.widgethub.app.widgets.RetroPixelClockWidget
+import com.widgethub.app.widgets.SageStackedClockWidget
+import com.widgethub.app.widgets.SageAnalogWidget
+import com.widgethub.app.widgets.SageDateWidget
 import com.widgethub.app.widgets.ScreenTimeWidget
 import com.widgethub.app.widgets.SearchWidget
 import com.widgethub.app.widgets.ShortcutsWidget
@@ -238,6 +246,26 @@ enum class Category(val label: String) {
  * on the home screen look the same. See tools/gen_previews.py.
  */
 object WidgetCatalog {
+
+    /** Digital clocks: faces that render the hour as digits (v1.9). Only
+     *  these offer the Time format option (System default / 12-hour /
+     *  24-hour) on their detail screen, and only these read the
+     *  widget_time_format_<id> pref. Analog faces, date-only faces, the
+     *  binary clock (hours are 0-23 by convention) and the word clock
+     *  (words are inherently 12-hour) are not in this set. */
+    val DIGITAL_CLOCK_IDS: Set<String> = setOf(
+        "pixel_signature", "pixel_sig_blue", "pixel_sig_pink",
+        "pixel_sig_white", "pixel_sig_mint", "retro_pixel", "pixel_outline",
+        "digital_3d_block", "digital_neon_3d", "digital_glass_3d",
+        "digital_metal_3d", "digital_clay_3d", "digital_minimal_3d",
+        "digital_aurora_3d", "digital_gold_3d", "digital_outline_neon_3d",
+        "digital_wood_3d",
+        "aod_digital_clock", "aod_date_clock", "aod_bold_condensed_date",
+        "aod_playful_handdrawn", "aod_serif_stacked", "aod_sage_stacked",
+        "aod_chunky_digital", "aod_outline_digital", "aod_edge_clock",
+        "nothing_dot_clock", "nothing_world_clock",
+        "nothing_red_dot_clock", "nothing_red_outline_date",
+    )
 
     val all: List<WidgetInfo> = listOf(
         // ---------------------------------------------------------- Clocks (26)
@@ -1184,7 +1212,7 @@ object WidgetCatalog {
         WidgetInfo(
             id = "aod_playful_handdrawn",
             name = "AOD Playful Hand-Drawn",
-            description = "Big cream hand-drawn digits tilted on a transparent face, DECEMBER top right, the date in a circle, TODAY IS SATURDAY in a tilted pill.",
+            description = "Big cream hand-drawn digits on a transparent face, DECEMBER top right, the date in a circle, TODAY IS SATURDAY in a pill.",
             sizeLabel = "4 × 2",
             category = Category.AOD,
             previewRes = R.drawable.preview_aod_playful_handdrawn,
@@ -1202,11 +1230,83 @@ object WidgetCatalog {
         WidgetInfo(
             id = "aod_chunky_numerals",
             name = "AOD Chunky Numerals",
-            description = "Big chunky rounded 12 / 3 / 6 / 9 in light grey with a soft shadow, thick white hands, thin cream second hand.",
+            description = "Big chunky rounded 12 / 3 / 6 / 9 in light grey, thick grey hour hand, thick cream minute hand, thin grey second hand.",
             sizeLabel = "2 × 2",
             category = Category.AOD,
             previewRes = R.drawable.preview_aod_chunky_numerals,
             providerClass = AodChunkyNumeralsWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "aod_sage_stacked",
+            name = "AOD Iconic Green",
+            description = "Heavy sage-green digits stacked — 10 over 05 — in the iconic style, drawn from image glyphs on a transparent face.",
+            sizeLabel = "2 × 2",
+            category = Category.AOD,
+            previewRes = R.drawable.preview_aod_sage_stacked,
+            providerClass = SageStackedClockWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "aod_playful_date",
+            name = "AOD Playful Date",
+            description = "Hand-drawn date face — DECEMBER in grey, the big cream date 05, weekday in an ink-on-grey pill. Transparent face.",
+            sizeLabel = "2 × 2",
+            category = Category.AOD,
+            previewRes = R.drawable.preview_aod_playful_date,
+            providerClass = PlayfulDateWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "aod_chunky_date",
+            name = "AOD Chunky Date",
+            description = "Chunky rounded date face — SATURDAY, the big date 05, DECEMBER — all in light grey. Transparent face.",
+            sizeLabel = "2 × 2",
+            category = Category.AOD,
+            previewRes = R.drawable.preview_aod_chunky_date,
+            providerClass = ChunkyDateWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "aod_playful_analog",
+            name = "AOD Playful Analog",
+            description = "Hand-drawn analog face — playful-cream 12/3/6/9, grey Sat, 5 Dec label, thick grey hour hand, cream minute hand, thin grey second hand. Transparent face.",
+            sizeLabel = "2 × 2",
+            category = Category.AOD,
+            previewRes = R.drawable.preview_aod_playful_analog,
+            providerClass = PlayfulAnalogWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "aod_chunky_digital",
+            name = "AOD Chunky Digital",
+            description = "Huge chunky-grey 10:08 with solid-dot colon, centred Sat, 5 Dec line below. Transparent face.",
+            sizeLabel = "2 × 2",
+            category = Category.AOD,
+            previewRes = R.drawable.preview_aod_chunky_digital,
+            providerClass = ChunkyDigitalWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "aod_sage_analog",
+            name = "AOD Sage Analog",
+            description = "Sage analog face — sage 12/3/6/9, sage Sat, 5 Dec label, sage hour and minute hands, thin grey second hand. Transparent face.",
+            sizeLabel = "2 × 2",
+            category = Category.AOD,
+            previewRes = R.drawable.preview_aod_sage_analog,
+            providerClass = SageAnalogWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "aod_sage_date",
+            name = "AOD Sage Date",
+            description = "Sage date face — DECEMBER, the big date 05, SATURDAY — all in sage green. Transparent face.",
+            sizeLabel = "2 × 2",
+            category = Category.AOD,
+            previewRes = R.drawable.preview_aod_sage_date,
+            providerClass = SageDateWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "aod_outline_digital",
+            name = "AOD Outline Digital",
+            description = "Huge outline 10:08 — stroke-only chunky digits with a solid-dot colon, centred solid Sat, 5 Dec line below. Transparent face.",
+            sizeLabel = "2 × 2",
+            category = Category.AOD,
+            previewRes = R.drawable.preview_aod_outline_digital,
+            providerClass = OutlineDigitalWidget::class.java,
         ),
         WidgetInfo(
             id = "aod_binary_clock",

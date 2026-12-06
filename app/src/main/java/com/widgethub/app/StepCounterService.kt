@@ -13,6 +13,8 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.content.edit
+import com.widgethub.app.widgets.ActivityWidget
+import com.widgethub.app.widgets.NothingRedStepsWidget
 import com.widgethub.app.widgets.StepsWidget
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -113,6 +115,8 @@ class StepCounterService : Service(), SensorEventListener {
             }
         }
         StepsWidget.refresh(this)
+        ActivityWidget.refresh(this)
+        NothingRedStepsWidget.refresh(this)
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit

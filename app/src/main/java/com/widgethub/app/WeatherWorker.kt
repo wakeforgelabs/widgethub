@@ -3,6 +3,7 @@ package com.widgethub.app
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.widgethub.app.widgets.NothingRedWeatherWidget
 import com.widgethub.app.widgets.WeatherWidget
 import com.widgethub.app.widgets.WindCompassWidget
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +27,7 @@ class WeatherWorker(
         }
         WeatherWidget.refresh(applicationContext)
         WindCompassWidget.refresh(applicationContext)
+        NothingRedWeatherWidget.refresh(applicationContext)
         Result.success()
     }
 }

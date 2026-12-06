@@ -69,6 +69,29 @@ object WidgetHubPrefs {
     fun setWidgetStyle(context: Context, widgetId: String, style: String) =
         prefs(context).edit { putString(widgetStyleKey(widgetId), style) }
 
+    // v1.9: per-widget time format for digital clocks: "system" (follow
+    // the phone setting, default), "12" or "24". Keyed by catalog id,
+    // same pattern as widget_style_<id>.
+    const val TIME_FORMAT_SYSTEM = "system"
+    const val TIME_FORMAT_12 = "12"
+    const val TIME_FORMAT_24 = "24"
+    fun widgetTimeFormatKey(widgetId: String) = "widget_time_format_$widgetId"
+    fun widgetTimeFormat(context: Context, widgetId: String): String =
+        prefs(context).getString(widgetTimeFormatKey(widgetId), TIME_FORMAT_SYSTEM)
+            ?: TIME_FORMAT_SYSTEM
+    fun setWidgetTimeFormat(context: Context, widgetId: String, format: String) =
+        prefs(context).edit { putString(widgetTimeFormatKey(widgetId), format) }
+    /** True when this widget must render hours 00-23. "system" follows
+     *  the phone setting (DateFormat.is24HourFormat), so a widget added
+     *  on a 12-hour phone shows 12-hour time until the user picks
+     *  otherwise on its detail screen. */
+    fun is24Hour(context: Context, widgetId: String): Boolean =
+        when (widgetTimeFormat(context, widgetId)) {
+            TIME_FORMAT_24 -> true
+            TIME_FORMAT_12 -> false
+            else -> android.text.format.DateFormat.is24HourFormat(context)
+        }
+
     fun quickDialNameKey(id: Int) = "quick_dial_name_$id"
     fun quickDialNumberKey(id: Int) = "quick_dial_number_$id"
 
@@ -119,8 +142,34 @@ object WidgetHubPrefs {
 
     // WidgetHub's own widgets (v1.1): photo frame index, daily quote day.
     const val KEY_PHOTO_INDEX = "photo_frame_index"
+
+    // v1.7: permission trampoline — per-permission "asked before" flag, so
+    // a permanently denied permission goes straight to system settings.
+    const val KEY_PERMISSION_ASKED_PREFIX = "perm_asked_"
     const val KEY_QUOTE_DAY = "quote_day"
     const val KEY_QUOTE_INDEX = "quote_index"
+
+    // v1.6: exact-alarm nudge card on the Home tab — shown while the
+    // Alarms & reminders permission is missing, until dismissed once.
+    const val KEY_EXACT_ALARM_NUDGE_DISMISSED = "exact_alarm_nudge_dismissed"
+
+    fun exactAlarmNudgeDismissed(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_EXACT_ALARM_NUDGE_DISMISSED, false)
+
+    fun setExactAlarmNudgeDismissed(context: Context, dismissed: Boolean) =
+        prefs(context).edit { putBoolean(KEY_EXACT_ALARM_NUDGE_DISMISSED, dismissed) }
+
+    // v1.9: battery gate on app open — the user has decided (allowed or
+    // skipped) once, so the gate never nags on every launch. The grant
+    // itself is a system setting (PowerManager), not a pref — this flag
+    // only records that the user made a choice.
+    const val KEY_BATTERY_GATE_DECIDED = "battery_gate_decided"
+
+    fun batteryGateDecided(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_BATTERY_GATE_DECIDED, false)
+
+    fun setBatteryGateDecided(context: Context, decided: Boolean) =
+        prefs(context).edit { putBoolean(KEY_BATTERY_GATE_DECIDED, decided) }
 
     const val DEFAULT_ACCENT = 0xFFF2500E.toInt() // WidgetHub orange
     const val DEFAULT_TEXT_SCALE = 1.0f

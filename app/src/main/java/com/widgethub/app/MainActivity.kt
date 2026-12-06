@@ -1,32 +1,52 @@
 package com.widgethub.app
 
+import android.app.AlarmManager
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Wallpaper
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Widgets
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
+import com.widgethub.app.ui.BatteryGateScreen
+import com.widgethub.app.ui.CategoryScreen
 import com.widgethub.app.ui.DetailScreen
 import com.widgethub.app.ui.FavoritesScreen
 import com.widgethub.app.ui.HomeScreen
@@ -50,8 +70,11 @@ class MainActivity : ComponentActivity() {
         private const val TAB_INDEX_HOME = 0
         private const val TAB_INDEX_MY_WIDGETS = 1
         private const val TAB_INDEX_FAVORITES = 2
-        private const val TAB_INDEX_PROFILE = 3
-        private const val TAB_INDEX_WALLPAPERS = 4
+        // v1.9: Profile moved to the far right end (corner), Wallpapers
+        // before it — order is Home, My Widgets, Favorites, Wallpapers,
+        // Profile (was Profile 3rd, Wallpapers 4th).
+        private const val TAB_INDEX_WALLPAPERS = 3
+        private const val TAB_INDEX_PROFILE = 4
     }
 
     private var selectedTab by mutableIntStateOf(0)
@@ -61,6 +84,18 @@ class MainActivity : ComponentActivity() {
     private var detailWidget by mutableStateOf<WidgetInfo?>(null)
     private var settingsOpen by mutableStateOf(false)
     private var musicOpen by mutableStateOf(false)
+    // v1.9: dedicated category screen (null category = All Widgets).
+    // showCategoryScreen is the open flag; categoryScreen is the
+    // category (null = All Widgets) — kept separate so "All" is a
+    // real destination, not just "closed".
+    private var showCategoryScreen by mutableStateOf(false)
+    private var categoryScreen by mutableStateOf<Category?>(null)
+    // v1.9: battery gate on app open — shown until the user allows the
+    // background exemption or skips once (decision remembered).
+    private var showBatteryGate by mutableStateOf(false)
+    // v1.6: exact-alarm nudge card on the Home tab — shown while the
+    // Alarms & reminders permission is missing (see updateExactAlarmNudge).
+    private var showExactAlarmNudge by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -69,6 +104,15 @@ class MainActivity : ComponentActivity() {
         // reboot, so an app update / force-stop / broken chain left every
         // clock frozen until a widget was re-added.
         WidgetUpdateScheduler.startClockTicks(this)
+        // v1.6: (re)enqueue the 15-minute clock safety net — unique work,
+        // so this never duplicates it.
+        WidgetUpdateScheduler.startClockWork(this)
+        updateExactAlarmNudge()
+        // v1.9: battery gate — show it on app open unless the phone
+        // already exempts WidgetHub from battery optimizations, or the
+        // user already decided once (allowed or skipped).
+        showBatteryGate = !isIgnoringBatteryOptimizations() &&
+            !WidgetHubPrefs.batteryGateDecided(this)
         accent = Color(WidgetHubPrefs.accent(this))
         textScale = WidgetHubPrefs.textScale(this)
         themeId = WidgetHubPrefs.themeId(this)
@@ -97,35 +141,58 @@ class MainActivity : ComponentActivity() {
                 accent
             }
             WidgetHubTheme(accent = effectiveAccent, themeBackground = themeBg) {
+                // v1.9: battery gate first — the main app only appears
+                // after the user allows the background exemption or
+                // skips once (the choice is remembered).
+                if (showBatteryGate) {
+                    BatteryGateScreen(
+                        onAllow = { openBatterySettings() },
+                        onSkipConfirmed = {
+                            WidgetHubPrefs.setBatteryGateDecided(this, true)
+                            showBatteryGate = false
+                        },
+                    )
+                    return@WidgetHubTheme
+                }
                 // Back: detail -> close detail; settings/music overlay -> Home.
                 BackHandler(enabled = detailWidget != null) { detailWidget = null }
-                BackHandler(enabled = detailWidget == null && settingsOpen) {
+                BackHandler(enabled = detailWidget == null && showCategoryScreen) {
+                    showCategoryScreen = false
+                }
+                BackHandler(enabled = detailWidget == null && !showCategoryScreen && settingsOpen) {
                     settingsOpen = false
                 }
-                BackHandler(enabled = detailWidget == null && !settingsOpen && musicOpen) {
+                BackHandler(enabled = detailWidget == null && !showCategoryScreen && !settingsOpen && musicOpen) {
                     musicOpen = false
                     selectedTab = TAB_INDEX_HOME
                 }
 
                 Scaffold(
                     bottomBar = {
-                        // No bottom bar on the full-screen detail / settings /
-                        // music screens — they have their own back action.
-                        if (detailWidget == null && !settingsOpen && !musicOpen) {
+                        // No bottom bar on the full-screen detail /
+                        // settings / music / category screens — they have
+                        // their own back action.
+                        if (detailWidget == null && !settingsOpen && !musicOpen && !showCategoryScreen) {
                             NavigationBar {
+                                // v1.9: icons ONLY — no text labels under
+                                // the icons (the "Wallpapers" label used
+                                // to wrap as "Wallpaper s"). Profile sits
+                                // at the far right end. The selected-item
+                                // pill indicator stays.
                                 val items = listOf(
                                     Triple("Home", Icons.Filled.Home, TAB_INDEX_HOME),
-                                    Triple("My Widgets", Icons.Filled.GridView, TAB_INDEX_MY_WIDGETS),
+                                    Triple("My Widgets", Icons.Filled.Widgets, TAB_INDEX_MY_WIDGETS),
                                     Triple("Favorites", Icons.Filled.Favorite, TAB_INDEX_FAVORITES),
-                                    Triple("Profile", Icons.Filled.Person, TAB_INDEX_PROFILE),
-                                    Triple("Wallpapers", Icons.Filled.Wallpaper, TAB_INDEX_WALLPAPERS),
+                                    Triple("Wallpapers", Icons.Filled.Image, TAB_INDEX_WALLPAPERS),
+                                    Triple("Profile", Icons.Filled.AccountCircle, TAB_INDEX_PROFILE),
                                 )
                                 items.forEach { (label, icon, index) ->
                                     NavigationBarItem(
                                         selected = selectedTab == index,
                                         onClick = { selectedTab = index },
                                         icon = { Icon(icon, contentDescription = label) },
-                                        label = { Text(label) },
+                                        label = null,
+                                        alwaysShowLabel = false,
                                     )
                                 }
                             }
@@ -133,51 +200,82 @@ class MainActivity : ComponentActivity() {
                     },
                 ) { innerPadding ->
                     val modifier = Modifier.padding(innerPadding)
-                    when {
-                        detailWidget != null -> DetailScreen(
-                            widget = detailWidget!!,
-                            accent = effectiveAccent,
-                            themeBg = themeBg,
-                            onBack = { detailWidget = null },
-                            modifier = modifier,
-                        )
-                        settingsOpen -> SettingsScreen(
-                            modifier = modifier,
-                            accent = effectiveAccent,
-                            textScale = textScale,
-                            onAccentChange = ::applyAccent,
-                            onTextScaleChange = ::applyTextScale,
-                            themeId = themeId,
-                            onThemeChange = ::applyTheme,
-                        )
-                        musicOpen -> MusicScreen(modifier = modifier)
-                        else -> when (selectedTab) {
-                            TAB_INDEX_HOME -> HomeScreen(
-                                modifier = modifier,
+                    // v1.9: smooth tab/screen switches — a crossfade
+                    // between the screens instead of an instant swap.
+                    val screenKey = when {
+                        detailWidget != null -> "detail"
+                        showCategoryScreen -> "category"
+                        settingsOpen -> "settings"
+                        musicOpen -> "music"
+                        else -> "tab$selectedTab"
+                    }
+                    Crossfade(targetState = screenKey, label = "screen") {
+                        when {
+                            detailWidget != null -> DetailScreen(
+                                widget = detailWidget!!,
                                 accent = effectiveAccent,
                                 themeBg = themeBg,
-                                onOpenSettings = { settingsOpen = true },
-                                onWidgetClick = { detailWidget = it },
-                            )
-                            TAB_INDEX_MY_WIDGETS -> MyWidgetsScreen(
-                                themeBg = themeBg,
-                                onWidgetClick = { detailWidget = it },
+                                onBack = { detailWidget = null },
                                 modifier = modifier,
                             )
-                            TAB_INDEX_FAVORITES -> FavoritesScreen(
+                            showCategoryScreen -> CategoryScreen(
+                                category = categoryScreen,
                                 themeBg = themeBg,
+                                onBack = { showCategoryScreen = false },
                                 onWidgetClick = { detailWidget = it },
                                 modifier = modifier,
                             )
-                            TAB_INDEX_PROFILE -> ProfileScreen(
-                                themeBg = themeBg,
-                                onOpenSettings = { settingsOpen = true },
+                            settingsOpen -> SettingsScreen(
                                 modifier = modifier,
+                                accent = effectiveAccent,
+                                textScale = textScale,
+                                onAccentChange = ::applyAccent,
+                                onTextScaleChange = ::applyTextScale,
+                                themeId = themeId,
+                                onThemeChange = ::applyTheme,
                             )
-                            else -> WallpapersScreen(
-                                themeBg = themeBg,
-                                modifier = modifier,
-                            )
+                            musicOpen -> MusicScreen(modifier = modifier)
+                            else -> when (selectedTab) {
+                                TAB_INDEX_HOME -> Column(modifier = modifier) {
+                                    if (showExactAlarmNudge) {
+                                        ExactAlarmNudgeCard(
+                                            accent = effectiveAccent,
+                                            onAllow = { openExactAlarmSettings() },
+                                            onDismiss = { dismissExactAlarmNudge() },
+                                        )
+                                    }
+                                    HomeScreen(
+                                        modifier = Modifier.weight(1f),
+                                        accent = effectiveAccent,
+                                        themeBg = themeBg,
+                                        onOpenSettings = { settingsOpen = true },
+                                        onWidgetClick = { detailWidget = it },
+                                        onCategoryClick = {
+                                            categoryScreen = it
+                                            showCategoryScreen = true
+                                        },
+                                    )
+                                }
+                                TAB_INDEX_MY_WIDGETS -> MyWidgetsScreen(
+                                    themeBg = themeBg,
+                                    onWidgetClick = { detailWidget = it },
+                                    modifier = modifier,
+                                )
+                                TAB_INDEX_FAVORITES -> FavoritesScreen(
+                                    themeBg = themeBg,
+                                    onWidgetClick = { detailWidget = it },
+                                    modifier = modifier,
+                                )
+                                TAB_INDEX_PROFILE -> ProfileScreen(
+                                    themeBg = themeBg,
+                                    onOpenSettings = { settingsOpen = true },
+                                    modifier = modifier,
+                                )
+                                else -> WallpapersScreen(
+                                    themeBg = themeBg,
+                                    modifier = modifier,
+                                )
+                            }
                         }
                     }
                 }
@@ -193,29 +291,142 @@ class MainActivity : ComponentActivity() {
                 musicOpen = true
                 settingsOpen = false
                 detailWidget = null
+                showCategoryScreen = false
             }
             TAB_SETTINGS -> {
                 settingsOpen = true
                 musicOpen = false
                 detailWidget = null
+                showCategoryScreen = false
             }
             TAB_HOME -> {
                 selectedTab = TAB_INDEX_HOME
                 musicOpen = false
                 settingsOpen = false
                 detailWidget = null
+                showCategoryScreen = false
             }
         }
     }
 
     override fun onResume() {
         super.onResume()
+        // v1.9: the user may have allowed the battery exemption on the
+        // system page — re-check, so the gate disappears on return.
+        if (isIgnoringBatteryOptimizations()) {
+            showBatteryGate = false
+        }
+        // The permission may have been granted while the user was in
+        // Settings — re-check, so the nudge disappears on return.
+        updateExactAlarmNudge()
         // The Clipboard widget shows the last text copied while the app is
         // in the foreground (Android 10+ blocks background clipboard reads,
         // so the widget cannot read it itself — the app captures it here).
         captureClipboard()
         // Keep the widgets fresh (battery %, steps, clock) whenever the app opens.
         WidgetUtils.refreshAll(this)
+    }
+
+    /** v1.9: is WidgetHub already exempt from battery optimizations? */
+    private fun isIgnoringBatteryOptimizations(): Boolean {
+        return try {
+            val power = getSystemService(Context.POWER_SERVICE) as PowerManager
+            power.isIgnoringBatteryOptimizations(packageName)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** v1.9: open the system battery-optimizations page for this app.
+     *  The direct request page needs the package Uri; if the device
+     *  has no such page, fall back to the optimizations list. */
+    private fun openBatterySettings() {
+        try {
+            startActivity(
+                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                    data = Uri.parse("package:$packageName")
+                },
+            )
+        } catch (_: Exception) {
+            try {
+                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            } catch (_: Exception) {
+                // No system page on this device — the gate stays.
+            }
+        }
+    }
+
+    /** v1.6: show the exact-alarm nudge only on Android 12+, only while
+     *  the Alarms & reminders permission is missing, and only until the
+     *  user dismisses it once. Below Android 12 exact alarms are always
+     *  allowed, so there is nothing to nudge about. */
+    private fun updateExactAlarmNudge() {
+        showExactAlarmNudge = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            !(getSystemService(Context.ALARM_SERVICE) as AlarmManager).canScheduleExactAlarms() &&
+            !WidgetHubPrefs.exactAlarmNudgeDismissed(this)
+    }
+
+    /** Open the system Alarms & reminders page for this app (same page the
+     *  permission-first Add flow uses). */
+    private fun openExactAlarmSettings() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        try {
+            startActivity(
+                Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                    data = Uri.parse("package:$packageName")
+                },
+            )
+        } catch (_: Exception) {
+            // No system page on this device — the card just stays until dismissed.
+        }
+    }
+
+    private fun dismissExactAlarmNudge() {
+        WidgetHubPrefs.setExactAlarmNudgeDismissed(this, true)
+        showExactAlarmNudge = false
+    }
+
+    /** v1.6: plain-words nudge — the clock needs the Alarms & reminders
+     *  permission to tick every minute, otherwise it can freeze when the
+     *  phone is idle. No fake claims: without the permission the 15-minute
+     *  safety net still runs, but per-minute ticks cannot be guaranteed. */
+    @Composable
+    private fun ExactAlarmNudgeCard(
+        accent: Color,
+        onAllow: () -> Unit,
+        onDismiss: () -> Unit,
+    ) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            colors = CardDefaults.cardColors(containerColor = accent.copy(alpha = 0.12f)),
+        ) {
+            Column(modifier = Modifier.padding(12.dp)) {
+                Text(
+                    text = "Clock can freeze without one permission",
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = "The clock needs the \u201cAlarms & reminders\u201d permission " +
+                        "to tick every minute. Without it, Android can pause the clock " +
+                        "when the phone is idle.",
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text("Dismiss")
+                    }
+                    Button(onClick = onAllow) {
+                        Text("Allow")
+                    }
+                }
+            }
+        }
     }
 
     private fun captureClipboard() {

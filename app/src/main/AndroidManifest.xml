@@ -43,12 +43,29 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
 
+    <!-- v2.1: Android 14+ partial photo access — when the user picks
+         "Select photos", READ_MEDIA_IMAGES is granted but only for the
+         chosen photos, and this permission is granted too. Checking it
+         is how the Photo Frame tells "partial, nothing selected" apart
+         from "no photos at all". -->
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+
+    <!-- v2.1: Always On Display, set like other AOD apps (Always On
+         AMOLED and friends). SYSTEM_ALERT_WINDOW ("Display over other
+         apps") is what lets the AOD service launch the AOD screen when
+         the screen turns off: Android 10+ blocks background activity
+         starts, and this permission is one of the documented exemptions.
+         WAKE_LOCK wakes the screen dimly for the AOD. The service runs
+         as a foreground service of type specialUse (Android 14+), the
+         same type other AOD apps declare — there is no standard type
+         for an always-on display. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
     <uses-feature
         android:name="android.hardware.camera.flash"
         android:required="false" />
-
-    <!-- Wallpaper gallery: WallpaperManager.setBitmap needs this. -->
-    <uses-permission android:name="android.permission.SET_WALLPAPER" />
 
     <!-- Re-arm the clock tick after a reboot. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -149,6 +166,24 @@
             android:name=".StepCounterService"
             android:exported="false"
             android:foregroundServiceType="health" />
+
+        <!-- v2.1: Always On Display service — watches the screen state
+             and shows the chosen AOD face over the lock screen when the
+             screen turns off. Foreground service (specialUse) so Android
+             does not kill it while it waits for screen-off. -->
+        <service
+            android:name=".AodService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse" />
+
+        <!-- Transparent photo picker for the Photo Frame widget (v2.1):
+             tapping the widget opens the system photo picker, the chosen
+             image is saved per widget instance, and the frame shows it.
+             Never shows a screen; not exported. -->
+        <activity
+            android:name=".PhotoPickerActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <!-- Notification listener: lets widgets control whatever is playing
              in another app (Spotify, YT Music) via its media session.

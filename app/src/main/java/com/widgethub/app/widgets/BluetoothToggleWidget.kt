@@ -1,5 +1,6 @@
 package com.widgethub.app.widgets
 
+import android.Manifest
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -61,15 +62,28 @@ class BluetoothToggleWidget : AppWidgetProvider() {
                     else android.graphics.Color.parseColor("#BDBDBD"),
                 ),
             )
-            // NOTE: Settings.Panel has NO ACTION_BLUETOOTH (only WIFI, NFC,
-            // VOLUME, INTERNET_CONNECTIVITY) — using it fails compilation
-            // with "Unresolved reference 'ACTION_BLUETOOTH'". The Bluetooth
-            // settings screen is the correct target on all API levels.
-            val panelIntent = Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
-            val pending = PendingIntent.getActivity(
-                context, 441, panelIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
+            // Tap target: without BLUETOOTH_CONNECT (Android 12+) the
+            // state read throws and shows "Tap to allow" — tapping asks
+            // for the permission right here; otherwise tapping opens the
+            // real Bluetooth settings (Android 13+ cannot toggle BT
+            // directly, so there is no fake toggle).
+            val pending = if (stateText == "Tap to allow" &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+            ) {
+                WidgetUtils.permissionRequestPendingIntent(
+                    context, Manifest.permission.BLUETOOTH_CONNECT, 442,
+                )
+            } else {
+                // NOTE: Settings.Panel has NO ACTION_BLUETOOTH (only WIFI,
+                // NFC, VOLUME, INTERNET_CONNECTIVITY) — using it fails
+                // compilation. The Bluetooth settings screen is the
+                // correct target on all API levels.
+                val panelIntent = Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
+                PendingIntent.getActivity(
+                    context, 441, panelIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+            }
             views.setOnClickPendingIntent(R.id.widget_root, pending)
             WidgetUtils.updateAll(context, BluetoothToggleWidget::class.java, views)
         }

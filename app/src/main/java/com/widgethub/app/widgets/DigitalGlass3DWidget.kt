@@ -27,6 +27,7 @@ class DigitalGlass3DWidget : AppWidgetProvider() {
 
     override fun onEnabled(context: Context) {
         WidgetUpdateScheduler.startClockTicks(context)
+        WidgetUpdateScheduler.startClockWork(context)
         refresh(context)
     }
 
@@ -35,11 +36,12 @@ class DigitalGlass3DWidget : AppWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.widget_digital_wide)
             val bitmap = WidgetUtils.drawGlass3DDigital(
                 1024, 512, WidgetHubPrefs.widgetStyle(context, "digital_glass_3d"),
+                WidgetHubPrefs.is24Hour(context, "digital_glass_3d"),
             )
             views.setImageViewBitmap(R.id.clock_face, bitmap)
             views.setOnClickPendingIntent(
                 R.id.widget_root,
-                WidgetUtils.openAppPendingIntent(context),
+                WidgetUtils.openAlarmAppPendingIntent(context),
             )
             WidgetUtils.updateAll(context, DigitalGlass3DWidget::class.java, views)
         }

@@ -8,6 +8,7 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import android.widget.RemoteViews
 import com.widgethub.app.R
+import com.widgethub.app.WidgetHubPrefs
 import com.widgethub.app.WidgetUpdateScheduler
 
 /**
@@ -29,6 +30,7 @@ class AodEdgeClockWidget : AppWidgetProvider() {
 
     override fun onEnabled(context: Context) {
         WidgetUpdateScheduler.startClockTicks(context)
+        WidgetUpdateScheduler.startClockWork(context)
         refresh(context)
     }
 
@@ -45,11 +47,11 @@ class AodEdgeClockWidget : AppWidgetProvider() {
                 status == BatteryManager.BATTERY_STATUS_FULL
 
             val views = RemoteViews(context.packageName, R.layout.widget_aod_wide)
-            val bitmap = WidgetUtils.drawAodEdgeClock(1024, 512, percent, charging)
+            val bitmap = WidgetUtils.drawAodEdgeClock(1024, 512, percent, charging, WidgetHubPrefs.is24Hour(context, "aod_edge_clock"))
             views.setImageViewBitmap(R.id.clock_face, bitmap)
             views.setOnClickPendingIntent(
                 R.id.widget_root,
-                WidgetUtils.openAppPendingIntent(context),
+                WidgetUtils.openAlarmAppPendingIntent(context),
             )
             WidgetUtils.updateAll(context, AodEdgeClockWidget::class.java, views)
         }

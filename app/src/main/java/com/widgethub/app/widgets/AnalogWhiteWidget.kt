@@ -33,7 +33,7 @@ class AnalogWhiteWidget : AppWidgetProvider() {
         fun refresh(context: Context) {
             val accent = WidgetHubPrefs.accent(context)
             val views = RemoteViews(context.packageName, R.layout.widget_analog_white)
-            val bitmap = WidgetUtils.drawAnalogWhite(context, 512, accent, WidgetHubPrefs.widgetStyle(context, "analog_white"))
+            val bitmap = WidgetUtils.styleClockBitmap(context, "analog_white", WidgetUtils.drawAnalogWhite(context, 512, accent, WidgetHubPrefs.widgetStyle(context, "analog_white")))
             views.setImageViewBitmap(R.id.clock_face, bitmap)
             views.setOnClickPendingIntent(
                 R.id.widget_root,

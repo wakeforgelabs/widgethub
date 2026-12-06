@@ -1,12 +1,9 @@
 package com.widgethub.app.widgets
 
 import android.app.AlarmManager
-import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
-import android.content.Intent
-import android.provider.AlarmClock
 import android.util.TypedValue
 import android.widget.RemoteViews
 import com.widgethub.app.R
@@ -63,12 +60,12 @@ class TodayAlarmWidget : AppWidgetProvider() {
                 R.id.alarm_next, TypedValue.COMPLEX_UNIT_SP,
                 WidgetUtils.scaledSp(context, 13f),
             )
-            val intent = Intent(AlarmClock.ACTION_SHOW_ALARMS)
-            val pending = PendingIntent.getActivity(
-                context, 0, intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            // v2.0: via the shared helper — same resolve check + fallback
+            // as the clock widgets (see the manifest queries block).
+            views.setOnClickPendingIntent(
+                R.id.widget_root,
+                WidgetUtils.openAlarmAppPendingIntent(context),
             )
-            views.setOnClickPendingIntent(R.id.widget_root, pending)
             WidgetUtils.updateAll(context, TodayAlarmWidget::class.java, views)
         }
     }

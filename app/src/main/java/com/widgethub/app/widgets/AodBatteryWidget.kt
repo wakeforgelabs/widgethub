@@ -38,7 +38,7 @@ class AodBatteryWidget : AppWidgetProvider() {
                 status == BatteryManager.BATTERY_STATUS_FULL
 
             val views = RemoteViews(context.packageName, R.layout.widget_aod_square)
-            val bitmap = WidgetUtils.drawAodBattery(512, percent, charging)
+            val bitmap = WidgetUtils.styleClockBitmap(context, "aod_battery", WidgetUtils.drawAodBattery(512, percent, charging))
             views.setImageViewBitmap(R.id.clock_face, bitmap)
             views.setOnClickPendingIntent(
                 R.id.widget_root,

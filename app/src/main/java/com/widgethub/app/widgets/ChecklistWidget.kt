@@ -23,21 +23,28 @@ class ChecklistWidget : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
-        refresh(context)
+        // v2.0: guarded, same as the Sketch Checklist — see that file.
+        WidgetUtils.safeRefresh("ChecklistWidget") { refresh(context) }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == ACTION_TOGGLE) {
             val index = intent.getIntExtra(EXTRA_INDEX, -1)
             if (index in 0..2) {
-                val prefs = WidgetHubPrefs.prefs(context)
-                val done = prefs.getString(WidgetHubPrefs.KEY_CHECK_DONE, "000") ?: "000"
-                val chars = done.padEnd(3, '0').toCharArray()
-                chars[index] = if (chars[index] == '1') '0' else '1'
-                prefs.edit { putString(WidgetHubPrefs.KEY_CHECK_DONE, String(chars)) }
-                refresh(context)
+                WidgetUtils.safeRefresh("ChecklistWidget.toggle") {
+                    val prefs = WidgetHubPrefs.prefs(context)
+                    val done = prefs.getString(WidgetHubPrefs.KEY_CHECK_DONE, "000") ?: "000"
+                    val chars = done.padEnd(3, '0').toCharArray()
+                    chars[index] = if (chars[index] == '1') '0' else '1'
+                    prefs.edit { putString(WidgetHubPrefs.KEY_CHECK_DONE, String(chars)) }
+                    refresh(context)
+                }
                 return
             }
+            // Toggle tap without its item index (stale PendingIntent):
+            // rebuild so the rows get fresh tap handlers.
+            WidgetUtils.safeRefresh("ChecklistWidget") { refresh(context) }
+            return
         }
         super.onReceive(context, intent)
     }

@@ -27,21 +27,34 @@ class SketchChecklistWidget : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
-        refresh(context)
+        // v2.0: guarded — an unguarded refresh() throwing here used to
+        // crash the receiver process and leave the widget stuck on its
+        // initial layout (rows visible, taps dead), which is exactly the
+        // "checklist kaam n kr rahi" failure. Now it logs and the 30-min
+        // self-heal retries.
+        WidgetUtils.safeRefresh("SketchChecklistWidget") { refresh(context) }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == ACTION_TOGGLE) {
             val index = intent.getIntExtra(EXTRA_INDEX, -1)
             if (index in 0..2) {
-                val prefs = WidgetHubPrefs.prefs(context)
-                val done = prefs.getString(WidgetHubPrefs.KEY_SKETCH_CHECK_DONE, "000") ?: "000"
-                val chars = done.padEnd(3, '0').toCharArray()
-                chars[index] = if (chars[index] == '1') '0' else '1'
-                prefs.edit { putString(WidgetHubPrefs.KEY_SKETCH_CHECK_DONE, String(chars)) }
-                refresh(context)
+                WidgetUtils.safeRefresh("SketchChecklistWidget.toggle") {
+                    val prefs = WidgetHubPrefs.prefs(context)
+                    val done = prefs.getString(WidgetHubPrefs.KEY_SKETCH_CHECK_DONE, "000") ?: "000"
+                    val chars = done.padEnd(3, '0').toCharArray()
+                    chars[index] = if (chars[index] == '1') '0' else '1'
+                    prefs.edit { putString(WidgetHubPrefs.KEY_SKETCH_CHECK_DONE, String(chars)) }
+                    refresh(context)
+                }
                 return
             }
+            // A toggle tap arrived WITHOUT its item index — a stale
+            // PendingIntent from an older install. Rebuild the widget so
+            // its rows get fresh tap handlers instead of staying dead;
+            // the next tap then carries a fresh index and toggles.
+            WidgetUtils.safeRefresh("SketchChecklistWidget") { refresh(context) }
+            return
         }
         super.onReceive(context, intent)
     }

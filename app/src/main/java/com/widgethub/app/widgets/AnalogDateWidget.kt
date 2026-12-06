@@ -38,7 +38,7 @@ class AnalogDateWidget : AppWidgetProvider() {
             val date = SimpleDateFormat("EEEE, d MMMM", Locale.getDefault())
                 .format(Date())
             val views = RemoteViews(context.packageName, R.layout.widget_analog_date)
-            val bitmap = WidgetUtils.drawLineClock(context, 512, accent, WidgetHubPrefs.widgetStyle(context, "analog_date"))
+            val bitmap = WidgetUtils.styleClockBitmap(context, "analog_date", WidgetUtils.drawLineClock(context, 512, accent, WidgetHubPrefs.widgetStyle(context, "analog_date")))
             views.setImageViewBitmap(R.id.clock_face, bitmap)
             views.setTextViewText(R.id.date_text, date)
             views.setTextColor(R.id.date_text, WidgetUtils.inkSecondary())

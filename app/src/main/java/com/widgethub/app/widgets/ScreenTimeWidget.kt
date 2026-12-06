@@ -28,7 +28,10 @@ class ScreenTimeWidget : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
-        refresh(context)
+        // v2.0: guarded — the glyph styles load asset sheets, so a
+        // failure must log and leave the last good value, never crash
+        // the receiver or strand the widget on its initial layout.
+        WidgetUtils.safeRefresh("ScreenTimeWidget") { refresh(context) }
     }
 
     override fun onEnabled(context: Context) {
@@ -57,6 +60,7 @@ class ScreenTimeWidget : AppWidgetProvider() {
 
             if (!hasUsageAccess(context)) {
                 views.setViewVisibility(R.id.screen_time_value, View.GONE)
+                views.setViewVisibility(R.id.screen_time_glyphs, View.GONE)
                 views.setViewVisibility(R.id.screen_time_label, View.GONE)
                 views.setViewVisibility(R.id.screen_time_hint, View.VISIBLE)
                 views.setTextViewText(
@@ -93,28 +97,43 @@ class ScreenTimeWidget : AppWidgetProvider() {
                 val totalMinutes = totalMs / 60000L
                 val hours = totalMinutes / 60
                 val minutes = totalMinutes % 60
-                val value = if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m"
                 val label = if (stats.isEmpty()) {
                     "No usage recorded yet"
                 } else {
                     "screen time today"
                 }
 
-                views.setViewVisibility(R.id.screen_time_value, View.VISIBLE)
                 views.setViewVisibility(R.id.screen_time_label, View.VISIBLE)
                 views.setViewVisibility(R.id.screen_time_hint, View.GONE)
-                views.setTextViewText(R.id.screen_time_value, value)
                 views.setTextViewText(R.id.screen_time_label, label)
-                views.setTextColor(R.id.screen_time_value, WidgetUtils.inkColor())
                 views.setTextColor(R.id.screen_time_label, WidgetUtils.inkSecondary())
-                views.setTextViewTextSize(
-                    R.id.screen_time_value, TypedValue.COMPLEX_UNIT_SP,
-                    WidgetUtils.scaledSp(context, 30f),
-                )
                 views.setTextViewTextSize(
                     R.id.screen_time_label, TypedValue.COMPLEX_UNIT_SP,
                     WidgetUtils.scaledSp(context, 13f),
                 )
+                // v2.0 digit style (picked on the detail screen): Classic
+                // is the clean bold TextView value, now larger (36sp);
+                // Chunky / Playful / Sage draw the same value with the
+                // AOD num-clock glyph sheets, like those clock faces.
+                val digitStyle = WidgetHubPrefs.screenTimeStyle(context)
+                if (digitStyle == WidgetHubPrefs.SCREEN_TIME_CLASSIC) {
+                    val value = if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m"
+                    views.setViewVisibility(R.id.screen_time_value, View.VISIBLE)
+                    views.setViewVisibility(R.id.screen_time_glyphs, View.GONE)
+                    views.setTextViewText(R.id.screen_time_value, value)
+                    views.setTextColor(R.id.screen_time_value, WidgetUtils.inkColor())
+                    views.setTextViewTextSize(
+                        R.id.screen_time_value, TypedValue.COMPLEX_UNIT_SP,
+                        WidgetUtils.scaledSp(context, 36f),
+                    )
+                } else {
+                    views.setViewVisibility(R.id.screen_time_value, View.GONE)
+                    views.setViewVisibility(R.id.screen_time_glyphs, View.VISIBLE)
+                    views.setImageViewBitmap(
+                        R.id.screen_time_glyphs,
+                        WidgetUtils.drawScreenTimeGlyphs(context, digitStyle, hours, minutes),
+                    )
+                }
                 // Tap opens the phone's Screen Time / Digital Wellbeing
                 // screen (v1.9), not the app — the value itself refreshes
                 // every minute via the tick, so the tap no longer needs to

@@ -5,7 +5,6 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
-import android.provider.AlarmClock
 import android.provider.MediaStore
 import android.provider.Settings
 import android.widget.RemoteViews
@@ -52,11 +51,13 @@ class ShortcutsWidget : AppWidgetProvider() {
                 R.id.shortcut_settings,
                 activityIntent(context, Intent(Settings.ACTION_SETTINGS), 463),
             )
+            // v2.0: via the shared helper — it checks the alarm app
+            // resolves (now visible through the manifest queries block)
+            // and falls back to WidgetHub only when the phone genuinely
+            // has no alarm app, instead of a dead tap.
             views.setOnClickPendingIntent(
                 R.id.shortcut_clock,
-                activityIntent(
-                    context, Intent(AlarmClock.ACTION_SHOW_ALARMS), 464,
-                ),
+                WidgetUtils.openAlarmAppPendingIntent(context),
             )
             WidgetUtils.updateAll(context, ShortcutsWidget::class.java, views)
         }

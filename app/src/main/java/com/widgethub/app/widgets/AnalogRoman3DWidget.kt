@@ -34,7 +34,7 @@ class AnalogRoman3DWidget : AppWidgetProvider() {
     companion object {
         fun refresh(context: Context) {
             val views = RemoteViews(context.packageName, R.layout.widget_analog_dark)
-            val bitmap = WidgetUtils.drawAnalogRoman3D(context, 512, WidgetHubPrefs.widgetStyle(context, "analog_roman_3d"))
+            val bitmap = WidgetUtils.styleClockBitmap(context, "analog_roman_3d", WidgetUtils.drawAnalogRoman3D(context, 512, WidgetHubPrefs.widgetStyle(context, "analog_roman_3d")))
             views.setImageViewBitmap(R.id.clock_face, bitmap)
             views.setOnClickPendingIntent(
                 R.id.widget_root,

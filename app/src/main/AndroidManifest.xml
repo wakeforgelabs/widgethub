@@ -199,6 +199,24 @@
             android:exported="false"
             android:foregroundServiceType="specialUse" />
 
+        <!-- Device admin for the AOD timeout (AOD loop fix): lets the
+             AOD turn the screen off with DevicePolicyManager.lockNow()
+             when its timeout ends, instead of leaving the lock screen
+             on so the AOD comes back in a loop. The user activates it
+             from the AOD setup screen; the only policy is force-lock,
+             nothing is enforced or wiped. Not exported. -->
+        <receiver
+            android:name=".AodDeviceAdminReceiver"
+            android:exported="false"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/device_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Transparent photo picker for the Photo Frame widget (v2.1):
              tapping the widget opens the system photo picker, the chosen
              image is saved per widget instance, and the frame shows it.

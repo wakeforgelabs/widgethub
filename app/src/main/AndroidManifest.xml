@@ -57,9 +57,18 @@
          Android 11+ a specific package is only visible to
          getLaunchIntentForPackage when it is declared here — without
          this the lookup always returns null and the tap would fall back
-         to Settings even when Wellbeing is installed. -->
+         to Settings even when Wellbeing is installed.
+         v2.0: the same Android 11+ package-visibility rule broke the
+         clock tap — openAlarmAppPendingIntent's queryIntentActivities
+         for ACTION_SHOW_ALARMS always returned empty without a
+         matching intent query, so every clock tap fell back to opening
+         WidgetHub instead of the alarm app. This entry fixes both the
+         resolve check and the fire-time resolution of the alarm intent. -->
     <queries>
         <package android:name="com.google.android.apps.wellbeing" />
+        <intent>
+            <action android:name="android.intent.action.SHOW_ALARMS" />
+        </intent>
     </queries>
 
     <uses-feature
@@ -111,6 +120,17 @@
             android:name=".PermissionRequestActivity"
             android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- Full-screen AOD Mode (v2.0): the second placement option for
+             AOD widgets — a pure-black clock shown over the lock screen.
+             showWhenLocked + turnScreenOn are also set in code (guarded
+             to API 27+); exported=false, opened only from the app. -->
+        <activity
+            android:name=".AodModeActivity"
+            android:exported="false"
+            android:theme="@style/Theme.WidgetHub"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true" />
 
         <!-- Per-minute clock tick + time/date changes + boot. -->
         <receiver

@@ -37,7 +37,7 @@ class LineClockWidget : AppWidgetProvider() {
         fun refresh(context: Context) {
             val accent = WidgetHubPrefs.accent(context)
             val views = RemoteViews(context.packageName, R.layout.widget_line_clock)
-            val bitmap = WidgetUtils.drawLineClock(context, 512, accent, WidgetHubPrefs.widgetStyle(context, "line_clock"))
+            val bitmap = WidgetUtils.styleClockBitmap(context, "line_clock", WidgetUtils.drawLineClock(context, 512, accent, WidgetHubPrefs.widgetStyle(context, "line_clock")))
             views.setImageViewBitmap(R.id.clock_face, bitmap)
             views.setOnClickPendingIntent(
                 R.id.widget_root,

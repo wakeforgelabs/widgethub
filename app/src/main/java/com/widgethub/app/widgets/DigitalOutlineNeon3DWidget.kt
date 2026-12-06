@@ -36,10 +36,10 @@ class DigitalOutlineNeon3DWidget : AppWidgetProvider() {
     companion object {
         fun refresh(context: Context) {
             val views = RemoteViews(context.packageName, R.layout.widget_pixel_sig)
-            val bitmap = WidgetUtils.drawOutlineNeon3DDigital(
+            val bitmap = WidgetUtils.styleClockBitmap(context, "digital_outline_neon_3d", WidgetUtils.drawOutlineNeon3DDigital(
                 512, WidgetHubPrefs.widgetStyle(context, "digital_outline_neon_3d"),
                 WidgetHubPrefs.is24Hour(context, "digital_outline_neon_3d"),
-            )
+            ))
             views.setImageViewBitmap(R.id.pixel_face, bitmap)
             views.setOnClickPendingIntent(
                 R.id.widget_root,

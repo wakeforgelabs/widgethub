@@ -34,7 +34,7 @@ class SageStackedClockWidget : AppWidgetProvider() {
     companion object {
         fun refresh(context: Context) {
             val views = RemoteViews(context.packageName, R.layout.widget_aod_square)
-            val bitmap = WidgetUtils.drawSageStackedClock(context, 512, WidgetHubPrefs.is24Hour(context, "aod_sage_stacked"))
+            val bitmap = WidgetUtils.styleClockBitmap(context, "aod_sage_stacked", WidgetUtils.drawSageStackedClock(context, 512, WidgetHubPrefs.is24Hour(context, "aod_sage_stacked")))
             views.setImageViewBitmap(R.id.clock_face, bitmap)
             views.setOnClickPendingIntent(
                 R.id.widget_root,

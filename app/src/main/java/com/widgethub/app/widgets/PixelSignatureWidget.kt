@@ -36,11 +36,11 @@ class PixelSignatureWidget : AppWidgetProvider() {
         fun refresh(context: Context) {
             val accent = WidgetHubPrefs.accent(context)
             val views = RemoteViews(context.packageName, R.layout.widget_pixel_sig)
-            val bitmap = WidgetUtils.drawPixelSignature(
+            val bitmap = WidgetUtils.styleClockBitmap(context, "pixel_signature", WidgetUtils.drawPixelSignature(
                 context, 512, accent, null,
                 WidgetHubPrefs.widgetStyle(context, "pixel_signature"),
                 WidgetHubPrefs.is24Hour(context, "pixel_signature"),
-            )
+            ))
             views.setImageViewBitmap(R.id.pixel_face, bitmap)
             views.setOnClickPendingIntent(
                 R.id.widget_root,

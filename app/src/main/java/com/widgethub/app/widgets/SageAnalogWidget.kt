@@ -32,7 +32,7 @@ class SageAnalogWidget : AppWidgetProvider() {
     companion object {
         fun refresh(context: Context) {
             val views = RemoteViews(context.packageName, R.layout.widget_aod_square)
-            val bitmap = WidgetUtils.drawSageAnalog(context, 512)
+            val bitmap = WidgetUtils.styleClockBitmap(context, "aod_sage_analog", WidgetUtils.drawSageAnalog(context, 512))
             views.setImageViewBitmap(R.id.clock_face, bitmap)
             views.setOnClickPendingIntent(
                 R.id.widget_root,

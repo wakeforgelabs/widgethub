@@ -33,11 +33,11 @@ class RetroPixelClockWidget : AppWidgetProvider() {
     companion object {
         fun refresh(context: Context) {
             val views = RemoteViews(context.packageName, R.layout.widget_pixel_sig)
-            val bitmap = WidgetUtils.drawRetroPixelClock(
+            val bitmap = WidgetUtils.styleClockBitmap(context, "retro_pixel", WidgetUtils.drawRetroPixelClock(
                 512, 0xFFFFB000.toInt(),
                 WidgetHubPrefs.widgetStyle(context, "retro_pixel"),
                 WidgetHubPrefs.is24Hour(context, "retro_pixel"),
-            )
+            ))
             views.setImageViewBitmap(R.id.pixel_face, bitmap)
             views.setOnClickPendingIntent(
                 R.id.widget_root,

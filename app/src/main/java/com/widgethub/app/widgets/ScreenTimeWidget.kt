@@ -13,6 +13,7 @@ import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import com.widgethub.app.R
+import com.widgethub.app.WidgetHubPrefs
 import com.widgethub.app.WidgetUpdateScheduler
 
 /** Screen Time — 2×2 (More). Today's REAL screen-on time from the

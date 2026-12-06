@@ -35,6 +35,7 @@ import com.widgethub.app.MainActivity
 import com.widgethub.app.WidgetHubPrefs
 import java.util.Calendar
 import kotlin.math.cos
+import kotlin.math.min
 import kotlin.math.sin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

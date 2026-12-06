@@ -26,10 +26,17 @@ import org.json.JSONObject
  * Memory: a sheet is 4096px wide, which decodes to about 57 MB — far too
  * much to hold. Sheets are decoded with inSampleSize 2 (about 14 MB
  * transient), the few glyphs a face needs are cropped out and cached,
- * and the sheet bitmap is recycled immediately. Glyphs are drawn at most
- * about 230px tall on a live widget bitmap, so the half-resolution
- * source (digits 380px tall) is still supersampled and stays sharp.
- * Only the small cropped glyphs are cached (8 MB LRU).
+ * and only ONE sheet bitmap is kept decoded at a time (the next sheet
+ * replaces it). Glyphs are drawn at most about 230px tall on a live
+ * widget bitmap, so the half-resolution source (digits 380px tall) is
+ * still supersampled and stays sharp. Only the small cropped glyphs
+ * are cached (8 MB LRU).
+ *
+ * Safety: every failure path catches Throwable, not just Exception —
+ * a sheet decode can throw OutOfMemoryError, and an uncaught Error
+ * would kill the whole app process (the freeze-then-close Jeetu
+ * reported). A failed glyph falls back to drawText; a failed sheet
+ * leaves the face blank for that glyph, never a crash.
  *
  * Alignment: every glyph in one sheet shares the same canvas height
  * and the same baseline fraction (see baseline_digits / baseline_words
@@ -55,6 +62,17 @@ object GlyphSheet {
 
     private val lock = Any()
     private var index: Map<String, SheetInfo>? = null
+
+    /** The one decoded sheet bitmap, kept until another sheet is needed.
+     *  The old code decoded the whole sheet for EVERY uncached glyph
+     *  (one ~14 MB decode per glyph, then recycled) — the first glyph of
+     *  a face paid the decode and the rest paid it again. Now the first
+     *  glyph decodes the sheet once and later glyphs crop from it.
+     *  Callers must only touch this under [lock]: the decode AND the
+     *  crop happen under the same lock, so no thread can recycle the
+     *  sheet while another is cropping a glyph from it. */
+    private var cachedSheetName: String? = null
+    private var cachedSheetBitmap: Bitmap? = null
 
     private val glyphCache = object : LruCache<String, Bitmap>(CACHE_KB) {
         override fun sizeOf(key: String, value: Bitmap): Int =
@@ -97,7 +115,7 @@ object GlyphSheet {
                 }
                 index = out
                 return out
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 Log.w(TAG, "glyph index failed to load", e)
                 index = emptyMap()
                 return emptyMap()
@@ -108,23 +126,43 @@ object GlyphSheet {
     private fun sheetInfo(context: Context, sheet: String): SheetInfo? =
         loadIndex(context)?.get(sheet)
 
-    /** Cropped glyph bitmap, or null if the sheet or glyph is missing. */
-    fun glyphBitmap(context: Context, sheet: String, name: String): Bitmap? {
-        val key = "$sheet:$name"
-        synchronized(lock) {
-            glyphCache.get(key)?.let { return it }
-        }
+    /** The decoded sheet bitmap for [sheet], from the one-sheet cache.
+     *  Must be called with [lock] held: the decode and the caller's crop
+     *  share the lock, so the sheet can never be recycled mid-crop.
+     *  A different sheet replaces (and recycles) the cached one. */
+    private fun sheetBitmapLocked(context: Context, sheet: String): Bitmap? {
+        val cached = cachedSheetBitmap
+        if (cachedSheetName == sheet && cached != null && !cached.isRecycled) return cached
         try {
-            val info = sheetInfo(context, sheet) ?: return null
-            val rect = info.glyphs[name] ?: return null
             val opts = BitmapFactory.Options().apply {
                 inSampleSize = SAMPLE
                 inPreferredConfig = Bitmap.Config.ARGB_8888
             }
-            val sheetBitmap = context.assets.open("glyphs/$sheet.png").use { stream ->
+            val decoded = context.assets.open("glyphs/$sheet.png").use { stream ->
                 BitmapFactory.decodeStream(stream, null, opts)
             } ?: return null
+            cachedSheetBitmap?.recycle()
+            cachedSheetName = sheet
+            cachedSheetBitmap = decoded
+            return decoded
+        } catch (e: Throwable) {
+            Log.w(TAG, "sheet decode failed: $sheet", e)
+            return null
+        }
+    }
+
+    /** Cropped glyph bitmap, or null if the sheet or glyph is missing.
+     *  The whole load (cache check, sheet decode, crop, cache put) runs
+     *  under one lock so the cached sheet bitmap is never recycled while
+     *  a glyph is being cropped from it. */
+    fun glyphBitmap(context: Context, sheet: String, name: String): Bitmap? {
+        val key = "$sheet:$name"
+        synchronized(lock) {
             try {
+                glyphCache.get(key)?.let { return it }
+                val info = sheetInfo(context, sheet) ?: return null
+                val rect = info.glyphs[name] ?: return null
+                val sheetBitmap = sheetBitmapLocked(context, sheet) ?: return null
                 val sx = rect.left / SAMPLE
                 val sy = rect.top / SAMPLE
                 val sw = (rect.width() / SAMPLE).coerceAtLeast(1)
@@ -133,14 +171,12 @@ object GlyphSheet {
                     return null
                 }
                 val glyph = Bitmap.createBitmap(sheetBitmap, sx, sy, sw, sh)
-                synchronized(lock) { glyphCache.put(key, glyph) }
+                glyphCache.put(key, glyph)
                 return glyph
-            } finally {
-                sheetBitmap.recycle()
+            } catch (e: Throwable) {
+                Log.w(TAG, "glyph load failed: $sheet:$name", e)
+                return null
             }
-        } catch (e: Exception) {
-            Log.w(TAG, "glyph load failed: $sheet:$name", e)
-            return null
         }
     }
 
@@ -207,7 +243,7 @@ object GlyphSheet {
                 cx += w + gapPx
                 drawn++
             }
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             Log.w(TAG, "drawDigits failed: $sheet $text", e)
         }
         return if (drawn == 0) x else cx - gapPx
@@ -236,7 +272,7 @@ object GlyphSheet {
                 canvas.drawText(word, x, topY + heightPx * 0.74f, fallbackPaint(fallbackColor, heightPx))
             }
             return x + w
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             Log.w(TAG, "drawWord failed: $sheet $word", e)
             return x
         }

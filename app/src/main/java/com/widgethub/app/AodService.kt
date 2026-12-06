@@ -1,5 +1,6 @@
 package com.widgethub.app
 
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -10,7 +11,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
@@ -45,10 +48,21 @@ import androidx.core.app.NotificationCompat
  * where the backlight stays on). The timeout turns it off again so the
  * phone can sleep. If Android or the phone maker kills the service,
  * the AOD stops appearing until the app is opened again.
+ *
+ * Loop fix (2026-12-07): the timeout now turns the screen off for
+ * real with DevicePolicyManager.lockNow() (device admin, granted in
+ * the setup screen). The screen-off that follows does not relaunch
+ * the AOD, and waking the phone (power button, or tap-to-wake if the
+ * phone has it) shows the AOD again — tapping the AOD shows the lock
+ * screen. Before this fix the timeout only finished the activity, so
+ * the lock screen stayed on, timed out, and the AOD came back: AOD,
+ * lock screen, AOD, lock screen, forever.
  */
 class AodService : Service() {
 
     private var screenReceiver: BroadcastReceiver? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var lastLaunchAt: Long = 0L
 
     override fun onCreate() {
         super.onCreate()
@@ -56,11 +70,17 @@ class AodService : Service() {
         startForeground(NOTIFICATION_ID, buildNotification())
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                if (intent.action == Intent.ACTION_SCREEN_OFF) onScreenOff()
+                when (intent.action) {
+                    Intent.ACTION_SCREEN_OFF -> onScreenOff()
+                    Intent.ACTION_SCREEN_ON -> onScreenOn()
+                }
             }
         }
         screenReceiver = receiver
-        val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+        }
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
@@ -95,12 +115,15 @@ class AodService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     /** The screen just turned off — show the chosen AOD face over the
-     *  lock screen. Two guards: AOD must still be on, and the overlay
+     *  lock screen. Guards: AOD must still be on, the overlay
      *  permission must still be granted (the user can revoke it in
-     *  Settings; without it the launch is blocked by Android anyway). */
+     *  Settings; without it the launch is blocked by Android anyway),
+     *  and this screen-off must not be the one the AOD timeout itself
+     *  caused with lockNow() — relaunching there is the AOD loop. */
     private fun onScreenOff() {
         if (!WidgetHubPrefs.isAodEnabled(this)) return
         if (!isOverlayGranted(this)) return
+        if (System.currentTimeMillis() - WidgetHubPrefs.aodTimeoutLockAt(this) < TIMEOUT_LOCK_GUARD_MS) return
         try {
             val power = getSystemService(Context.POWER_SERVICE) as PowerManager
             val wakeLock = power.newWakeLock(
@@ -113,6 +136,35 @@ class AodService : Service() {
         } catch (_: Exception) {
             // No wake lock — the activity still tries its own turnScreenOn.
         }
+        launchAod("screen-off")
+    }
+
+    /** The screen just turned on (power button, or tap-to-wake) — show
+     *  the AOD instead of the bare lock screen, the flow Jeetu asked
+     *  for: touch wakes to the AOD, tapping the AOD shows the lock
+     *  screen. The 600 ms wait matters: if the user is unlocking right
+     *  now (fingerprint), the keyguard is already gone by then and the
+     *  AOD does not flash over the unlock. The other guards stop the
+     *  AOD from relaunching itself when it turns the screen on. */
+    private fun onScreenOn() {
+        if (!WidgetHubPrefs.isAodEnabled(this)) return
+        if (!isOverlayGranted(this)) return
+        mainHandler.postDelayed({
+            if (!WidgetHubPrefs.isAodEnabled(this)) return@postDelayed
+            if (!isOverlayGranted(this)) return@postDelayed
+            if (AodModeActivity.isShowing) return@postDelayed
+            if (System.currentTimeMillis() - lastLaunchAt < RELAUNCH_GUARD_MS) return@postDelayed
+            val km = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+            if (km?.isKeyguardLocked != true) return@postDelayed
+            launchAod("screen-on")
+        }, SCREEN_ON_DELAY_MS)
+    }
+
+    /** Open the AOD screen with the face the user SET. The caller owns
+     *  the wake lock when one is needed (screen-off); on screen-on the
+     *  screen is already on. */
+    private fun launchAod(from: String) {
+        lastLaunchAt = System.currentTimeMillis()
         val intent = Intent(this, AodModeActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra(AodModeActivity.EXTRA_WIDGET_ID, WidgetHubPrefs.aodFaceId(this@AodService))
@@ -121,7 +173,7 @@ class AodService : Service() {
         try {
             startActivity(intent)
         } catch (e: Exception) {
-            Log.w(TAG, "could not launch AOD Mode on screen-off", e)
+            Log.w(TAG, "could not launch AOD Mode on $from", e)
         }
     }
 
@@ -163,6 +215,15 @@ class AodService : Service() {
         const val CHANNEL_ID = "aod_service"
         const val NOTIFICATION_ID = 103
         private const val TAG = "AodService"
+        /** After a timeout lock, screen-off inside this window is the
+         *  lock itself — do not relaunch the AOD there (the loop). */
+        private const val TIMEOUT_LOCK_GUARD_MS = 10_000L
+        /** After any AOD launch, screen-on inside this window is the
+         *  launch itself — do not launch again. */
+        private const val RELAUNCH_GUARD_MS = 5_000L
+        /** Screen-on waits this long so a fingerprint unlock in
+         *  progress finishes first and the AOD does not flash. */
+        private const val SCREEN_ON_DELAY_MS = 600L
 
         /** "Display over other apps" — the permission the AOD needs. */
         fun isOverlayGranted(context: Context): Boolean =

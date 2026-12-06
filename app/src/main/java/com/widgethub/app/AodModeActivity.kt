@@ -115,6 +115,27 @@ class AodModeActivity : ComponentActivity() {
         finishAndRemoveTask()
     }
 
+    /** The setup timeout ended on an auto-launched AOD. Turn the screen
+     *  off for real (device admin lockNow) instead of only finishing —
+     *  finishing leaves the lock screen on, the screen times out, and
+     *  the AOD comes back: the loop Jeetu reported. The timestamp is
+     *  recorded first so the service does not relaunch the AOD on the
+     *  screen-off that follows. Without device admin, fall back to the
+     *  old exit (lock screen). */
+    private fun timeoutTurnOff() {
+        if (dismissed) return
+        if (!AodDeviceAdminReceiver.isActive(this)) {
+            dismissToHome(goHome = autoLaunched)
+            return
+        }
+        WidgetHubPrefs.setAodTimeoutLockAt(this, System.currentTimeMillis())
+        if (AodDeviceAdminReceiver.lockNow(this)) {
+            dismissed = true
+        } else {
+            dismissToHome(goHome = autoLaunched)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
@@ -185,8 +206,10 @@ class AodModeActivity : ComponentActivity() {
                 isKeyguardLocked = { isKeyguardLocked() },
                 onUnlocked = { dismissToHome(goHome = true) },
                 onExit = { dismissToHome(goHome = autoLaunched) },
+                onTimeout = { timeoutTurnOff() },
             )
         }
+        isShowing = true
     }
 
     override fun onResume() {
@@ -204,6 +227,7 @@ class AodModeActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        isShowing = false
         try {
             unlockReceiver?.let { unregisterReceiver(it) }
         } catch (_: Exception) {
@@ -218,6 +242,10 @@ class AodModeActivity : ComponentActivity() {
         /** True when the AOD service opened this screen on screen-off
          *  (not the user tapping a widget): the setup timeout applies. */
         const val EXTRA_AUTO_LAUNCHED = "auto_launched"
+        /** True while the AOD screen is visible. The service reads this
+         *  so its screen-on handler does not relaunch the AOD the
+         *  service itself just opened. Same process, so a plain var. */
+        var isShowing: Boolean = false
     }
 }
 
@@ -229,6 +257,7 @@ private fun AodModeScreen(
     isKeyguardLocked: () -> Boolean,
     onUnlocked: () -> Unit,
     onExit: () -> Unit,
+    onTimeout: () -> Unit,
 ) {
     val context = LocalContext.current
     var face by remember { mutableStateOf<Bitmap?>(null) }
@@ -258,14 +287,16 @@ private fun AodModeScreen(
         3 -> (-8).dp to (-6).dp
         else -> 0.dp to 0.dp
     }
-    // Auto-launched by the AOD service: turn off after the timeout the
-    // user picked in setup (10s / 15s / 20s / 30s / 1m), so the phone can sleep.
+    // Auto-launched by the AOD service: turn the screen off after the
+    // timeout the user picked in setup, so the phone can sleep. The
+    // screen goes off with device admin lockNow — only finishing here
+    // leaves the lock screen on and the AOD loops back (the bug).
     LaunchedEffect(autoLaunched) {
         if (!autoLaunched) return@LaunchedEffect
         val seconds = WidgetHubPrefs.aodTimeoutSec(context)
         if (seconds <= 0) return@LaunchedEffect
         delay(seconds * 1_000L)
-        onExit()
+        onTimeout()
     }
     LaunchedEffect(widget.id) {
         while (true) {

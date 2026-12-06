@@ -107,6 +107,10 @@ class ClockTickReceiver : BroadcastReceiver() {
                     StepCounterService.startIfAvailable(context)
                 } catch (_: Exception) {
                 }
+                // v2.1: restart the AOD service too, so the AOD keeps
+                // showing after a reboot when the user turned it on.
+                // startIfEnabled no-ops when AOD is off.
+                AodService.startIfEnabled(context)
             }
             WidgetUpdateScheduler.ACTION_MINUTE_TICK -> {
                 // Exact-alarm chain: schedule the next minute FIRST, before
@@ -219,11 +223,13 @@ class ClockTickReceiver : BroadcastReceiver() {
         }
 
         /** One widget's refresh, guarded on its own: a failure is logged
-         *  and the rest still update. */
+         *  and the rest still update. Throwable, not Exception — a bitmap
+         *  decode can throw OutOfMemoryError, and an uncaught Error
+         *  would kill the process. */
         private fun safeRefresh(name: String, block: () -> Unit) {
             try {
                 block()
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 Log.w(TAG, "refresh failed: $name", e)
             }
         }

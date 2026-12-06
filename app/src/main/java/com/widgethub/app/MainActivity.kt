@@ -10,7 +10,11 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,7 +24,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -45,6 +48,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
+import com.widgethub.app.ui.AodSetupScreen
 import com.widgethub.app.ui.CategoryScreen
 import com.widgethub.app.ui.DetailScreen
 import com.widgethub.app.ui.FavoritesScreen
@@ -55,7 +59,6 @@ import com.widgethub.app.ui.PermissionCardsScreen
 import com.widgethub.app.ui.ProfileScreen
 import com.widgethub.app.ui.SettingsScreen
 import com.widgethub.app.ui.SplashScreen
-import com.widgethub.app.ui.WallpapersScreen
 import com.widgethub.app.ui.WidgetHubTheme
 import com.widgethub.app.ui.darkTintOf
 import com.widgethub.app.ui.needsOnboarding
@@ -72,15 +75,20 @@ class MainActivity : ComponentActivity() {
         const val TAB_HOME = "home"
         const val TAB_MUSIC = "music"
         const val TAB_SETTINGS = "settings"
+        // v2.1: open the AOD setup screen (from the AOD notification or
+        // the AOD Mode "Change face" button).
+        const val EXTRA_OPEN_AOD_SETUP = "open_aod_setup"
+        // v2.1: which AOD face to highlight in the setup picker (the
+        // widget the user came from).
+        const val EXTRA_AOD_PRESELECT = "aod_preselect"
 
         private const val TAB_INDEX_HOME = 0
         private const val TAB_INDEX_MY_WIDGETS = 1
         private const val TAB_INDEX_FAVORITES = 2
-        // v1.9: Profile moved to the far right end (corner), Wallpapers
-        // before it — order is Home, My Widgets, Favorites, Wallpapers,
-        // Profile (was Profile 3rd, Wallpapers 4th).
-        private const val TAB_INDEX_WALLPAPERS = 3
-        private const val TAB_INDEX_PROFILE = 4
+        // v2.1: Wallpapers are gone from the app entirely (Jeetu:
+        // "wallpaper ka option hta do") — the tabs are Home, My
+        // Widgets, Favorites, Profile (far right).
+        private const val TAB_INDEX_PROFILE = 3
     }
 
     private var selectedTab by mutableIntStateOf(0)
@@ -106,6 +114,11 @@ class MainActivity : ComponentActivity() {
     // v2.0: permission review opened from Profile > Permissions — the
     // same cards screen in review mode.
     private var permissionsReviewOpen by mutableStateOf(false)
+    // v2.1: AOD setup screen (face picker + Set + permissions). The
+    // preselect is the face to highlight — the AOD widget the user came
+    // from, or null for the saved face.
+    private var aodSetupOpen by mutableStateOf(false)
+    private var aodSetupPreselect by mutableStateOf<String?>(null)
     // v1.6: exact-alarm nudge card on the Home tab — shown while the
     // Alarms & reminders permission is missing (see updateExactAlarmNudge).
     private var showExactAlarmNudge by mutableStateOf(false)
@@ -134,6 +147,10 @@ class MainActivity : ComponentActivity() {
             TAB_SETTINGS -> settingsOpen = true
             else -> selectedTab = TAB_INDEX_HOME
         }
+        if (intent?.getBooleanExtra(EXTRA_OPEN_AOD_SETUP, false) == true) {
+            aodSetupOpen = true
+        }
+        intent?.getStringExtra(EXTRA_AOD_PRESELECT)?.let { aodSetupPreselect = it }
         setContent {
             // v1.4: the app is dark by default — the pastel bokeh theme
             // background is converted to its dark twin (same hue, near-black)
@@ -192,24 +209,27 @@ class MainActivity : ComponentActivity() {
                 BackHandler(enabled = detailWidget == null && !showCategoryScreen && !settingsOpen && !musicOpen && permissionsReviewOpen) {
                     permissionsReviewOpen = false
                 }
+                BackHandler(enabled = detailWidget == null && !showCategoryScreen && !settingsOpen && !musicOpen && !permissionsReviewOpen && aodSetupOpen) {
+                    aodSetupOpen = false
+                }
 
                 Scaffold(
                     bottomBar = {
                         // No bottom bar on the full-screen detail /
-                        // settings / music / category screens — they have
-                        // their own back action.
-                        if (detailWidget == null && !settingsOpen && !musicOpen && !showCategoryScreen && !permissionsReviewOpen) {
+                        // settings / music / category / permissions / AOD
+                        // setup screens — they have their own back action.
+                        if (detailWidget == null && !settingsOpen && !musicOpen && !showCategoryScreen && !permissionsReviewOpen && !aodSetupOpen) {
                             NavigationBar {
                                 // v1.9: icons ONLY — no text labels under
                                 // the icons (the "Wallpapers" label used
                                 // to wrap as "Wallpaper s"). Profile sits
                                 // at the far right end. The selected-item
                                 // pill indicator stays.
+                                // v2.1: Wallpapers tab removed entirely.
                                 val items = listOf(
                                     Triple("Home", Icons.Filled.Home, TAB_INDEX_HOME),
                                     Triple("My Widgets", Icons.Filled.Widgets, TAB_INDEX_MY_WIDGETS),
                                     Triple("Favorites", Icons.Filled.Favorite, TAB_INDEX_FAVORITES),
-                                    Triple("Wallpapers", Icons.Filled.Image, TAB_INDEX_WALLPAPERS),
                                     Triple("Profile", Icons.Filled.AccountCircle, TAB_INDEX_PROFILE),
                                 )
                                 items.forEach { (label, icon, index) ->
@@ -226,17 +246,28 @@ class MainActivity : ComponentActivity() {
                     },
                 ) { innerPadding ->
                     val modifier = Modifier.padding(innerPadding)
-                    // v1.9: smooth tab/screen switches — a crossfade
-                    // between the screens instead of an instant swap.
+                    // v2.1: fade-in only on screen switches — the v1.9
+                    // Crossfade kept two full screens composed during
+                    // every tab switch, which cost frames while scrolling.
+                    // fadeOut(0ms) drops the old screen instantly and
+                    // the new one fades in over 150ms.
                     val screenKey = when {
                         detailWidget != null -> "detail"
                         showCategoryScreen -> "category"
                         settingsOpen -> "settings"
                         musicOpen -> "music"
                         permissionsReviewOpen -> "permissions"
+                        aodSetupOpen -> "aodsetup"
                         else -> "tab$selectedTab"
                     }
-                    Crossfade(targetState = screenKey, label = "screen") {
+                    AnimatedContent(
+                        targetState = screenKey,
+                        transitionSpec = {
+                            fadeIn(animationSpec = tween(150)) togetherWith
+                                fadeOut(animationSpec = tween(0))
+                        },
+                        label = "screen",
+                    ) {
                         when {
                             detailWidget != null -> DetailScreen(
                                 widget = detailWidget!!,
@@ -265,6 +296,11 @@ class MainActivity : ComponentActivity() {
                             permissionsReviewOpen -> PermissionCardsScreen(
                                 reviewMode = true,
                                 onDone = { permissionsReviewOpen = false },
+                                modifier = modifier,
+                            )
+                            aodSetupOpen -> AodSetupScreen(
+                                preselectId = aodSetupPreselect,
+                                onBack = { aodSetupOpen = false },
                                 modifier = modifier,
                             )
                             else -> when (selectedTab) {
@@ -302,10 +338,10 @@ class MainActivity : ComponentActivity() {
                                     themeBg = themeBg,
                                     onOpenSettings = { settingsOpen = true },
                                     onOpenPermissions = { permissionsReviewOpen = true },
-                                    modifier = modifier,
-                                )
-                                else -> WallpapersScreen(
-                                    themeBg = themeBg,
+                                    onOpenAodSetup = {
+                                        aodSetupPreselect = null
+                                        aodSetupOpen = true
+                                    },
                                     modifier = modifier,
                                 )
                             }
@@ -320,6 +356,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         permissionsReviewOpen = false
+        aodSetupOpen = false
         when (intent.getStringExtra(EXTRA_TAB)) {
             TAB_MUSIC -> {
                 musicOpen = true
@@ -341,6 +378,16 @@ class MainActivity : ComponentActivity() {
                 showCategoryScreen = false
             }
         }
+        // v2.1: the AOD notification and the AOD Mode "Change face"
+        // button re-open the app here.
+        if (intent.getBooleanExtra(EXTRA_OPEN_AOD_SETUP, false)) {
+            aodSetupOpen = true
+            intent.getStringExtra(EXTRA_AOD_PRESELECT)?.let { aodSetupPreselect = it }
+            musicOpen = false
+            settingsOpen = false
+            detailWidget = null
+            showCategoryScreen = false
+        }
     }
 
     override fun onResume() {
@@ -359,6 +406,9 @@ class MainActivity : ComponentActivity() {
         // v2.0: re-arm the per-second tick for second-hand widgets (the
         // chain stops when the screen turns off).
         SecondHandScheduler.startIfNeeded(this)
+        // v2.1: the AOD service may have been killed while the app was
+        // away — restart it when the user turned AOD on.
+        AodService.startIfEnabled(this)
     }
 
     /** v1.6: show the exact-alarm nudge only on Android 12+, only while

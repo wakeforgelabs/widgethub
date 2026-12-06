@@ -170,8 +170,9 @@ object WidgetHubPrefs {
     const val KEY_DATA_BASE_TOTAL = "data_base_total"
     const val KEY_SKETCH_CHECK_DONE = "sketch_checklist_done" // "000"
 
-    // WidgetHub's own widgets (v1.1): photo frame index, daily quote day.
-    const val KEY_PHOTO_INDEX = "photo_frame_index"
+    // v2.1: the Photo Frame no longer cycles photos (tap picks one
+    // instead) — KEY_PHOTO_INDEX was removed with the cycle path.
+    // WidgetHub's own widgets (v1.1): daily quote day.
 
     // v1.7: permission trampoline — per-permission "asked before" flag, so
     // a permanently denied permission goes straight to system settings.
@@ -211,6 +212,54 @@ object WidgetHubPrefs {
     // decision later from Profile > Permissions.
     const val KEY_ONBOARDING_DONE = "onboarding_done"
     const val KEY_ONBOARD_SKIPPED_PREFIX = "onboard_skipped_"
+
+    // v2.1: Always On Display, set like other AOD apps — pick a face,
+    // grant "Display over other apps", turn the service on. The service
+    // wakes the phone on screen-off and shows the chosen face over the
+    // lock screen (AodModeActivity). The face id is the single source of
+    // truth for what the lock screen shows; the timeout turns the AOD
+    // off again so the screen can sleep (0 = never, stays on).
+    const val KEY_AOD_ENABLED = "aod_enabled"
+    const val KEY_AOD_FACE_ID = "aod_face_id"
+    const val KEY_AOD_TIMEOUT_MIN = "aod_timeout_min"
+    const val DEFAULT_AOD_FACE_ID = "aod_sage_stacked"
+    const val DEFAULT_AOD_TIMEOUT_MIN = 10
+
+    fun isAodEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_AOD_ENABLED, false)
+
+    fun setAodEnabled(context: Context, enabled: Boolean) =
+        prefs(context).edit { putBoolean(KEY_AOD_ENABLED, enabled) }
+
+    fun aodFaceId(context: Context): String =
+        prefs(context).getString(KEY_AOD_FACE_ID, DEFAULT_AOD_FACE_ID)
+            ?: DEFAULT_AOD_FACE_ID
+
+    fun setAodFaceId(context: Context, faceId: String) =
+        prefs(context).edit { putString(KEY_AOD_FACE_ID, faceId) }
+
+    fun aodTimeoutMin(context: Context): Int =
+        prefs(context).getInt(KEY_AOD_TIMEOUT_MIN, DEFAULT_AOD_TIMEOUT_MIN)
+
+    fun setAodTimeoutMin(context: Context, minutes: Int) =
+        prefs(context).edit { putInt(KEY_AOD_TIMEOUT_MIN, minutes) }
+
+    // v2.1: Photo Frame — the photo the user CHOSE for one widget
+    // instance (tap the widget, pick an image). Stored per appWidgetId
+    // as the content Uri string, with a persistable Uri permission taken
+    // at pick time so it survives a reboot. Empty = no choice yet, the
+    // frame shows the newest gallery photo instead.
+    fun photoFrameUriKey(appWidgetId: Int) = "photo_frame_uri_$appWidgetId"
+
+    fun photoFrameUri(context: Context, appWidgetId: Int): String? =
+        prefs(context).getString(photoFrameUriKey(appWidgetId), null)
+
+    fun setPhotoFrameUri(context: Context, appWidgetId: Int, uri: String?) {
+        prefs(context).edit {
+            if (uri == null) remove(photoFrameUriKey(appWidgetId))
+            else putString(photoFrameUriKey(appWidgetId), uri)
+        }
+    }
 
     fun onboardingDone(context: Context): Boolean =
         prefs(context).getBoolean(KEY_ONBOARDING_DONE, false)

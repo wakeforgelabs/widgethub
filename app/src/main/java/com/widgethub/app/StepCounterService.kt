@@ -16,6 +16,12 @@ import androidx.core.content.edit
 import com.widgethub.app.widgets.ActivityWidget
 import com.widgethub.app.widgets.NothingRedStepsWidget
 import com.widgethub.app.widgets.StepsWidget
+import com.widgethub.app.widgets.WidgetUtils
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -84,6 +90,14 @@ class StepCounterService : Service(), SensorEventListener {
 
     private var sensorManager: SensorManager? = null
 
+    // v2.1: sensor events fire on the main thread, and every step used
+    // to redraw 3 widgets on the main thread — a walk could queue a
+    // redraw per step. Redraws are now throttled (10s) and run on a
+    // background thread; the count itself is still saved on every
+    // event, so the next redraw always shows the right number.
+    private var lastDrawAtMs = 0L
+    private val drawScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -127,9 +141,19 @@ class StepCounterService : Service(), SensorEventListener {
                 putInt(WidgetHubPrefs.KEY_STEPS_TODAY, steps)
             }
         }
-        StepsWidget.refresh(this)
-        ActivityWidget.refresh(this)
-        NothingRedStepsWidget.refresh(this)
+        // Throttle: at most one redraw every 10 seconds, off the main
+        // thread. The saved count above is always current, so a
+        // throttled redraw never shows a stale number.
+        val now = System.currentTimeMillis()
+        if (now - lastDrawAtMs < 10_000L) return
+        lastDrawAtMs = now
+        drawScope.launch {
+            WidgetUtils.safeRefresh("steps-draw") {
+                StepsWidget.refresh(this@StepCounterService)
+                ActivityWidget.refresh(this@StepCounterService)
+                NothingRedStepsWidget.refresh(this@StepCounterService)
+            }
+        }
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
@@ -151,6 +175,7 @@ class StepCounterService : Service(), SensorEventListener {
 
     override fun onDestroy() {
         sensorManager?.unregisterListener(this)
+        drawScope.cancel()
         super.onDestroy()
     }
 }

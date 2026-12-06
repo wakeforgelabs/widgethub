@@ -1,6 +1,7 @@
 package com.widgethub.app
 
 import android.app.Activity
+import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -9,6 +10,7 @@ import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import com.widgethub.app.widgets.PhotoFrameWidget
 import com.widgethub.app.widgets.WidgetUtils
 
 /**
@@ -46,7 +48,10 @@ class PermissionRequestActivity : Activity() {
         if (ContextCompat.checkSelfPermission(this, permission) ==
             PackageManager.PERMISSION_GRANTED
         ) {
-            WidgetUtils.refreshAll(this)
+            // v2.1: partial photo access also lands here — in partial
+            // mode checkSelfPermission returns GRANTED, so a partial
+            // grant is NOT treated as denied (the picker opens).
+            afterGrant()
             finish()
             return
         }
@@ -75,7 +80,7 @@ class PermissionRequestActivity : Activity() {
             return
         }
         if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
-            WidgetUtils.refreshAll(this)
+            afterGrant()
             finish()
             return
         }
@@ -97,8 +102,32 @@ class PermissionRequestActivity : Activity() {
         awaitingSettings = false
         // Back from the app-details page: refresh if the permission was
         // granted there, then close either way — no loop, no nagging.
-        WidgetUtils.refreshAll(this)
+        // The picker only opens when the permission really is granted
+        // now (the user may have just pressed Back in Settings).
+        val permission = intent.getStringExtra(EXTRA_PERMISSION)
+        val granted = permission != null &&
+            ContextCompat.checkSelfPermission(this, permission) ==
+                PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            afterGrant()
+        } else {
+            WidgetUtils.refreshAll(this)
+        }
         finish()
+    }
+
+    /** v2.1: what to do once the permission is granted. The Photo
+     *  Frame's tap asked for the permission first and then wants the
+     *  picker — without this the user would have to tap the frame a
+     *  second time. Anything else just refreshes the widgets. */
+    private fun afterGrant() {
+        WidgetUtils.refreshAll(this)
+        if (intent.getStringExtra(EXTRA_AFTER_GRANT) == AFTER_GRANT_PHOTO_PICKER) {
+            val widgetId = intent.getIntExtra(
+                EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID,
+            )
+            PhotoFrameWidget.openPicker(this, widgetId)
+        }
     }
 
     private fun openAppDetails() {
@@ -117,6 +146,12 @@ class PermissionRequestActivity : Activity() {
 
     companion object {
         const val EXTRA_PERMISSION = "permission"
+        /** v2.1: what to do once the permission is granted. */
+        const val EXTRA_AFTER_GRANT = "after_grant"
+        /** After-grant action: open the Photo Frame picker. */
+        const val AFTER_GRANT_PHOTO_PICKER = "photo_picker"
+        /** The widget instance the after-grant action is for. */
+        const val EXTRA_APPWIDGET_ID = "appwidget_id"
         private const val REQUEST_CODE = 1001
     }
 }

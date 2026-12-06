@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ContentUris
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -20,6 +21,8 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.net.Uri
+import android.os.BatteryManager
 import android.provider.MediaStore
 import androidx.core.content.ContextCompat
 import android.os.Build
@@ -143,6 +146,32 @@ object WidgetUtils {
     }
 
     /**
+     * Same, with an after-grant action (v2.1 Photo Frame): when the
+     * permission is granted — or was already granted — the trampoline
+     * runs the action instead of only refreshing. The widget id
+     * travels with it so the picker opens for the right frame.
+     */
+    fun permissionRequestPendingIntent(
+        context: Context,
+        permission: String,
+        requestCode: Int,
+        afterGrant: String,
+        appWidgetId: Int,
+    ): PendingIntent {
+        val intent = Intent(
+            context, com.widgethub.app.PermissionRequestActivity::class.java,
+        ).apply {
+            putExtra(com.widgethub.app.PermissionRequestActivity.EXTRA_PERMISSION, permission)
+            putExtra(com.widgethub.app.PermissionRequestActivity.EXTRA_AFTER_GRANT, afterGrant)
+            putExtra(com.widgethub.app.PermissionRequestActivity.EXTRA_APPWIDGET_ID, appWidgetId)
+        }
+        return PendingIntent.getActivity(
+            context, requestCode, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    /**
      * Tap action for a music widget's empty state. When notification
      * access is missing the widgets can never see a session, so tapping
      * opens the system notification-access page (the only place it can be
@@ -226,7 +255,10 @@ object WidgetUtils {
     fun safeRefresh(name: String, block: () -> Unit) {
         try {
             block()
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            // Throwable, not Exception: a bitmap decode can throw
+            // OutOfMemoryError, and an uncaught Error would kill the
+            // whole app process (the freeze-then-close Jeetu reported).
             Log.w("WidgetUtils", "refresh failed: $name", e)
         }
     }
@@ -3782,6 +3814,107 @@ fun drawPixelOutlineDigital(
         return out
     }
 
+    /** Battery level (0-100) + charging, for the battery faces. Never
+     *  throws — a failure reads as 50% not charging. */
+    fun batteryState(context: Context): Pair<Int, Boolean> {
+        return try {
+            val manager = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+            val level = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+            val batteryIntent = context.registerReceiver(
+                null, IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+            )
+            val charging = batteryIntent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ==
+                BatteryManager.BATTERY_STATUS_CHARGING
+            (if (level in 0..100) level else 50) to charging
+        } catch (_: Exception) {
+            50 to false
+        }
+    }
+
+    /**
+     * v2.1: draw one clock face's bitmap with the SAME calls its widget
+     * uses (same functions, same sizes, same style / 12-24h choice) —
+     * the one live-draw entry point for every bitmap clock face (the 47
+     * tintable CLOCK + AOD faces). The AOD Mode screen and the detail
+     * screen's live preview both use it, so the preview, the AOD
+     * screen and the home-screen widget can never drift apart. Returns
+     * the UNSTYLED bitmap — callers apply styleClockBitmap for the
+     * user's face colour + shadow. Null for faces with no bitmap
+     * (aod_music, date_day, everything non-clock): callers fall back
+     * to the static preview PNG. Never throws — a failing draw returns
+     * null instead of crashing the caller.
+     */
+    fun drawClockFaceBitmap(context: Context, widgetId: String): Bitmap? {
+        return try {
+            val is24 = WidgetHubPrefs.is24Hour(context, widgetId)
+            val style = WidgetHubPrefs.widgetStyle(context, widgetId)
+            val accent = WidgetHubPrefs.accent(context)
+            val (percent, charging) = batteryState(context)
+            when (widgetId) {
+                // CLOCK faces — same calls as each widget's refresh().
+                "line_clock" -> drawLineClock(context, 512, accent, style)
+                "analog_date" -> drawLineClock(context, 512, accent, style)
+                "pixel_signature" ->
+                    drawPixelSignature(context, 512, accent, null, style, is24)
+                "pixel_sig_blue" ->
+                    drawPixelSignature(context, 512, 0xFF8AB8F5.toInt(), 0xFFFFFFFF.toInt(), style, is24)
+                "pixel_sig_pink" ->
+                    drawPixelSignature(context, 512, 0xFFF2A9B8.toInt(), null, style, is24)
+                "pixel_sig_white" ->
+                    drawPixelSignature(context, 512, 0xFFFFFFFF.toInt(), null, style, is24)
+                "pixel_sig_mint" ->
+                    drawPixelSignature(context, 512, 0xFF7FE0AE.toInt(), null, style, is24)
+                "pixel_outline" ->
+                    drawPixelOutlineDigital(context, 512, accent, style, is24)
+                "retro_pixel" ->
+                    drawRetroPixelClock(512, 0xFFFFB000.toInt(), style, is24)
+                "analog_white" -> drawAnalogWhite(context, 512, accent, style)
+                "analog_dark" -> drawAnalogDark(context, 512, style)
+                "analog_scalloped_dark" -> drawAnalogScallopedDark(context, 512, style)
+                "analog_scalloped_mint" -> drawAnalogScallopedMint(context, 512, style)
+                "analog_roman_3d" -> drawAnalogRoman3D(context, 512, style)
+                "analog_sunset_3d" -> drawAnalogSunset3D(context, 512, style)
+                "digital_3d_block" -> drawDigital3DBlock(512, style, is24)
+                "digital_neon_3d" -> drawNeon3DDigital(512, style, is24)
+                "digital_glass_3d" -> drawGlass3DDigital(1024, 512, style, is24)
+                "digital_metal_3d" -> drawMetal3DDigital(512, style, is24)
+                "digital_clay_3d" -> drawClay3DDigital(512, style, is24)
+                "digital_minimal_3d" -> drawMinimal3DDigital(512, style, is24)
+                "digital_aurora_3d" -> drawAurora3DDigital(512, style, is24)
+                "digital_gold_3d" -> drawGold3DDigital(512, style, is24)
+                "digital_outline_neon_3d" -> drawOutlineNeon3DDigital(512, style, is24)
+                "digital_wood_3d" -> drawWood3DDigital(512, style, is24)
+                // AOD faces — same calls as AodModeActivity used to make.
+                "aod_digital_clock" -> drawAodDigital(1024, 512, is24)
+                "aod_analog_clock" -> drawAodAnalog(512)
+                "aod_date_clock" -> drawAodDate(1024, 512, is24)
+                "aod_battery" -> drawAodBattery(512, percent, charging)
+                "aod_notes" -> drawAodNotes(1024, 1024, WidgetHubPrefs.notes(context))
+                "aod_moon_ring" -> drawAodMoonRing(512)
+                "aod_blob_analog" -> drawAodBlobAnalog(512)
+                "aod_bold_condensed_date" -> drawAodBoldCondensedDate(512, is24)
+                "aod_playful_handdrawn" -> drawAodPlayfulHanddrawn(context, 1024, 512, is24)
+                "aod_serif_stacked" -> drawAodSerifStacked(512, is24)
+                "aod_chunky_numerals" -> drawAodChunkyNumerals(context, 512)
+                "aod_sage_stacked" -> drawSageStackedClock(context, 512, is24)
+                "aod_playful_date" -> drawPlayfulDate(context, 512)
+                "aod_chunky_date" -> drawChunkyDate(context, 512)
+                "aod_playful_analog" -> drawPlayfulAnalog(context, 512)
+                "aod_chunky_digital" -> drawChunkyDigital(context, 512, is24)
+                "aod_sage_analog" -> drawSageAnalog(context, 512)
+                "aod_sage_date" -> drawSageDate(context, 512)
+                "aod_outline_digital" -> drawOutlineDigital(context, 512, is24)
+                "aod_binary_clock" -> drawAodBinaryClock(512)
+                "aod_word_clock" -> drawAodWordClock(1024, 512)
+                "aod_edge_clock" -> drawAodEdgeClock(1024, 512, percent, charging, is24)
+                else -> null
+            }
+        } catch (e: Throwable) {
+            Log.w("WidgetUtils", "drawClockFaceBitmap failed: $widgetId", e)
+            null
+        }
+    }
+
     /** Screen Time value in the AOD num-clock glyph styles (v2.0): the
      *  same PNG digit sheets as the AOD chunky / playful / sage faces,
      *  so the value looks like those clocks. Digits come from
@@ -4306,6 +4439,63 @@ fun drawPixelOutlineDigital(
             BitmapFactory.decodeStream(it, null, opts)
         } ?: return null
         return centerCrop(decoded, sizePx, sizePx)
+    }
+
+    /** v2.1: true when the user gave PARTIAL photo access (Android 14+,
+     *  "Select photos"): READ_MEDIA_IMAGES is granted, but only for the
+     *  photos the user picked — and READ_MEDIA_VISUAL_USER_SELECTED is
+     *  granted too. Full access grants the first but NOT the second, so
+     *  the two together are exactly the partial case. The Photo Frame
+     *  uses this to tell "partial, nothing selected" (offer the picker
+     *  again) apart from "no photos at all" (offer the camera). */
+    fun isPartialPhotoAccess(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return false
+        return try {
+            ContextCompat.checkSelfPermission(
+                context, android.Manifest.permission.READ_MEDIA_IMAGES,
+            ) == PackageManager.PERMISSION_GRANTED &&
+                ContextCompat.checkSelfPermission(
+                    context, android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
+                ) == PackageManager.PERMISSION_GRANTED
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** Decode one content Uri (a photo the user picked) centre-cropped
+     *  to [sizePx]. Any failure — deleted photo, lost Uri permission,
+     *  unreadable file — returns null instead of throwing, so the
+     *  caller can fall back to the newest gallery photo. */
+    fun loadGalleryPhotoUri(context: Context, uri: Uri, sizePx: Int): Bitmap? {
+        return try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, bounds)
+            } ?: return null
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            val scale = maxOf(1, minOf(bounds.outWidth, bounds.outHeight) / sizePx)
+            val opts = BitmapFactory.Options().apply { inSampleSize = scale }
+            val decoded = context.contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, opts)
+            } ?: return null
+            centerCrop(decoded, sizePx, sizePx)
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    /** The photo the user CHOSE for one Photo Frame instance (v2.1):
+     *  the Uri saved by the picker flow, or null when nothing was
+     *  chosen yet, the photo was deleted, or the Uri permission was
+     *  lost. Callers fall back to the newest gallery photo on null. */
+    fun loadChosenPhoto(context: Context, appWidgetId: Int, sizePx: Int): Bitmap? {
+        val uriString = WidgetHubPrefs.photoFrameUri(context, appWidgetId) ?: return null
+        val uri = try {
+            Uri.parse(uriString)
+        } catch (_: Exception) {
+            return null
+        }
+        return loadGalleryPhotoUri(context, uri, sizePx)
     }
 
     /** Scaled text size for widget TextViews (base sp × user scale). */

@@ -95,7 +95,10 @@ class ScreenTimeWidget : AppWidgetProvider() {
                     UsageStatsManager.INTERVAL_DAILY, startOfDay, now,
                 ) ?: emptyList()
                 val totalMs = stats.sumOf { it.totalTimeInForeground }
-                val totalMinutes = totalMs / 60000L
+                // v2.1: round to the nearest minute — plain division
+                // truncated, so 2h 59m showed as 2h 59m until the last
+                // second, then jumped; Settings rounds, the widget did not.
+                val totalMinutes = (totalMs + 30000L) / 60000L
                 val hours = totalMinutes / 60
                 val minutes = totalMinutes % 60
                 val label = if (stats.isEmpty()) {

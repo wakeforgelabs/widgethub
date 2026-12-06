@@ -130,7 +130,7 @@ fun SettingsScreen(
             // may never receive events).
             StepCounterService.stop(context)
             StepCounterService.startIfAvailable(context)
-            WidgetUtils.refreshAll(context)
+            WidgetUtils.refreshAllAsync(context)
         }
     }
 
@@ -162,7 +162,7 @@ fun SettingsScreen(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         hasTorchPermission = granted
-        WidgetUtils.refreshAll(context)
+        WidgetUtils.refreshAllAsync(context)
     }
     val photoPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         Manifest.permission.READ_MEDIA_IMAGES
@@ -179,7 +179,7 @@ fun SettingsScreen(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         hasPhotoPermission = granted
-        WidgetUtils.refreshAll(context)
+        WidgetUtils.refreshAllAsync(context)
     }
 
     Column(
@@ -396,7 +396,7 @@ fun SettingsScreen(
                         prefs.edit {
                             putInt(WidgetHubPrefs.KEY_STEPS_GOAL, it.toInt())
                         }
-                        WidgetUtils.refreshAll(context)
+                        WidgetUtils.refreshAllAsync(context)
                     },
                     valueRange = 1000f..20000f,
                     steps = 18,
@@ -535,7 +535,7 @@ fun SettingsScreen(
                 )
                 Spacer(Modifier.height(12.dp))
                 Button(
-                    onClick = { WidgetUtils.refreshAll(context) },
+                    onClick = { WidgetUtils.refreshAllAsync(context) },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text("Refresh all widgets now")

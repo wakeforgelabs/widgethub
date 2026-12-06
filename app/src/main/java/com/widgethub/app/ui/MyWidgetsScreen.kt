@@ -1,6 +1,7 @@
 package com.widgethub.app.ui
 
 import android.Manifest
+import android.app.AlarmManager
 import android.app.AppOpsManager
 import android.appwidget.AppWidgetManager
 import android.content.Context
@@ -324,6 +325,7 @@ private data class PermissionStatus(
 fun ProfileScreen(
     themeBg: Color,
     onOpenSettings: () -> Unit,
+    onOpenPermissions: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -373,6 +375,18 @@ fun ProfileScreen(
         }
     }
 
+    // v2.0: exact-alarm permission — the same grant the onboarding
+    // cards ask for. Below Android 12 exact alarms are always allowed.
+    fun exactAlarmGranted(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        return try {
+            val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            alarm.canScheduleExactAlarms()
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     // Recomputed on every resume (refreshTick) so statuses stay true.
     val statuses = remember(refreshTick) {
         listOf(
@@ -381,6 +395,22 @@ fun ProfileScreen(
             detail = "Lets the clock keep ticking when the phone is idle. Without it, clocks can freeze.",
             granted = batteryOptGranted(),
             settingsAction = Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+        ),
+        PermissionStatus(
+            label = "Exact alarms",
+            detail = "Lets clocks tick every minute and timers ring on time.",
+            granted = exactAlarmGranted(),
+            settingsAction = Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+        ),
+        PermissionStatus(
+            label = "Bluetooth",
+            detail = "Needed for the Bluetooth toggle widget to switch Bluetooth.",
+            granted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                runtimeGranted(Manifest.permission.BLUETOOTH_CONNECT)
+            } else {
+                true
+            },
+            runtimePermission = Manifest.permission.BLUETOOTH_CONNECT,
         ),
         PermissionStatus(
             label = "Notification access",
@@ -506,6 +536,13 @@ fun ProfileScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
             )
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = onOpenPermissions,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Review permissions")
+            }
         }
         items(statuses) { status ->
             Card(

@@ -2,6 +2,7 @@ package com.widgethub.app.ui
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.Geocoder
 import android.location.LocationManager
@@ -42,6 +43,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -67,6 +69,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import com.widgethub.app.AodModeActivity
 import com.widgethub.app.Category
 import com.widgethub.app.PermissionKind
 import com.widgethub.app.WeatherRepository
@@ -103,6 +106,14 @@ private val TEXT_COLORS = listOf(
     "Pink" to Color(0xFFDB2777),
 )
 
+/** Face-colour choices for clock faces (v2.0): the same palette as the
+ *  text colours, plus WidgetHub orange and sage (the AOD sage faces).
+ *  "Default" is not a colour — it keeps the face's own colours. */
+private val TINT_COLORS = TEXT_COLORS + listOf(
+    "Orange" to Color(0xFFF2500E),
+    "Sage" to Color(0xFF7FA08D),
+)
+
 /** The 3 style options: "3d" (depth/shadow, default), "simple", "minimal".
  *  Stored per widget via WidgetHubPrefs.widgetStyle(). Every clock reads
  *  this in its drawing code, so the LIVE widget changes style too (v1.3:
@@ -130,6 +141,17 @@ private val TIME_FORMAT_OPTIONS = listOf(
     Triple(WidgetHubPrefs.TIME_FORMAT_SYSTEM, "System default", "Follows your phone setting"),
     Triple(WidgetHubPrefs.TIME_FORMAT_12, "12-hour", "01–12"),
     Triple(WidgetHubPrefs.TIME_FORMAT_24, "24-hour", "00–23"),
+)
+
+/** The Screen Time digit styles (v2.0): Classic is the clean bold
+ *  TextView value; Chunky / Playful / Sage draw the same value with
+ *  the AOD num-clock glyph sheets, like those clock faces. Only shown
+ *  for the Screen Time widget. */
+private val SCREEN_TIME_STYLE_OPTIONS = listOf(
+    Triple(WidgetHubPrefs.SCREEN_TIME_CLASSIC, "Classic", "Clean bold numbers"),
+    Triple(WidgetHubPrefs.SCREEN_TIME_CHUNKY, "Chunky", "AOD chunky digits"),
+    Triple(WidgetHubPrefs.SCREEN_TIME_PLAYFUL, "Playful", "AOD playful digits"),
+    Triple(WidgetHubPrefs.SCREEN_TIME_SAGE, "Sage", "AOD sage digits"),
 )
 
 /**
@@ -177,7 +199,7 @@ fun DetailScreen(
         style = newStyle
         WidgetHubPrefs.setWidgetStyle(context, widget.id, newStyle)
         // Live widgets that read the style (Pixel Signature clocks) redraw.
-        WidgetUtils.refreshAll(context)
+        WidgetUtils.refreshAllAsync(context)
     }
     // Time format, digital clocks only (v1.9): System default follows the
     // phone setting, so a widget added on a 12-hour phone already shows
@@ -189,7 +211,35 @@ fun DetailScreen(
         timeFormat = newFormat
         WidgetHubPrefs.setWidgetTimeFormat(context, widget.id, newFormat)
         // Live digital clocks redraw with the new format.
-        WidgetUtils.refreshAll(context)
+        WidgetUtils.refreshAllAsync(context)
+    }
+    // Screen Time digit style (v2.0): Classic / Chunky / Playful / Sage.
+    var screenTimeStyle by remember(widget.id) {
+        mutableStateOf(WidgetHubPrefs.screenTimeStyle(context))
+    }
+    fun applyScreenTimeStyle(newStyle: String) {
+        screenTimeStyle = newStyle
+        WidgetHubPrefs.setScreenTimeStyle(context, newStyle)
+        // Live Screen Time widgets redraw with the new digits.
+        WidgetUtils.refreshAllAsync(context)
+    }
+    // Clock face colour + shadow (v2.0): tint is an ARGB int, 0 keeps
+    // the face's own colours; shadow is off by default.
+    var clockTint by remember(widget.id) {
+        mutableStateOf(WidgetHubPrefs.widgetTint(context, widget.id))
+    }
+    var clockShadow by remember(widget.id) {
+        mutableStateOf(WidgetHubPrefs.widgetShadow(context, widget.id))
+    }
+    fun applyClockTint(color: Int) {
+        clockTint = color
+        WidgetHubPrefs.setWidgetTint(context, widget.id, color)
+        WidgetUtils.refreshAllAsync(context)
+    }
+    fun applyClockShadow(on: Boolean) {
+        clockShadow = on
+        WidgetHubPrefs.setWidgetShadow(context, widget.id, on)
+        WidgetUtils.refreshAllAsync(context)
     }
     var bgChoice by remember(widget.id) {
         mutableStateOf(prefs.getString(bgKey, "gradient") ?: "gradient")
@@ -623,6 +673,77 @@ fun DetailScreen(
                 }
             }
 
+            // Digit style — Screen Time only (v2.0). Classic is the clean
+            // bold value; the other three draw the same value with the AOD
+            // num-clock glyph sheets.
+            if (widget.id == "screen_time") {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        OptionRowHeader(
+                            icon = Icons.Filled.Palette,
+                            title = "Digit style",
+                            value = SCREEN_TIME_STYLE_OPTIONS.firstOrNull { it.first == screenTimeStyle }?.second ?: "Classic",
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            SCREEN_TIME_STYLE_OPTIONS.chunked(2).forEach { pair ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    pair.forEach { (id, name, desc) ->
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            modifier = Modifier.weight(1f),
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(50))
+                                                    .background(
+                                                        if (screenTimeStyle == id) accent else MaterialTheme.colorScheme.surfaceVariant,
+                                                    )
+                                                    .clickable { applyScreenTimeStyle(id) }
+                                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Text(
+                                                    name,
+                                                    color = if (screenTimeStyle == id) Color.White
+                                                    else MaterialTheme.colorScheme.onSurface,
+                                                    fontWeight = FontWeight.Bold,
+                                                    textAlign = TextAlign.Center,
+                                                )
+                                            }
+                                            Spacer(Modifier.height(4.dp))
+                                            Text(
+                                                desc,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                                                textAlign = TextAlign.Center,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Text(
+                            "Glyph styles use the same digit sheets as the AOD " +
+                                "num clocks. The number comes from usage stats " +
+                                "since midnight — Settings (Digital Wellbeing) " +
+                                "can show a few minutes more or less: it " +
+                                "refreshes on its own schedule and counts the " +
+                                "home screen differently. The preview above " +
+                                "shows Classic; the live widget follows your pick.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
+                }
+            }
+
             // Widget Size — display only, honest note.
             Card(
                 shape = RoundedCornerShape(16.dp),
@@ -757,6 +878,95 @@ fun DetailScreen(
                 }
             }
 
+            // Face Colour + Shadow — clock faces only (v2.0). Tints the
+            // whole face one colour and/or adds a drop shadow. Only faces
+            // drawn as a bitmap can be tinted — the AOD music face and
+            // the Date/Day text widget are not, so the card hides there.
+            val isTintableClock = (widget.category == Category.CLOCK ||
+                widget.category == Category.AOD) &&
+                widget.id != "aod_music" && widget.id != "date_day"
+            if (isTintableClock) {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        OptionRowHeader(
+                            title = "Face Colour",
+                            value = if (clockTint == 0) "Default"
+                            else TINT_COLORS.firstOrNull { it.second.toArgb() == clockTint }?.first ?: "Custom",
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            // Default: no tint — the face keeps its own colours.
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    .border(
+                                        width = if (clockTint == 0) 3.dp else 1.dp,
+                                        color = if (clockTint == 0) accent else MaterialTheme.colorScheme.outline,
+                                        shape = CircleShape,
+                                    )
+                                    .clickable { applyClockTint(0) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    "–",
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            TINT_COLORS.forEach { (name, color) ->
+                                val selected = clockTint == color.toArgb()
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(color)
+                                        .border(
+                                            width = if (selected) 3.dp else 1.dp,
+                                            color = if (selected) accent else MaterialTheme.colorScheme.outline,
+                                            shape = CircleShape,
+                                        )
+                                        .clickable { applyClockTint(color.toArgb()) },
+                                )
+                            }
+                        }
+                        Text(
+                            "Colour tints the whole face one colour — Default " +
+                                "keeps the face's own colours. The preview above " +
+                                "shows the default look; the live widget follows " +
+                                "your pick.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Shadow", fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "A soft drop shadow under the face.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                                )
+                            }
+                            Switch(
+                                checked = clockShadow,
+                                onCheckedChange = { applyClockShadow(it) },
+                            )
+                        }
+                    }
+                }
+            }
+
             // Show Percentage — battery widget only.
             if (isBattery) {
                 Card(
@@ -784,7 +994,7 @@ fun DetailScreen(
                             onCheckedChange = {
                                 showPct = it
                                 prefs.edit { putBoolean(showPctKey, it) }
-                                WidgetUtils.refreshAll(context)
+                                WidgetUtils.refreshAllAsync(context)
                             },
                         )
                     }
@@ -903,6 +1113,37 @@ fun DetailScreen(
                                 "added to the home screen.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
+                    // v2.0: the second placement option for AOD widgets —
+                    // AOD Mode. A full-screen pure-black clock shown over
+                    // the lock screen (tap anywhere to exit). Works on any
+                    // Android version. Honest limit: it is WidgetHub's own
+                    // AOD-style screen, not the system Always On Display —
+                    // Android does not let a third-party app replace the
+                    // system AOD, so this screen only runs while you open
+                    // it; it cannot wake the phone by itself.
+                    if (widget.category == Category.AOD) {
+                        Spacer(Modifier.height(12.dp))
+                        OutlinedButton(
+                            onClick = {
+                                context.startActivity(
+                                    Intent(context, AodModeActivity::class.java).apply {
+                                        putExtra(AodModeActivity.EXTRA_WIDGET_ID, widget.id)
+                                    },
+                                )
+                            },
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Lock screen (AOD Mode)", fontWeight = FontWeight.Bold)
+                        }
+                        Text(
+                            "Opens this face full-screen over the lock " +
+                                "screen. Tap anywhere to exit.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                             modifier = Modifier.padding(top = 8.dp),
                         )
                     }

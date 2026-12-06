@@ -1,11 +1,13 @@
 package com.widgethub.app.widgets
 
+import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
 import android.util.TypedValue
 import android.widget.RemoteViews
+import com.widgethub.app.NotesEditActivity
 import com.widgethub.app.R
 import com.widgethub.app.WidgetHubPrefs
 import androidx.core.content.edit
@@ -98,6 +100,15 @@ class ChecklistWidget : AppWidgetProvider() {
                 WidgetUtils.scaledSp(context, 12f),
             )
             views.setProgressBar(R.id.check_progress, 3, doneCount, false)
+            val editIntent = Intent(context, NotesEditActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                putExtra(NotesEditActivity.EXTRA_CHECKLIST_MODE, true)
+            }
+            val editPending = PendingIntent.getActivity(
+                context, 405, editIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            views.setOnClickPendingIntent(R.id.widget_root, editPending)
             WidgetUtils.updateAll(context, ChecklistWidget::class.java, views)
         }
     }

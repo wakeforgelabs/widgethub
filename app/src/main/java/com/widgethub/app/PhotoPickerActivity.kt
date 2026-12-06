@@ -1,24 +1,21 @@
 package com.widgethub.app
 
-import androidx.activity.ComponentActivity
 import android.appwidget.AppWidgetManager
 import android.content.Intent
+import android.graphics.Bitmap
 import android.os.Bundle
+import androidx.activity.ComponentActivity
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import com.widgethub.app.widgets.PhotoFrameWidget
+import com.widgethub.app.widgets.WidgetUtils
+import java.io.File
+import java.io.FileOutputStream
 
 /**
- * v2.1: transparent photo picker for the Photo Frame widget — the
- * "choose" Jeetu asked for: tap the frame, pick an image, the frame
- * shows it. Opens the system photo picker immediately on launch, with
- * no screen of its own, and finishes either way.
- *
- * The picked Uri is saved per widget (KEY_PHOTO_FRAME_URI_<id>) with
- * a persistable Uri permission, so the frame keeps showing it after a
- * reboot. If the photo is later deleted or the permission is lost,
- * the frame falls back to the newest gallery photo instead of going
- * blank. A cancelled pick just closes.
+ * Transparent photo picker for the Photo Frame widget.
+ * Copies the picked image to app-private filesDir so it never loses
+ * URI permissions after the picker closes or across reboots.
  */
 class PhotoPickerActivity : ComponentActivity() {
 
@@ -34,9 +31,16 @@ class PhotoPickerActivity : ComponentActivity() {
                     uri, Intent.FLAG_GRANT_READ_URI_PERMISSION,
                 )
             } catch (_: Exception) {
-                // The picker Uri may not grant persistable access on
-                // some devices — the frame still shows the photo until
-                // the Uri stops resolving, then falls back.
+                // Local copy below handles non-persistable URIs.
+            }
+            val cropped = WidgetUtils.loadGalleryPhotoUri(this, uri, 512)
+            if (cropped != null) {
+                runCatching {
+                    val outFile = File(filesDir, "photo_frame_$widgetId.jpg")
+                    FileOutputStream(outFile).use { fos ->
+                        cropped.compress(Bitmap.CompressFormat.JPEG, 92, fos)
+                    }
+                }
             }
             WidgetHubPrefs.setPhotoFrameUri(this, widgetId, uri.toString())
             PhotoFrameWidget.refreshOne(this, widgetId)

@@ -21,21 +21,26 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.NightsStay
-import androidx.compose.material.icons.filled.Widgets
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.NightsStay
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -86,7 +91,7 @@ class MainActivity : ComponentActivity() {
         private const val TAB_INDEX_HOME = 0
         private const val TAB_INDEX_AOD = 1
         private const val TAB_INDEX_LIBRARY = 2
-        private const val TAB_INDEX_PROFILE = 3
+        private const val TAB_INDEX_SETTINGS = 3
     }
 
     private var selectedTab by mutableIntStateOf(0)
@@ -217,33 +222,47 @@ class MainActivity : ComponentActivity() {
                         // settings / music / category / permissions / AOD
                         // setup screens — they have their own back action.
                         if (detailWidget == null && !settingsOpen && !musicOpen && !showCategoryScreen && !permissionsReviewOpen && !aodSetupOpen) {
-                            NavigationBar {
-                                // v1.9: icons ONLY — no text labels under
-                                // the icons (the "Wallpapers" label used
-                                // to wrap as "Wallpaper s"). Profile sits
-                                // at the far right end. The selected-item
-                                // pill indicator stays.
-                                // v2.1: Wallpapers tab removed entirely.
-                                val items = listOf(
-                                    Triple("Home", Icons.Filled.Home, TAB_INDEX_HOME),
-                                    Triple("AOD", Icons.Filled.NightsStay, TAB_INDEX_AOD),
-                                    Triple("Library", Icons.Filled.Widgets, TAB_INDEX_LIBRARY),
-                                    Triple("Profile", Icons.Filled.AccountCircle, TAB_INDEX_PROFILE),
-                                )
-                                items.forEach { (label, icon, index) ->
-                                    NavigationBarItem(
-                                        selected = selectedTab == index,
-                                        onClick = { selectedTab = index },
-                                        icon = { Icon(icon, contentDescription = label) },
-                                        label = {
-                                            Text(
-                                                label,
-                                                maxLines = 1,
-                                                fontWeight = if (selectedTab == index) FontWeight.SemiBold else FontWeight.Normal,
-                                            )
-                                        },
-                                        alwaysShowLabel = true,
+                            Column {
+                                HorizontalDivider(color = Color(0xFF222228), thickness = 1.dp)
+                                NavigationBar(
+                                    containerColor = Color(0xFF0E0E11),
+                                    tonalElevation = 0.dp,
+                                ) {
+                                    val items = listOf(
+                                        Triple("Home", Icons.Filled.Home to Icons.Outlined.Home, TAB_INDEX_HOME),
+                                        Triple("AOD", Icons.Filled.NightsStay to Icons.Outlined.NightsStay, TAB_INDEX_AOD),
+                                        Triple("Library", Icons.Filled.GridView to Icons.Outlined.GridView, TAB_INDEX_LIBRARY),
+                                        Triple("Settings", Icons.Filled.Settings to Icons.Outlined.Settings, TAB_INDEX_SETTINGS),
                                     )
+                                    val itemColors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = Color(0xFFFB923C),
+                                        selectedTextColor = Color(0xFFFB923C),
+                                        indicatorColor = Color(0xFFEA580C).copy(alpha = 0.18f),
+                                        unselectedIconColor = Color(0xFF8E8E98),
+                                        unselectedTextColor = Color(0xFF8E8E98),
+                                    )
+                                    items.forEach { (label, icons, index) ->
+                                        val isSelected = selectedTab == index
+                                        NavigationBarItem(
+                                            selected = isSelected,
+                                            onClick = { selectedTab = index },
+                                            colors = itemColors,
+                                            icon = {
+                                                Icon(
+                                                    if (isSelected) icons.first else icons.second,
+                                                    contentDescription = label,
+                                                )
+                                            },
+                                            label = {
+                                                Text(
+                                                    label,
+                                                    maxLines = 1,
+                                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                                )
+                                            },
+                                            alwaysShowLabel = true,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -295,6 +314,11 @@ class MainActivity : ComponentActivity() {
                                 onTextScaleChange = ::applyTextScale,
                                 themeId = themeId,
                                 onThemeChange = ::applyTheme,
+                                onOpenAodSetup = {
+                                    settingsOpen = false
+                                    selectedTab = TAB_INDEX_AOD
+                                },
+                                onOpenPermissions = { permissionsReviewOpen = true },
                             )
                             musicOpen -> MusicScreen(modifier = modifier)
                             permissionsReviewOpen -> PermissionCardsScreen(
@@ -332,6 +356,7 @@ class MainActivity : ComponentActivity() {
                                     preselectId = null,
                                     onBack = { selectedTab = TAB_INDEX_HOME },
                                     showBackButton = false,
+                                    onFaceClick = { detailWidget = it },
                                     modifier = modifier,
                                 )
                                 TAB_INDEX_LIBRARY -> MyWidgetsScreen(
@@ -340,15 +365,16 @@ class MainActivity : ComponentActivity() {
                                     onOpenAodTab = { selectedTab = TAB_INDEX_AOD },
                                     modifier = modifier,
                                 )
-                                TAB_INDEX_PROFILE -> ProfileScreen(
-                                    themeBg = themeBg,
-                                    onOpenSettings = { settingsOpen = true },
-                                    onOpenPermissions = { permissionsReviewOpen = true },
-                                    onOpenAodSetup = {
-                                        aodSetupPreselect = null
-                                        aodSetupOpen = true
-                                    },
+                                TAB_INDEX_SETTINGS -> SettingsScreen(
                                     modifier = modifier,
+                                    accent = effectiveAccent,
+                                    textScale = textScale,
+                                    onAccentChange = ::applyAccent,
+                                    onTextScaleChange = ::applyTextScale,
+                                    themeId = themeId,
+                                    onThemeChange = ::applyTheme,
+                                    onOpenAodSetup = { selectedTab = TAB_INDEX_AOD },
+                                    onOpenPermissions = { permissionsReviewOpen = true },
                                 )
                             }
                         }

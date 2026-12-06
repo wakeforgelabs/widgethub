@@ -56,14 +56,16 @@ object NothingRedDraw {
             if (stroke) strokeWidth = size * 0.045f
         }
 
-    /** Black rounded-rect face on a transparent bitmap. */
+    /** Black rounded-rect face on a transparent bitmap with a crisp Nothing OS hairline rim. */
     private fun face(width: Int, height: Int): Pair<Bitmap, Canvas> {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        val corner = min(width, height) * 0.08f
+        val corner = min(width, height) * 0.12f
+        val rect = RectF(1f, 1f, width - 1f, height - 1f)
+        canvas.drawRoundRect(rect, corner, corner, fillPaint(BLACK))
         canvas.drawRoundRect(
-            RectF(0f, 0f, width.toFloat(), height.toFloat()),
-            corner, corner, fillPaint(BLACK),
+            rect, corner, corner,
+            strokePaint(Color.argb(48, 255, 255, 255), maxOf(2f, min(width, height) * 0.004f)),
         )
         return bitmap to canvas
     }

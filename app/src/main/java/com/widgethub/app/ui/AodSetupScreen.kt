@@ -39,11 +39,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -68,6 +71,7 @@ import com.widgethub.app.Category
 import com.widgethub.app.MediaControlService
 import com.widgethub.app.WidgetCatalog
 import com.widgethub.app.WidgetHubPrefs
+import com.widgethub.app.WidgetInfo
 
 /**
  * v2.1: AOD setup — the "set" Jeetu asked for, like other AOD apps.
@@ -98,6 +102,7 @@ fun AodSetupScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     showBackButton: Boolean = true,
+    onFaceClick: ((WidgetInfo) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -116,20 +121,39 @@ fun AodSetupScreen(
     // exception: it is text, not a bitmap face, so AOD Mode would show
     // a blank black screen for it. aod_music stays: AOD Mode shows its
     // now-playing view instead of a face bitmap.
-    val faces = remember {
+    val allFaces = remember {
         WidgetCatalog.all.filter {
             (it.category == Category.AOD || it.category == Category.CLOCK) &&
                 it.id != "date_day"
         }
     }
+    val digitalFaces = remember(allFaces) {
+        allFaces.filter { it.id in WidgetCatalog.DIGITAL_CLOCK_IDS }
+    }
+    val analogFaces = remember(allFaces) {
+        allFaces.filter {
+            it.id !in WidgetCatalog.DIGITAL_CLOCK_IDS &&
+                (it.id.contains("analog") || it.id == "line_clock")
+        }
+    }
+    val otherAodFaces = remember(allFaces, digitalFaces, analogFaces) {
+        val used = (digitalFaces + analogFaces).map { it.id }.toSet()
+        allFaces.filter { it.id !in used }
+    }
     var selectedId by remember(preselectId) {
         mutableStateOf(
-            preselectId?.takeIf { id -> faces.any { it.id == id } }
+            preselectId?.takeIf { id -> allFaces.any { it.id == id } }
                 ?: WidgetHubPrefs.aodFaceId(context),
         )
     }
+    val selectedFace = remember(selectedId, allFaces) {
+        allFaces.firstOrNull { it.id == selectedId } ?: allFaces.firstOrNull()
+    }
     var timeoutSec by remember {
         mutableIntStateOf(WidgetHubPrefs.aodTimeoutSec(context))
+    }
+    var clockScale by remember {
+        mutableFloatStateOf(WidgetHubPrefs.aodClockScale(context))
     }
     var aodOn by remember { mutableStateOf(WidgetHubPrefs.isAodEnabled(context)) }
     var confirmText by remember { mutableStateOf("") }
@@ -191,6 +215,7 @@ fun AodSetupScreen(
         }
         WidgetHubPrefs.setAodFaceId(context, selectedId)
         WidgetHubPrefs.setAodTimeoutSec(context, timeoutSec)
+        WidgetHubPrefs.setAodClockScale(context, clockScale)
         WidgetHubPrefs.setAodEnabled(context, true)
         aodOn = true
         AodService.start(context)
@@ -234,68 +259,143 @@ fun AodSetupScreen(
                 )
             }
             Text(
-                "Pick a clock face, then Set. The chosen clock shows on the " +
-                    "lock screen when the screen turns off — like other AOD apps.",
-                style = MaterialTheme.typography.bodyMedium,
+                "Choose a clock face for your lock screen",
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
             )
         }
 
-        // Face picker — all clock faces (AOD + CLOCK, 48).
-        item {
-            Text(
-                "Choose a face",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-        }
-        faces.chunked(3).forEach { rowFaces ->
+        // Live selected AOD stage
+        if (selectedFace != null) {
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    rowFaces.forEach { face ->
-                        val selected = selectedId == face.id
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.weight(1f),
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color.Black)
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(20.dp))
+                        .padding(18.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(76.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color(0xFF0A0A0C))
+                                .padding(6.dp),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Box(
+                            PreviewImage(
+                                drawableRes = selectedFace.previewRes,
+                                contentDescription = selectedFace.name,
+                                contentScale = ContentScale.Fit,
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .aspectRatio(1f)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(MaterialTheme.colorScheme.surface)
-                                    .border(
-                                        width = if (selected) 3.dp else 1.dp,
-                                        color = if (selected) WidgetHubPurple
-                                        else MaterialTheme.colorScheme.outline,
-                                        shape = RoundedCornerShape(12.dp),
-                                    )
-                                    .clickable { selectedId = face.id }
-                                    .padding(8.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Image(
-                                    painter = painterResource(face.previewRes),
-                                    contentDescription = face.name,
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            }
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                face.name,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                                    .fillMaxSize()
+                                    .graphicsLayer {
+                                        scaleX = clockScale
+                                        scaleY = clockScale
+                                    },
                             )
                         }
+                        Spacer(Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                selectedFace.name,
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Text(
+                                if (aodOn) "Active • ${if (timeoutSec >= 60) "1 min" else "$timeoutSec sec"}" else "Tap Set AOD to activate",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (aodOn) Color(0xFF34D399) else Color.White.copy(alpha = 0.6f),
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                context.startActivity(
+                                    Intent(context, AodModeActivity::class.java).apply {
+                                        putExtra(AodModeActivity.EXTRA_WIDGET_ID, selectedId)
+                                    },
+                                )
+                            },
+                            shape = RoundedCornerShape(50),
+                        ) {
+                            Text("Preview", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        }
                     }
-                    // Last row can be short — fill the gap so the grid
-                    // stays aligned.
-                    repeat(3 - rowFaces.size) {
-                        Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+
+        // Separate AOD Sections: Digital Clocks, Analog Clocks, Date/Music/More
+        listOf(
+            "Digital Clocks" to digitalFaces,
+            "Analog Clocks" to analogFaces,
+            "Date, Music & More" to otherAodFaces,
+        ).forEach { (sectionTitle, sectionList) ->
+            if (sectionList.isNotEmpty()) {
+                item(key = "hdr_$sectionTitle") {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(top = 6.dp),
+                    ) {
+                        Text(
+                            sectionTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            "${sectionList.size}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                        )
+                    }
+                }
+                item(key = "row_$sectionTitle") {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(sectionList, key = { it.id }) { face ->
+                            val selected = selectedId == face.id
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.width(106.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(106.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(MaterialTheme.colorScheme.surface)
+                                        .border(
+                                            width = if (selected) 2.5.dp else 1.dp,
+                                            color = if (selected) WidgetHubPurple
+                                            else MaterialTheme.colorScheme.outline,
+                                            shape = RoundedCornerShape(14.dp),
+                                        )
+                                        .clickable {
+                                            selectedId = face.id
+                                            onFaceClick?.invoke(face)
+                                        }
+                                        .padding(8.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    PreviewImage(
+                                        drawableRes = face.previewRes,
+                                        contentDescription = face.name,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
+                                Spacer(Modifier.height(5.dp))
+                                Text(
+                                    face.name,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -337,46 +437,6 @@ fun AodSetupScreen(
                         granted = notificationsGranted,
                         onAllow = { openNotificationSettings() },
                     )
-                }
-            }
-        }
-
-        // Timeout.
-        item {
-            Text(
-                "Turn off after",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-            Text(
-                "The AOD keeps the screen on dimly. After this long it " +
-                    "turns off so the phone can sleep.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-            )
-            Spacer(Modifier.height(8.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(listOf(10 to "10 sec", 15 to "15 sec", 20 to "20 sec", 30 to "30 sec", 60 to "1 min")) { (secs, label) ->
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(
-                                if (timeoutSec == secs) WidgetHubPurple
-                                else MaterialTheme.colorScheme.surfaceVariant,
-                            )
-                            .clickable { timeoutSec = secs }
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            label,
-                            color = if (timeoutSec == secs) Color.White
-                            else MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                        )
-                    }
                 }
             }
         }

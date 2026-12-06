@@ -103,6 +103,7 @@ object WidgetHubPrefs {
     // by WidgetUtils.styleClockBitmap at draw time.
     fun widgetTintKey(widgetId: String) = "widget_tint_$widgetId"
     fun widgetShadowKey(widgetId: String) = "widget_shadow_$widgetId"
+    fun widgetOutlineKey(widgetId: String) = "widget_outline_$widgetId"
     fun widgetTint(context: Context, widgetId: String): Int =
         prefs(context).getInt(widgetTintKey(widgetId), 0)
     fun setWidgetTint(context: Context, widgetId: String, color: Int) =
@@ -111,6 +112,10 @@ object WidgetHubPrefs {
         prefs(context).getBoolean(widgetShadowKey(widgetId), false)
     fun setWidgetShadow(context: Context, widgetId: String, on: Boolean) =
         prefs(context).edit { putBoolean(widgetShadowKey(widgetId), on) }
+    fun widgetOutline(context: Context, widgetId: String): Boolean =
+        prefs(context).getBoolean(widgetOutlineKey(widgetId), false)
+    fun setWidgetOutline(context: Context, widgetId: String, outline: Boolean) =
+        prefs(context).edit { putBoolean(widgetOutlineKey(widgetId), outline) }
     /** True when this widget must render hours 00-23. "system" follows
      *  the phone setting (DateFormat.is24HourFormat), so a widget added
      *  on a 12-hour phone shows 12-hour time until the user picks
@@ -140,6 +145,13 @@ object WidgetHubPrefs {
     // session end (epoch ms, 0 = not running), fidget spinner angle.
     const val KEY_CPU_SAMPLES = "nothing_cpu_samples"
     const val KEY_POMODORO_END = "nothing_pomodoro_end_ms"
+    const val KEY_POMODORO_MIN = "nothing_pomodoro_min"
+
+    fun pomodoroMinutes(context: Context): Int =
+        prefs(context).getInt(KEY_POMODORO_MIN, 25).coerceIn(1, 180)
+
+    fun setPomodoroMinutes(context: Context, minutes: Int) =
+        prefs(context).edit { putInt(KEY_POMODORO_MIN, minutes.coerceIn(1, 180)) }
     const val KEY_FIDGET_ANGLE = "nothing_fidget_angle"
 
     // Tools (v1.1): checklist items ("a|b|c") + done bitmask ("101"),
@@ -223,9 +235,11 @@ object WidgetHubPrefs {
     const val KEY_AOD_FACE_ID = "aod_face_id"
     const val KEY_AOD_TIMEOUT_MIN = "aod_timeout_min"
     const val KEY_AOD_TIMEOUT_SEC = "aod_timeout_sec"
+    const val KEY_AOD_CLOCK_SCALE = "aod_clock_scale"
     const val DEFAULT_AOD_FACE_ID = "aod_sage_stacked"
     const val DEFAULT_AOD_TIMEOUT_MIN = 10
     const val DEFAULT_AOD_TIMEOUT_SEC = 15
+    const val DEFAULT_AOD_CLOCK_SCALE = 1.0f
 
     fun isAodEnabled(context: Context): Boolean =
         prefs(context).getBoolean(KEY_AOD_ENABLED, false)
@@ -251,6 +265,13 @@ object WidgetHubPrefs {
 
     fun setAodTimeoutSec(context: Context, seconds: Int) =
         prefs(context).edit { putInt(KEY_AOD_TIMEOUT_SEC, seconds) }
+
+    fun aodClockScale(context: Context): Float =
+        prefs(context).getFloat(KEY_AOD_CLOCK_SCALE, DEFAULT_AOD_CLOCK_SCALE)
+            .coerceIn(0.6f, 1.4f)
+
+    fun setAodClockScale(context: Context, scale: Float) =
+        prefs(context).edit { putFloat(KEY_AOD_CLOCK_SCALE, scale.coerceIn(0.6f, 1.4f)) }
 
     // v2.1: Photo Frame — the photo the user CHOSE for one widget
     // instance (tap the widget, pick an image). Stored per appWidgetId

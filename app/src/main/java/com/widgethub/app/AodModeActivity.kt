@@ -11,6 +11,8 @@ import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -35,12 +37,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -123,6 +129,9 @@ class AodModeActivity : ComponentActivity() {
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
         autoLaunched = intent.getBooleanExtra(EXTRA_AUTO_LAUNCHED, false)
+        if (autoLaunched) {
+            window.attributes = window.attributes.apply { screenBrightness = 0.14f }
+        }
         wasLockedOnStart = isKeyguardLocked()
         if (autoLaunched && !wasLockedOnStart) {
             dismissToHome(goHome = true)
@@ -224,6 +233,10 @@ private fun AodModeScreen(
     val context = LocalContext.current
     var face by remember { mutableStateOf<Bitmap?>(null) }
     var musicState by remember { mutableStateOf(MediaControlService.state()) }
+    var batteryInfo by remember { mutableStateOf(WidgetUtils.batteryState(context)) }
+    val aodScale = remember { WidgetHubPrefs.aodClockScale(context) }
+    val fadeIn = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { fadeIn.animateTo(1f, animationSpec = tween(350)) }
     // Fast unlock poll (fingerprint / face unlock) so AOD dismisses to Home
     // immediately even before or without ACTION_USER_PRESENT.
     LaunchedEffect(watchUnlock) {
@@ -273,6 +286,7 @@ private fun AodModeScreen(
                 }
             }
             musicState = MediaControlService.state()
+            batteryInfo = WidgetUtils.batteryState(context)
             delay(1000)
         }
     }
@@ -281,13 +295,19 @@ private fun AodModeScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
+            .graphicsLayer { alpha = fadeIn.value }
             .clickable { onExit() },
         contentAlignment = Alignment.Center,
     ) {
         if (widget.id == "aod_music") {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(horizontal = 32.dp),
+                modifier = Modifier
+                    .padding(horizontal = 32.dp)
+                    .graphicsLayer {
+                        scaleX = aodScale
+                        scaleY = aodScale
+                    },
             ) {
                 Text(
                     musicState?.title ?: "No music playing",
@@ -313,9 +333,27 @@ private fun AodModeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp)
+                        .graphicsLayer {
+                            scaleX = aodScale
+                            scaleY = aodScale
+                        }
                         .offset { IntOffset(shift.first.roundToPx(), shift.second.roundToPx()) },
                 )
             }
         }
+        val dateText = remember(minutesShown) {
+            SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(Date())
+        }
+        val (pct, charging) = batteryInfo
+        val battLabel = if (charging) "⚡ $pct%" else "$pct%"
+        Text(
+            text = "$dateText  •  $battLabel",
+            color = Color.White.copy(alpha = 0.42f),
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 36.dp)
+                .offset { IntOffset(shift.first.roundToPx(), shift.second.roundToPx()) },
+        )
     }
 }

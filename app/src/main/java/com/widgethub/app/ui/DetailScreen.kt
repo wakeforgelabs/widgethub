@@ -7,7 +7,9 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.location.Geocoder
 import android.location.LocationManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -17,6 +19,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,11 +50,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,12 +73,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import com.widgethub.app.AodModeActivity
+import com.widgethub.app.AodService
 import com.widgethub.app.Category
 import com.widgethub.app.MainActivity
 import com.widgethub.app.PermissionKind
@@ -172,6 +182,7 @@ private val SCREEN_TIME_STYLE_OPTIONS = listOf(
  * per widget and shown in the preview here — the live home-screen
  * widget keeps its own transparent design.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DetailScreen(
     widget: WidgetInfo,
@@ -236,6 +247,9 @@ fun DetailScreen(
     var clockShadow by remember(widget.id) {
         mutableStateOf(WidgetHubPrefs.widgetShadow(context, widget.id))
     }
+    var clockOutline by remember(widget.id) {
+        mutableStateOf(WidgetHubPrefs.widgetOutline(context, widget.id))
+    }
     fun applyClockTint(color: Int) {
         clockTint = color
         WidgetHubPrefs.setWidgetTint(context, widget.id, color)
@@ -244,6 +258,11 @@ fun DetailScreen(
     fun applyClockShadow(on: Boolean) {
         clockShadow = on
         WidgetHubPrefs.setWidgetShadow(context, widget.id, on)
+        WidgetUtils.refreshAllAsync(context)
+    }
+    fun applyClockOutline(on: Boolean) {
+        clockOutline = on
+        WidgetHubPrefs.setWidgetOutline(context, widget.id, on)
         WidgetUtils.refreshAllAsync(context)
     }
     var bgChoice by remember(widget.id) {
@@ -263,6 +282,7 @@ fun DetailScreen(
     val isClock = widget.category == Category.CLOCK
     val isDigitalClock = widget.id in WidgetCatalog.DIGITAL_CLOCK_IDS
     val isScreenTime = widget.id == "screen_time"
+    val isPomodoro = widget.id == "nothing_pomodoro"
     val isTintableClock = (widget.category == Category.CLOCK ||
         widget.category == Category.AOD) &&
         widget.id != "aod_music" && widget.id != "date_day"
@@ -272,7 +292,7 @@ fun DetailScreen(
     val hasLocationOption = widget.permissions.any {
         it.optional && it.permission == Manifest.permission.ACCESS_FINE_LOCATION
     }
-    val hasCustomOptions = hasLocationOption || supportsStyle || isDigitalClock || isScreenTime || isTintableClock
+    val hasCustomOptions = hasLocationOption || supportsStyle || isDigitalClock || isScreenTime || isPomodoro || isTintableClock
     var city by remember(widget.id) {
         mutableStateOf(
             prefs.getString(WidgetHubPrefs.KEY_WEATHER_CITY, WidgetHubPrefs.DEFAULT_CITY)
@@ -313,30 +333,45 @@ fun DetailScreen(
             .fillMaxSize()
             .background(themeBg),
     ) {
-        // Top bar: back + favourite heart.
+        // Top bar: back + widget title + favourite heart.
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
         ) {
-            IconButton(onClick = onBack) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surface),
+            ) {
                 Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
             }
-            Spacer(Modifier.weight(1f))
+            Text(
+                widget.name,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 12.dp),
+            )
             IconButton(
                 onClick = {
                     isFavorite = !isFavorite
                     WidgetHubPrefs.setFavorite(context, widget.id, isFavorite)
                 },
                 modifier = Modifier
+                    .size(40.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surface),
             ) {
                 Icon(
                     if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                     contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
-                    tint = if (isFavorite) Color(0xFFDB2777) else MaterialTheme.colorScheme.onSurface,
+                    tint = if (isFavorite) Color(0xFFEC4899) else MaterialTheme.colorScheme.onSurface,
                 )
             }
         }
@@ -350,14 +385,9 @@ fun DetailScreen(
         ) {
             // Big preview — its treatment follows the chosen style
             // IMMEDIATELY (state-driven, no reload needed).
-            val previewBrush: Brush = if (bgChoice == "gradient") {
-                Brush.linearGradient(
-                    listOf(Color(0xFF8B5CF6), Color(0xFFDDD6FE), Color(0xFFF3F0FF)),
-                )
-            } else {
-                val solid = BG_CHOICES.firstOrNull { it.first == bgChoice }?.second ?: themeBg
-                Brush.linearGradient(listOf(solid, solid))
-            }
+            val previewBrush: Brush = Brush.linearGradient(
+                listOf(Color(0xFF3A2A22), Color(0xFF2A2633), Color(0xFF222834)),
+            )
             when (style) {
                 // 3D: raised — big drop shadow + glossy top highlight.
                 WidgetHubPrefs.STYLE_3D -> RaisedCard(
@@ -377,6 +407,7 @@ fun DetailScreen(
                             style = style,
                             tint = clockTint,
                             shadow = clockShadow,
+                            outline = clockOutline,
                             timeFormat = timeFormat,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -397,6 +428,7 @@ fun DetailScreen(
                         style = style,
                         tint = clockTint,
                         shadow = clockShadow,
+                        outline = clockOutline,
                         timeFormat = timeFormat,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -418,6 +450,7 @@ fun DetailScreen(
                         style = style,
                         tint = clockTint,
                         shadow = clockShadow,
+                        outline = clockOutline,
                         timeFormat = timeFormat,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -437,6 +470,7 @@ fun DetailScreen(
                         style = style,
                         tint = clockTint,
                         shadow = clockShadow,
+                        outline = clockOutline,
                         timeFormat = timeFormat,
                         modifier = Modifier.fillMaxWidth(0.8f),
                     )
@@ -625,26 +659,37 @@ fun DetailScreen(
                             value = TIME_FORMAT_OPTIONS.firstOrNull { it.first == timeFormat }?.second ?: "System default",
                         )
                         Spacer(Modifier.height(12.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            TIME_FORMAT_OPTIONS.forEach { (id, name, _) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            listOf(
+                                WidgetHubPrefs.TIME_FORMAT_SYSTEM to "Auto",
+                                WidgetHubPrefs.TIME_FORMAT_12 to "12h",
+                                WidgetHubPrefs.TIME_FORMAT_24 to "24h",
+                            ).forEach { (id, shortLabel) ->
+                                val selected = timeFormat == id
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clip(RoundedCornerShape(50))
-                                        .background(
-                                            if (timeFormat == id) accent else MaterialTheme.colorScheme.surfaceVariant,
-                                        )
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (selected) accent else Color.Transparent)
                                         .clickable { applyTimeFormat(id) }
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        .padding(vertical = 10.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
-                                        name,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = if (timeFormat == id) Color.White
-                                        else MaterialTheme.colorScheme.onSurface,
-                                        fontWeight = FontWeight.Bold,
-                                        textAlign = TextAlign.Center,
+                                        shortLabel,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = if (selected) Color.White
+                                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                             }
@@ -696,6 +741,94 @@ fun DetailScreen(
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+            }
+
+            // Pomodoro duration — Nothing Pomodoro only.
+            if (isPomodoro) {
+                var pomoMin by remember(widget.id) {
+                    mutableIntStateOf(WidgetHubPrefs.pomodoroMinutes(context))
+                }
+                val presets = remember { listOf(15, 25, 45, 60) }
+                var customPomo by remember(widget.id) {
+                    mutableStateOf(pomoMin !in presets)
+                }
+                var customPomoText by remember(widget.id) {
+                    mutableStateOf(pomoMin.toString())
+                }
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        OptionRowHeader(
+                            icon = Icons.Filled.Schedule,
+                            title = "Focus duration",
+                            value = "$pomoMin min",
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            presets.forEach { mins ->
+                                val selected = !customPomo && pomoMin == mins
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(if (selected) accent else MaterialTheme.colorScheme.surfaceVariant)
+                                        .clickable {
+                                            customPomo = false
+                                            pomoMin = mins
+                                            WidgetHubPrefs.setPomodoroMinutes(context, mins)
+                                        }
+                                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                                ) {
+                                    Text(
+                                        "${mins}m",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (customPomo) accent else MaterialTheme.colorScheme.surfaceVariant)
+                                    .clickable { customPomo = true }
+                                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                            ) {
+                                Text(
+                                    "Custom",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (customPomo) Color.White else MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                        if (customPomo) {
+                            Spacer(Modifier.height(10.dp))
+                            OutlinedTextField(
+                                value = customPomoText,
+                                onValueChange = { raw ->
+                                    val digits = raw.filter { it.isDigit() }.take(3)
+                                    customPomoText = digits
+                                    digits.toIntOrNull()?.takeIf { it in 1..180 }?.let { m ->
+                                        pomoMin = m
+                                        WidgetHubPrefs.setPomodoroMinutes(context, m)
+                                    }
+                                },
+                                label = { Text("Minutes (1–180)") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
                         }
                     }
                 }
@@ -762,6 +895,17 @@ fun DetailScreen(
                             Switch(
                                 checked = clockShadow,
                                 onCheckedChange = { applyClockShadow(it) },
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Outline", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            Switch(
+                                checked = clockOutline,
+                                onCheckedChange = { applyClockOutline(it) },
                             )
                         }
                     }
@@ -856,23 +1000,181 @@ fun DetailScreen(
                             ) {
                                 Text("Preview in AOD Mode", fontWeight = FontWeight.Bold)
                             }
+                            Spacer(Modifier.height(12.dp))
+                            var aodTimeoutSec by remember(widget.id) {
+                                mutableIntStateOf(WidgetHubPrefs.aodTimeoutSec(context))
+                            }
+                            val presetTimeouts = remember {
+                                listOf(10 to "10 sec", 15 to "15 sec", 20 to "20 sec", 30 to "30 sec", 60 to "1 min")
+                            }
+                            var showCustomTimeout by remember(widget.id) {
+                                mutableStateOf(presetTimeouts.none { it.first == aodTimeoutSec })
+                            }
+                            var customSecText by remember(widget.id) {
+                                mutableStateOf(aodTimeoutSec.toString())
+                            }
+                            Text(
+                                "Turn off after",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
                             Spacer(Modifier.height(8.dp))
-                            OutlinedButton(
-                                onClick = {
-                                    context.startActivity(
-                                    Intent(context, MainActivity::class.java).apply {
-                                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                                            Intent.FLAG_ACTIVITY_CLEAR_TOP
-                                        putExtra(MainActivity.EXTRA_OPEN_AOD_SETUP, true)
-                                        putExtra(MainActivity.EXTRA_AOD_PRESELECT, widget.id)
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                presetTimeouts.forEach { (secs, label) ->
+                                    val selected = !showCustomTimeout && aodTimeoutSec == secs
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(50))
+                                            .background(if (selected) accent else MaterialTheme.colorScheme.surfaceVariant)
+                                            .clickable {
+                                                showCustomTimeout = false
+                                                aodTimeoutSec = secs
+                                                WidgetHubPrefs.setAodTimeoutSec(context, secs)
+                                            }
+                                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    ) {
+                                        Text(
+                                            label,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    }
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(if (showCustomTimeout) accent else MaterialTheme.colorScheme.surfaceVariant)
+                                        .clickable { showCustomTimeout = true }
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                ) {
+                                    Text(
+                                        "Custom",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (showCustomTimeout) Color.White else MaterialTheme.colorScheme.onSurface,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                            }
+                            if (showCustomTimeout) {
+                                Spacer(Modifier.height(8.dp))
+                                OutlinedTextField(
+                                    value = customSecText,
+                                    onValueChange = { raw ->
+                                        val digits = raw.filter { it.isDigit() }.take(4)
+                                        customSecText = digits
+                                        digits.toIntOrNull()?.takeIf { it > 0 }?.let { sec ->
+                                            aodTimeoutSec = sec
+                                            WidgetHubPrefs.setAodTimeoutSec(context, sec)
+                                        }
                                     },
+                                    label = { Text("Custom duration (seconds)") },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.fillMaxWidth(),
                                 )
-                            },
-                            shape = RoundedCornerShape(50),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text("Set up AOD", fontWeight = FontWeight.Bold)
-                        }
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            var aodScale by remember(widget.id) {
+                                mutableFloatStateOf(WidgetHubPrefs.aodClockScale(context))
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("Clock size", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                                Text("${(aodScale * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, color = brightenForDark(accent))
+                            }
+                            Slider(
+                                value = aodScale,
+                                onValueChange = {
+                                    aodScale = it
+                                    WidgetHubPrefs.setAodClockScale(context, it)
+                                },
+                                valueRange = 0.65f..1.35f,
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf(0.75f to "Small", 1.0f to "Normal", 1.25f to "Large").forEach { (preset, label) ->
+                                    val active = kotlin.math.abs(aodScale - preset) < 0.06f
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(50))
+                                            .background(if (active) accent else MaterialTheme.colorScheme.surfaceVariant)
+                                            .clickable {
+                                                aodScale = preset
+                                                WidgetHubPrefs.setAodClockScale(context, preset)
+                                            }
+                                            .padding(vertical = 8.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            label,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = if (active) Color.White else MaterialTheme.colorScheme.onSurface,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            var isAodActiveHere by remember(widget.id) {
+                                mutableStateOf(
+                                    WidgetHubPrefs.isAodEnabled(context) &&
+                                        WidgetHubPrefs.aodFaceId(context) == widget.id,
+                                )
+                            }
+                            var aodMsg by remember(widget.id) { mutableStateOf("") }
+                            Button(
+                                onClick = {
+                                    if (isAodActiveHere) {
+                                        WidgetHubPrefs.setAodEnabled(context, false)
+                                        AodService.stop(context)
+                                        isAodActiveHere = false
+                                        aodMsg = "AOD turned off"
+                                    } else if (!AodService.isOverlayGranted(context)) {
+                                        aodMsg = "Allow Display over other apps, then tap Set as AOD again"
+                                        runCatching {
+                                            context.startActivity(
+                                                Intent(
+                                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                                    Uri.parse("package:${context.packageName}"),
+                                                ),
+                                            )
+                                        }
+                                    } else {
+                                        WidgetHubPrefs.setAodFaceId(context, widget.id)
+                                        WidgetHubPrefs.setAodEnabled(context, true)
+                                        AodService.start(context)
+                                        isAodActiveHere = true
+                                        aodMsg = "AOD set to ${widget.name}"
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (isAodActiveHere) Color(0xFF143326) else MaterialTheme.colorScheme.surfaceVariant,
+                                    contentColor = if (isAodActiveHere) Color(0xFF34D399) else MaterialTheme.colorScheme.onSurface,
+                                ),
+                                shape = RoundedCornerShape(50),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    if (isAodActiveHere) "✓ Active as AOD (Tap to turn off)" else "Set as AOD",
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            if (aodMsg.isNotEmpty()) {
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    aodMsg,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = brightenForDark(accent),
+                                )
+                            }
                         }
                     }
                 }
@@ -1015,6 +1317,7 @@ private fun LiveClockPreview(
     style: String,
     tint: Int,
     shadow: Boolean,
+    outline: Boolean,
     timeFormat: String,
     modifier: Modifier = Modifier,
 ) {
@@ -1027,7 +1330,7 @@ private fun LiveClockPreview(
             minutesTick++
         }
     }
-    LaunchedEffect(widget.id, style, tint, shadow, timeFormat, minutesTick) {
+    LaunchedEffect(widget.id, style, tint, shadow, outline, timeFormat, minutesTick) {
         bitmap = withContext(Dispatchers.Default) {
             WidgetUtils.drawClockFaceBitmap(context, widget.id)?.let {
                 WidgetUtils.styleClockBitmap(context, widget.id, it)
@@ -1060,6 +1363,7 @@ private fun DetailPreviewImage(
     style: String,
     tint: Int,
     shadow: Boolean,
+    outline: Boolean,
     timeFormat: String,
     modifier: Modifier = Modifier,
 ) {
@@ -1072,6 +1376,7 @@ private fun DetailPreviewImage(
             style = style,
             tint = tint,
             shadow = shadow,
+            outline = outline,
             timeFormat = timeFormat,
             modifier = modifier,
         )

@@ -14,7 +14,9 @@ import android.os.Process
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,7 +57,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
@@ -164,45 +168,34 @@ fun MyWidgetsScreen(
                 item { Spacer(Modifier.height(4.dp)) }
                 if (aodEnabled && aodFace != null) {
                     item {
-                        Card(
-                            shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onOpenAodTab() },
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(16.dp),
-                            ) {
-                                Icon(
-                                    Icons.Filled.NightsStay,
-                                    contentDescription = null,
-                                    tint = Color(0xFFA78BFA),
-                                    modifier = Modifier.size(24.dp),
-                                )
-                                Spacer(Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("AOD • ${aodFace.name}", fontWeight = FontWeight.SemiBold)
-                                    val timeoutLabel = if (aodTimeoutSec >= 60) "1 min" else "$aodTimeoutSec sec"
+                        val timeoutLabel = if (aodTimeoutSec >= 60) "1 min" else "$aodTimeoutSec sec"
+                        LibraryItemCard(
+                            drawableRes = aodFace.previewRes,
+                            title = "AOD • ${aodFace.name}",
+                            subtitle = "Active on lock screen • $timeoutLabel",
+                            subtitleColor = Color(0xFF34D399),
+                            onClick = { onOpenAodTab() },
+                            trailing = {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(Color(0xFF2B1416))
+                                        .clickable {
+                                            WidgetHubPrefs.setAodEnabled(context, false)
+                                            AodService.stop(context)
+                                            refreshTick++
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                                ) {
                                     Text(
-                                        "Active on lock screen • $timeoutLabel",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = Color(0xFF34D399),
+                                        "Turn Off",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = Color(0xFFF87171),
+                                        fontWeight = FontWeight.Bold,
                                     )
                                 }
-                                TextButton(
-                                    onClick = {
-                                        WidgetHubPrefs.setAodEnabled(context, false)
-                                        AodService.stop(context)
-                                        refreshTick++
-                                    },
-                                ) {
-                                    Text("Turn Off", color = Color(0xFFF87171))
-                                }
-                            }
-                        }
+                            },
+                        )
                     }
                 }
                 if (added.isEmpty() && !aodEnabled) {
@@ -230,31 +223,28 @@ fun MyWidgetsScreen(
                     }
                 }
                 items(added, key = { it.first.id }) { (widget, count) ->
-                    Card(
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onWidgetClick(widget) },
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(16.dp),
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(widget.name, fontWeight = FontWeight.SemiBold)
+                    LibraryItemCard(
+                        drawableRes = widget.previewRes,
+                        title = widget.name,
+                        subtitle = "$count active • ${widget.category.label} • ${widget.sizeLabel}",
+                        onClick = { onWidgetClick(widget) },
+                        trailing = {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Color(0xFF2B1416))
+                                    .clickable { removeWidget = widget }
+                                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                            ) {
                                 Text(
-                                    "$count on home screen  •  ${widget.category.label}  •  ${widget.sizeLabel}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                                    "Remove",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = Color(0xFFF87171),
+                                    fontWeight = FontWeight.Bold,
                                 )
                             }
-                            TextButton(onClick = { removeWidget = widget }) {
-                                Text("Remove", color = Color(0xFFF87171))
-                            }
-                        }
-                    }
+                        },
+                    )
                 }
                 item { Spacer(Modifier.height(16.dp)) }
             }
@@ -298,33 +288,51 @@ fun MyWidgetsScreen(
                     }
                 }
                 items(favorites, key = { it.id }) { widget ->
-                    Card(
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onWidgetClick(widget) },
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(16.dp),
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(widget.name, fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    "${widget.category.label}  •  ${widget.sizeLabel}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                                )
+                    LibraryItemCard(
+                        drawableRes = widget.previewRes,
+                        title = widget.name,
+                        subtitle = "${widget.category.label} • ${widget.sizeLabel}",
+                        onClick = { onWidgetClick(widget) },
+                        trailing = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(Color(0xFFEA580C))
+                                        .clickable { onWidgetClick(widget) }
+                                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                                ) {
+                                    Text(
+                                        "Add",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                        .clickable {
+                                            WidgetHubPrefs.setFavorite(context, widget.id, false)
+                                            refreshTick++
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Favorite,
+                                        contentDescription = "Remove favorite",
+                                        tint = Color(0xFFEC4899),
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
                             }
-                            Icon(
-                                Icons.Filled.Favorite,
-                                contentDescription = "Favorite",
-                                tint = Color(0xFFEC4899),
-                            )
-                        }
-                    }
+                        },
+                    )
                 }
                 item { Spacer(Modifier.height(16.dp)) }
             }
@@ -340,6 +348,53 @@ fun MyWidgetsScreen(
                 TextButton(onClick = { removeWidget = null }) { Text("Got it") }
             },
         )
+    }
+}
+
+@Composable
+private fun LibraryItemCard(
+    drawableRes: Int,
+    title: String,
+    subtitle: String,
+    subtitleColor: Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+    onClick: () -> Unit,
+    trailing: @Composable () -> Unit,
+) {
+    val shape = RoundedCornerShape(18.dp)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outline), shape)
+            .clickable { onClick() }
+            .padding(12.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(54.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color(0xFF09090B))
+                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
+                .padding(6.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            PreviewImage(
+                drawableRes = drawableRes,
+                contentDescription = title,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+            Spacer(Modifier.height(2.dp))
+            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = subtitleColor, maxLines = 1)
+        }
+        Spacer(Modifier.width(8.dp))
+        trailing()
     }
 }
 

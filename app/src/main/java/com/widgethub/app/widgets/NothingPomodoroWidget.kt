@@ -52,10 +52,12 @@ class NothingPomodoroWidget : AppWidgetProvider() {
             if (end > System.currentTimeMillis()) {
                 prefs.edit { putLong(WidgetHubPrefs.KEY_POMODORO_END, 0L) }
             } else {
+                val mins = WidgetHubPrefs.pomodoroMinutes(context).toLong()
                 prefs.edit {
                     putLong(WidgetHubPrefs.KEY_POMODORO_END,
-                        System.currentTimeMillis() + 25L * 60L * 1000L)
+                        System.currentTimeMillis() + mins * 60L * 1000L)
                 }
+                WidgetUpdateScheduler.startClockTicks(context)
             }
             refresh(context)
             return

@@ -2382,8 +2382,12 @@ fun drawPixelOutlineDigital(
     private fun nothingFace(width: Int, height: Int, corner: Float): Pair<Bitmap, Canvas> {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        val rect = RectF(0f, 0f, width.toFloat(), height.toFloat())
+        val rect = RectF(1f, 1f, width - 1f, height - 1f)
         canvas.drawRoundRect(rect, corner, corner, paint(nothingBlack(), 0f, Paint.Style.FILL))
+        canvas.drawRoundRect(
+            rect, corner, corner,
+            paint(Color.argb(48, 255, 255, 255), maxOf(2f, min(width, height) * 0.004f), Paint.Style.STROKE),
+        )
         return bitmap to canvas
     }
 
@@ -2456,14 +2460,21 @@ fun drawPixelOutlineDigital(
     fun drawNothingWorldClock(context: Context, widthPx: Int, heightPx: Int, is24: Boolean = true): Bitmap {
         val (bitmap, canvas) = nothingFace(widthPx, heightPx, heightPx * 0.12f)
         val white = Color.WHITE
+        val red = nothingRed()
+        val nowMs = System.currentTimeMillis()
+        val localZone = java.util.TimeZone.getDefault()
+        val localCode = if (localZone.id == "Asia/Kolkata") "DEL" else "LOC"
         val cities = listOf(
-            Triple("KOC", "Asia/Kolkata", "Kochi"),
+            Triple(localCode, localZone.id, "Local"),
             Triple("NYC", "America/New_York", "New York"),
-            Triple("DUB", "Europe/Dublin", "Dublin"),
+            Triple("LON", "Europe/London", "London"),
         )
-        val deviceOffset = java.util.TimeZone.getDefault().rawOffset
+        val deviceOffset = localZone.getOffset(nowMs)
         val colW = widthPx / 3f
         val pitch = widthPx * 0.011f
+        val divPaint = paint(Color.argb(32, 255, 255, 255), maxOf(1.5f, widthPx * 0.002f), Paint.Style.STROKE)
+        canvas.drawLine(colW, heightPx * 0.14f, colW, heightPx * 0.78f, divPaint)
+        canvas.drawLine(colW * 2f, heightPx * 0.14f, colW * 2f, heightPx * 0.78f, divPaint)
         for ((index, city) in cities.withIndex()) {
             val (code, zoneId, _) = city
             val zone = java.util.TimeZone.getTimeZone(zoneId)
@@ -2474,7 +2485,7 @@ fun drawPixelOutlineDigital(
             // Day (sun) or night (moon) icon.
             val iconCy = heightPx * 0.20f
             if (hour in 6..17) {
-                canvas.drawCircle(cx, iconCy, heightPx * 0.045f, paint(white, 0f, Paint.Style.FILL))
+                canvas.drawCircle(cx, iconCy, heightPx * 0.045f, paint(red, 0f, Paint.Style.FILL))
                 for (k in 0 until 8) {
                     val a = Math.toRadians((k * 45).toDouble())
                     val r1 = heightPx * 0.075f
@@ -2486,8 +2497,6 @@ fun drawPixelOutlineDigital(
                     )
                 }
             } else {
-                // Crescent: white circle with a black bite taken out of it
-                // (black on the black face is invisible — it reads as a cut).
                 canvas.drawCircle(cx, iconCy, heightPx * 0.05f, paint(white, 0f, Paint.Style.FILL))
                 canvas.drawCircle(
                     cx + heightPx * 0.025f, iconCy - heightPx * 0.015f,
@@ -2495,19 +2504,19 @@ fun drawPixelOutlineDigital(
                 )
             }
             val time = timeText(hour, minute, is24)
-            val colMax = colW * 0.92f
+            val colMax = colW * 0.88f
             drawDotText(canvas, time, cx, heightPx * 0.34f,
                 fitPitch(time, colMax, pitch), white)
             drawDotText(canvas, code, cx, heightPx * 0.52f,
-                fitPitch(code, colMax, pitch), white)
-            val offsetHours = (zone.rawOffset - deviceOffset) / 3600000.0
+                fitPitch(code, colMax, pitch), if (index == 0) red else white)
+            val offsetHours = (zone.getOffset(nowMs) - deviceOffset) / 3600000.0
             val offsetText = when {
-                offsetHours == 0.0 -> "SAME TIME"
+                offsetHours == 0.0 -> "LOCAL"
                 offsetHours > 0 -> "+${trimOffset(offsetHours)} HRS"
                 else -> "${trimOffset(offsetHours)} HRS"
             }
             drawDotText(canvas, offsetText, cx, heightPx * 0.68f,
-                fitPitch(offsetText, colW * 0.92f, widthPx * 0.008f), white)
+                fitPitch(offsetText, colW * 0.88f, widthPx * 0.008f), Color.argb(180, 255, 255, 255))
         }
         // Day timeline: 0:00 on the left, now-dot, device time on the right.
         val lineY = heightPx * 0.86f
@@ -2699,26 +2708,44 @@ fun drawPixelOutlineDigital(
 
     /** 9. Nothing Fidget Spinner — black circle, 3 grey lobes with bearings,
      *  rotated by [angleDeg]. Tap spins it +120° (see NothingFidgetWidget). */
-    fun drawFidget(context: Context, sizePx: Int, angleDeg: Float): Bitmap {
-        // v1.2: rounded-square face like the approved preview image.
-        val (bitmap, canvas) = nothingFace(sizePx, sizePx, sizePx * 0.08f)
+    fun drawFidget(context: Context, sizePx: Int, angleDeg: Float, spins: Int = 0): Bitmap {
+        val (bitmap, canvas) = nothingFace(sizePx, sizePx, sizePx * 0.12f)
         val cx = sizePx / 2f
         val cy = sizePx / 2f
         val radius = sizePx * 0.44f
-        val lobe = Color.parseColor("#8A8A8A")
-        val bearing = Color.parseColor("#3A3A3A")
-        val lobeR = sizePx * 0.155f
-        val orbit = radius * 0.52f
+        val body = Color.parseColor("#2A2A2E")
+        val lobe = Color.parseColor("#A1A1AA")
+        val bearing = Color.parseColor("#18181B")
+        val lobeR = sizePx * 0.145f
+        val orbit = radius * 0.56f
+        val armPaint = paint(body, sizePx * 0.15f, Paint.Style.STROKE).apply {
+            strokeCap = Paint.Cap.ROUND
+        }
+        for (k in 0 until 3) {
+            val a = Math.toRadians((angleDeg + k * 120.0).toDouble())
+            val lx = (cx + orbit * sin(a)).toFloat()
+            val ly = (cy - orbit * cos(a)).toFloat()
+            canvas.drawLine(cx, cy, lx, ly, armPaint)
+        }
         for (k in 0 until 3) {
             val a = Math.toRadians((angleDeg + k * 120.0).toDouble())
             val lx = (cx + orbit * sin(a)).toFloat()
             val ly = (cy - orbit * cos(a)).toFloat()
             canvas.drawCircle(lx, ly, lobeR, paint(lobe, 0f, Paint.Style.FILL))
-            canvas.drawCircle(lx, ly, lobeR * 0.45f, paint(bearing, 0f, Paint.Style.FILL))
+            canvas.drawCircle(lx, ly, lobeR * 0.48f, paint(bearing, 0f, Paint.Style.FILL))
             canvas.drawCircle(lx, ly, lobeR * 0.18f, paint(lobe, 0f, Paint.Style.FILL))
         }
-        canvas.drawCircle(cx, cy, sizePx * 0.11f, paint(lobe, 0f, Paint.Style.FILL))
-        canvas.drawCircle(cx, cy, sizePx * 0.05f, paint(bearing, 0f, Paint.Style.FILL))
+        canvas.drawCircle(cx, cy, sizePx * 0.115f, paint(lobe, 0f, Paint.Style.FILL))
+        canvas.drawCircle(cx, cy, sizePx * 0.055f, paint(nothingRed(), 0f, Paint.Style.FILL))
+        if (spins > 0) {
+            val spinPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(140, 255, 255, 255)
+                textSize = sizePx * 0.068f
+                textAlign = Paint.Align.RIGHT
+                isFakeBoldText = true
+            }
+            canvas.drawText("×$spins", sizePx * 0.90f, sizePx * 0.91f, spinPaint)
+        }
         return bitmap
     }
 
@@ -3797,8 +3824,9 @@ fun drawPixelOutlineDigital(
     fun styleClockBitmap(context: Context, widgetId: String, src: Bitmap): Bitmap {
         val tint = WidgetHubPrefs.widgetTint(context, widgetId)
         val shadow = WidgetHubPrefs.widgetShadow(context, widgetId)
-        if (tint == 0 && !shadow) return src
-        val pad = if (shadow) (src.width * 0.06f).toInt().coerceAtLeast(1) else 0
+        val outline = WidgetHubPrefs.widgetOutline(context, widgetId)
+        if (tint == 0 && !shadow && !outline) return src
+        val pad = if (shadow || outline) (src.width * 0.06f).toInt().coerceAtLeast(4) else 0
         val out = Bitmap.createBitmap(
             src.width + pad * 2, src.height + pad * 2, Bitmap.Config.ARGB_8888,
         )
@@ -3811,6 +3839,21 @@ fun drawPixelOutlineDigital(
             canvas.drawBitmap(
                 src, pad + pad * 0.7f, pad + pad * 0.9f, shadowPaint,
             )
+        }
+        if (outline) {
+            val outlineColor = if (tint == Color.WHITE) Color.BLACK else Color.WHITE
+            val outlinePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                colorFilter = PorterDuffColorFilter(outlineColor, PorterDuff.Mode.SRC_IN)
+            }
+            val r = (src.width * 0.012f).coerceIn(2f, 6f)
+            val offsets = listOf(
+                -r to 0f, r to 0f, 0f to -r, 0f to r,
+                -r * 0.7f to -r * 0.7f, r * 0.7f to -r * 0.7f,
+                -r * 0.7f to r * 0.7f, r * 0.7f to r * 0.7f,
+            )
+            offsets.forEach { (ox, oy) ->
+                canvas.drawBitmap(src, pad + ox, pad + oy, outlinePaint)
+            }
         }
         if (tint != 0) {
             val tintPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
@@ -4506,6 +4549,15 @@ fun drawPixelOutlineDigital(
      *  chosen yet, the photo was deleted, or the Uri permission was
      *  lost. Callers fall back to the newest gallery photo on null. */
     fun loadChosenPhoto(context: Context, appWidgetId: Int, sizePx: Int): Bitmap? {
+        val localFile = java.io.File(context.filesDir, "photo_frame_$appWidgetId.jpg")
+        if (localFile.isFile) {
+            try {
+                val decoded = BitmapFactory.decodeFile(localFile.absolutePath)
+                if (decoded != null) return centerCrop(decoded, sizePx, sizePx)
+            } catch (_: Throwable) {
+                // Fall back to URI below.
+            }
+        }
         val uriString = WidgetHubPrefs.photoFrameUri(context, appWidgetId) ?: return null
         val uri = try {
             Uri.parse(uriString)

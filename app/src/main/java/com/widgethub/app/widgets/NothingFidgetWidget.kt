@@ -42,8 +42,10 @@ class NothingFidgetWidget : AppWidgetProvider() {
         if (intent.action == ACTION_SPIN) {
             val prefs = WidgetHubPrefs.prefs(context)
             val angle = prefs.getFloat(WidgetHubPrefs.KEY_FIDGET_ANGLE, 0f)
+            val spins = prefs.getInt("nothing_fidget_spins", 0) + 1
             prefs.edit {
-                putFloat(WidgetHubPrefs.KEY_FIDGET_ANGLE, (angle + 120f) % 360f)
+                putFloat(WidgetHubPrefs.KEY_FIDGET_ANGLE, (angle + 45f) % 360f)
+                putInt("nothing_fidget_spins", spins)
             }
             refresh(context)
             return
@@ -63,11 +65,12 @@ class NothingFidgetWidget : AppWidgetProvider() {
         }
 
         fun refreshOne(context: Context, appWidgetId: Int) {
-            val angle = WidgetHubPrefs.prefs(context)
-                .getFloat(WidgetHubPrefs.KEY_FIDGET_ANGLE, 0f)
+            val prefs = WidgetHubPrefs.prefs(context)
+            val angle = prefs.getFloat(WidgetHubPrefs.KEY_FIDGET_ANGLE, 0f)
+            val spins = prefs.getInt("nothing_fidget_spins", 0)
             val (wPx, hPx) = WidgetUtils.nothingWidgetSizePx(context, appWidgetId, 250, 250)
             val views = RemoteViews(context.packageName, R.layout.widget_nothing_fidget)
-            val bitmap = WidgetUtils.drawFidget(context, minOf(wPx, hPx), angle)
+            val bitmap = WidgetUtils.drawFidget(context, minOf(wPx, hPx), angle, spins)
             views.setImageViewBitmap(R.id.clock_face, bitmap)
             views.setOnClickPendingIntent(
                 R.id.widget_root,

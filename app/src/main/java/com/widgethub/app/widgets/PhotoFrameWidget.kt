@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.view.View
 import android.widget.RemoteViews
 import com.widgethub.app.PermissionRequestActivity
@@ -79,6 +80,8 @@ class PhotoFrameWidget : AppWidgetProvider() {
          *  own PendingIntent. */
         private fun pickerPendingIntent(context: Context, appWidgetId: Int): PendingIntent {
             val intent = Intent(context, PhotoPickerActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                data = Uri.parse("widgethub://photo/$appWidgetId")
                 putExtra(PhotoPickerActivity.EXTRA_APPWIDGET_ID, appWidgetId)
             }
             return PendingIntent.getActivity(

@@ -6,6 +6,7 @@ import android.content.Context
 import android.util.TypedValue
 import android.widget.RemoteViews
 import com.widgethub.app.R
+import com.widgethub.app.WidgetUpdateScheduler
 
 /** WidgetHub's own 3. Moon Phase — 2×2. Tonight's moon, drawn from the
  *  real phase (synodic month from the known new moon of 2000-01-06):
@@ -17,6 +18,12 @@ class MoonPhaseWidget : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
+        refresh(context)
+    }
+
+    override fun onEnabled(context: Context) {
+        WidgetUpdateScheduler.startClockTicks(context)
+        WidgetUpdateScheduler.startClockWork(context)
         refresh(context)
     }
 

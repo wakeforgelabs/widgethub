@@ -96,12 +96,13 @@ class MusicWidget : AppWidgetProvider() {
                     context, MusicWidgetActions.EXT_STOP, 204, cls,
                 ),
             )
-            // Empty state: tapping the widget body opens the phone's music
-            // app. While a session is playing, it opens the Music tab.
+            // Empty state: tapping opens the notification-access page
+            // when that access is missing, else the phone's music app.
+            // While a session is playing, it opens the Music tab.
             if (!state.hasSongs) {
                 views.setOnClickPendingIntent(
                     R.id.song_text_area,
-                    WidgetUtils.openMusicAppPendingIntent(context, 209),
+                    WidgetUtils.musicEmptyTapPendingIntent(context, 209),
                 )
             } else {
                 views.setOnClickPendingIntent(

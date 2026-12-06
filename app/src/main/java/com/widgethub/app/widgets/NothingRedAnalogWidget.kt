@@ -36,6 +36,7 @@ class NothingRedAnalogWidget : AppWidgetProvider() {
 
     override fun onEnabled(context: Context) {
         WidgetUpdateScheduler.startClockTicks(context)
+        WidgetUpdateScheduler.startClockWork(context)
         refresh(context)
     }
 
@@ -55,7 +56,7 @@ class NothingRedAnalogWidget : AppWidgetProvider() {
             views.setImageViewBitmap(R.id.clock_face, bitmap)
             views.setOnClickPendingIntent(
                 R.id.widget_root,
-                WidgetUtils.openAppPendingIntent(context),
+                WidgetUtils.openAlarmAppPendingIntent(context),
             )
             WidgetUtils.updateOne(context, NothingRedAnalogWidget::class.java, appWidgetId, views)
         }

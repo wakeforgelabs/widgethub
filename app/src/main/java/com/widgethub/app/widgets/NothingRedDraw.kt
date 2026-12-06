@@ -127,10 +127,10 @@ object NothingRedDraw {
      * 1. Dot Matrix Clock — big white dot-matrix HH:MM with the date
      * underneath in smaller white dots and a red dot divider.
      */
-    fun drawRedDotClock(width: Int, height: Int): Bitmap {
+    fun drawRedDotClock(width: Int, height: Int, is24: Boolean = true): Bitmap {
         val (bitmap, canvas) = face(width, height)
         val cal = now()
-        val time = "%02d:%02d".format(cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE))
+        val time = WidgetUtils.timeText(cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), is24)
         val date = SimpleDateFormat("EEE, d MMM", Locale.US).format(cal.time).uppercase(Locale.US)
         val cx = width / 2f
         val timePitch = WidgetUtils.fitPitch(time, width * 0.88f, height * 0.115f)
@@ -150,15 +150,21 @@ object NothingRedDraw {
      * 2. Outline Date Clock — date in thin white outline type, time in
      * solid red, like the "THU 31ST 02:30 AM" reference.
      */
-    fun drawRedOutlineDate(width: Int, height: Int): Bitmap {
+    fun drawRedOutlineDate(width: Int, height: Int, is24: Boolean = true): Bitmap {
         val (bitmap, canvas) = face(width, height)
         val cal = now()
         val dow = SimpleDateFormat("EEE", Locale.US).format(cal.time).uppercase(Locale.US)
         val day = cal.get(Calendar.DAY_OF_MONTH)
         val date = "$dow ${day}${daySuffix(day)}"
-        val hour12 = cal.get(Calendar.HOUR).let { if (it == 0) 12 else it }
-        val amPm = if (cal.get(Calendar.AM_PM) == Calendar.AM) "AM" else "PM"
-        val time = "%02d:%02d %s".format(hour12, cal.get(Calendar.MINUTE), amPm)
+        // 12-hour (the face's default, like the reference): "02:30 AM".
+        // 24-hour: "14:30", no AM/PM.
+        val time = if (is24) {
+            "%02d:%02d".format(cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE))
+        } else {
+            val hour12 = cal.get(Calendar.HOUR).let { if (it == 0) 12 else it }
+            val amPm = if (cal.get(Calendar.AM_PM) == Calendar.AM) "AM" else "PM"
+            "%02d:%02d %s".format(hour12, cal.get(Calendar.MINUTE), amPm)
+        }
         val cx = width / 2f
         val datePaint = textPaint(WHITE, height * 0.30f, false, true)
         fitTextSize(datePaint, date, width * 0.86f, height * 0.30f)

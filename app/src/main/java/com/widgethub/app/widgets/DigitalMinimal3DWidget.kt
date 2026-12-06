@@ -27,6 +27,7 @@ class DigitalMinimal3DWidget : AppWidgetProvider() {
 
     override fun onEnabled(context: Context) {
         WidgetUpdateScheduler.startClockTicks(context)
+        WidgetUpdateScheduler.startClockWork(context)
         refresh(context)
     }
 
@@ -35,11 +36,12 @@ class DigitalMinimal3DWidget : AppWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.widget_pixel_sig)
             val bitmap = WidgetUtils.drawMinimal3DDigital(
                 512, WidgetHubPrefs.widgetStyle(context, "digital_minimal_3d"),
+                WidgetHubPrefs.is24Hour(context, "digital_minimal_3d"),
             )
             views.setImageViewBitmap(R.id.pixel_face, bitmap)
             views.setOnClickPendingIntent(
                 R.id.widget_root,
-                WidgetUtils.openAppPendingIntent(context),
+                WidgetUtils.openAlarmAppPendingIntent(context),
             )
             WidgetUtils.updateAll(context, DigitalMinimal3DWidget::class.java, views)
         }

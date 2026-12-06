@@ -29,6 +29,7 @@ class DigitalOutlineNeon3DWidget : AppWidgetProvider() {
 
     override fun onEnabled(context: Context) {
         WidgetUpdateScheduler.startClockTicks(context)
+        WidgetUpdateScheduler.startClockWork(context)
         refresh(context)
     }
 
@@ -37,11 +38,12 @@ class DigitalOutlineNeon3DWidget : AppWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.widget_pixel_sig)
             val bitmap = WidgetUtils.drawOutlineNeon3DDigital(
                 512, WidgetHubPrefs.widgetStyle(context, "digital_outline_neon_3d"),
+                WidgetHubPrefs.is24Hour(context, "digital_outline_neon_3d"),
             )
             views.setImageViewBitmap(R.id.pixel_face, bitmap)
             views.setOnClickPendingIntent(
                 R.id.widget_root,
-                WidgetUtils.openAppPendingIntent(context),
+                WidgetUtils.openAlarmAppPendingIntent(context),
             )
             WidgetUtils.updateAll(context, DigitalOutlineNeon3DWidget::class.java, views)
         }

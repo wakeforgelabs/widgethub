@@ -70,10 +70,18 @@ class HabitStreakWidget : AppWidgetProvider() {
             val habitName = prefs.getString(WidgetHubPrefs.KEY_HABIT_NAME, "Workout")
                 ?.ifBlank { "Workout" } ?: "Workout"
             val streak = prefs.getInt(WidgetHubPrefs.KEY_HABIT_STREAK, 0)
+            // A streak only survives in the sense that the next tap restarts
+            // it at 1 — but the DISPLAYED number must not keep showing the
+            // old streak days after the chain broke. If the last tap was
+            // neither today nor yesterday, the streak is already broken,
+            // so the widget shows 0 honestly.
+            val yesterday = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+                .format(Date(System.currentTimeMillis() - 24L * 60L * 60L * 1000L))
+            val shownStreak = if (lastDone == today || lastDone == yesterday) streak else 0
             val doneToday = lastDone == today
 
             views.setTextViewText(R.id.habit_name, habitName)
-            views.setTextViewText(R.id.habit_streak_count, streak.toString())
+            views.setTextViewText(R.id.habit_streak_count, shownStreak.toString())
             views.setTextViewText(
                 R.id.habit_hint,
                 if (doneToday) "Done today ✓" else "day streak — tap when done",

@@ -102,10 +102,11 @@ class NothingMusicWidget : AppWidgetProvider() {
                     context, MusicWidgetActions.EXT_STOP, 304, cls,
                 ),
             )
-            // Face tap opens the phone's music app.
+            // Face tap opens the notification-access page when that
+            // access is missing, else the phone's music app.
             views.setOnClickPendingIntent(
                 R.id.music_face,
-                WidgetUtils.openMusicAppPendingIntent(context, 305),
+                WidgetUtils.musicEmptyTapPendingIntent(context, 305),
             )
             WidgetUtils.updateOne(context, cls, appWidgetId, views)
         }

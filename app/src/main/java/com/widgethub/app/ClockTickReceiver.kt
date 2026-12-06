@@ -26,6 +26,7 @@ import com.widgethub.app.widgets.AodSerifStackedWidget
 import com.widgethub.app.widgets.AodWordClockWidget
 import com.widgethub.app.widgets.CalendarWidget
 import com.widgethub.app.widgets.ChunkyDateWidget
+import com.widgethub.app.widgets.ChunkyDigitalWidget
 import com.widgethub.app.widgets.CountdownWidget
 import com.widgethub.app.widgets.DailyQuoteWidget
 import com.widgethub.app.widgets.DataUsageWidget
@@ -52,15 +53,19 @@ import com.widgethub.app.widgets.NothingRedDotClockWidget
 import com.widgethub.app.widgets.NothingRedOutlineDateWidget
 import com.widgethub.app.widgets.NothingSunriseWidget
 import com.widgethub.app.widgets.NothingWorldClockWidget
+import com.widgethub.app.widgets.OutlineDigitalWidget
 import com.widgethub.app.widgets.PixelOutlineWidget
 import com.widgethub.app.widgets.PixelSignatureBlueWidget
 import com.widgethub.app.widgets.PixelSignatureMintWidget
 import com.widgethub.app.widgets.PixelSignaturePinkWidget
 import com.widgethub.app.widgets.PixelSignatureWhiteWidget
 import com.widgethub.app.widgets.PixelSignatureWidget
+import com.widgethub.app.widgets.PlayfulAnalogWidget
 import com.widgethub.app.widgets.PlayfulDateWidget
 import com.widgethub.app.widgets.RamMemoryWidget
 import com.widgethub.app.widgets.RetroPixelClockWidget
+import com.widgethub.app.widgets.SageAnalogWidget
+import com.widgethub.app.widgets.SageDateWidget
 import com.widgethub.app.widgets.SageStackedClockWidget
 import com.widgethub.app.widgets.ScreenTimeWidget
 import com.widgethub.app.widgets.SunriseSunsetWidget

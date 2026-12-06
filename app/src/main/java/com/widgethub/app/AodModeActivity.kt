@@ -1,5 +1,6 @@
 package com.widgethub.app
 
+import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -22,7 +23,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -82,6 +82,32 @@ import kotlinx.coroutines.withContext
 class AodModeActivity : ComponentActivity() {
 
     private var unlockReceiver: BroadcastReceiver? = null
+    private var wasLockedOnStart: Boolean = false
+    private var autoLaunched: Boolean = false
+    private var dismissed: Boolean = false
+
+    private fun isKeyguardLocked(): Boolean {
+        val km = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager ?: return false
+        return km.isKeyguardLocked
+    }
+
+    private fun dismissToHome(goHome: Boolean) {
+        if (dismissed) return
+        dismissed = true
+        if (goHome) {
+            try {
+                startActivity(
+                    Intent(Intent.ACTION_MAIN).apply {
+                        addCategory(Intent.CATEGORY_HOME)
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                    },
+                )
+            } catch (_: Exception) {
+                // Fallback to simply finishing the AOD task.
+            }
+        }
+        finishAndRemoveTask()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -96,52 +122,75 @@ class AodModeActivity : ComponentActivity() {
             systemBarsBehavior =
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
+        autoLaunched = intent.getBooleanExtra(EXTRA_AUTO_LAUNCHED, false)
+        wasLockedOnStart = isKeyguardLocked()
+        if (autoLaunched && !wasLockedOnStart) {
+            dismissToHome(goHome = true)
+            return
+        }
         // v2.1: no widget id (opened by the AOD service) means the face
         // the user SET in the setup screen, not a fixed default.
         val widgetId = intent.getStringExtra(EXTRA_WIDGET_ID)
             ?: WidgetHubPrefs.aodFaceId(this)
         val widget = WidgetCatalog.byId(widgetId)
         if (widget == null) {
-            finish()
+            finishAndRemoveTask()
             return
         }
-        val autoLaunched = intent.getBooleanExtra(EXTRA_AUTO_LAUNCHED, false)
-        // Close when the user unlocks: a real AOD disappears on unlock,
-        // it must not sit on top of the home screen afterwards.
+        // Close when the user unlocks (fingerprint, face, or PIN/pattern):
+        // dismiss AOD and go straight to Home without opening WidgetHub.
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                if (intent.action == Intent.ACTION_USER_PRESENT) finish()
+                when (intent.action) {
+                    Intent.ACTION_USER_PRESENT -> dismissToHome(goHome = true)
+                    Intent.ACTION_SCREEN_ON -> {
+                        if (wasLockedOnStart && !isKeyguardLocked()) {
+                            dismissToHome(goHome = true)
+                        }
+                    }
+                }
             }
         }
         unlockReceiver = receiver
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_USER_PRESENT)
+            addAction(Intent.ACTION_SCREEN_ON)
+        }
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 registerReceiver(
-                    receiver, IntentFilter(Intent.ACTION_USER_PRESENT),
+                    receiver, filter,
                     Context.RECEIVER_NOT_EXPORTED,
                 )
             } else {
-                registerReceiver(receiver, IntentFilter(Intent.ACTION_USER_PRESENT))
+                registerReceiver(receiver, filter)
             }
         } catch (_: Exception) {
-            // Unlock detection unavailable — tap-to-exit still works.
+            // Unlock detection falls back to KeyguardManager checks.
         }
         setContent {
             AodModeScreen(
                 widget = widget,
                 autoLaunched = autoLaunched,
-                onExit = { finish() },
-                onOpenSetup = {
-                    startActivity(
-                        Intent(this, MainActivity::class.java).apply {
-                            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                                Intent.FLAG_ACTIVITY_CLEAR_TOP
-                            putExtra(MainActivity.EXTRA_OPEN_AOD_SETUP, true)
-                        },
-                    )
-                    finish()
-                },
+                watchUnlock = wasLockedOnStart || autoLaunched,
+                isKeyguardLocked = { isKeyguardLocked() },
+                onUnlocked = { dismissToHome(goHome = true) },
+                onExit = { dismissToHome(goHome = autoLaunched) },
             )
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if ((wasLockedOnStart || autoLaunched) && !isKeyguardLocked()) {
+            dismissToHome(goHome = true)
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && (wasLockedOnStart || autoLaunched) && !isKeyguardLocked()) {
+            dismissToHome(goHome = true)
         }
     }
 
@@ -167,12 +216,26 @@ class AodModeActivity : ComponentActivity() {
 private fun AodModeScreen(
     widget: WidgetInfo,
     autoLaunched: Boolean,
+    watchUnlock: Boolean,
+    isKeyguardLocked: () -> Boolean,
+    onUnlocked: () -> Unit,
     onExit: () -> Unit,
-    onOpenSetup: () -> Unit,
 ) {
     val context = LocalContext.current
     var face by remember { mutableStateOf<Bitmap?>(null) }
     var musicState by remember { mutableStateOf(MediaControlService.state()) }
+    // Fast unlock poll (fingerprint / face unlock) so AOD dismisses to Home
+    // immediately even before or without ACTION_USER_PRESENT.
+    LaunchedEffect(watchUnlock) {
+        if (!watchUnlock) return@LaunchedEffect
+        while (true) {
+            if (!isKeyguardLocked()) {
+                onUnlocked()
+                break
+            }
+            delay(250L)
+        }
+    }
     // Burn-in shift: every minute the face moves a few pixels, so the
     // same pixels are never lit for hours (other AOD apps do the same).
     var minutesShown by remember { mutableIntStateOf(0) }
@@ -183,12 +246,12 @@ private fun AodModeScreen(
         else -> 0.dp to 0.dp
     }
     // Auto-launched by the AOD service: turn off after the timeout the
-    // user picked in setup (0 = never), so the phone can sleep again.
+    // user picked in setup (10s / 15s / 20s / 30s / 1m), so the phone can sleep.
     LaunchedEffect(autoLaunched) {
         if (!autoLaunched) return@LaunchedEffect
-        val minutes = WidgetHubPrefs.aodTimeoutMin(context)
-        if (minutes <= 0) return@LaunchedEffect
-        delay(minutes * 60_000L)
+        val seconds = WidgetHubPrefs.aodTimeoutSec(context)
+        if (seconds <= 0) return@LaunchedEffect
+        delay(seconds * 1_000L)
         onExit()
     }
     LaunchedEffect(widget.id) {
@@ -251,34 +314,6 @@ private fun AodModeScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp)
                         .offset { IntOffset(shift.first.roundToPx(), shift.second.roundToPx()) },
-                )
-            }
-        }
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 48.dp),
-        ) {
-            Text(
-                "Tap anywhere to exit",
-                color = Color.White.copy(alpha = 0.45f),
-                style = MaterialTheme.typography.bodySmall,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "WidgetHub AOD Mode — not the system Always On Display",
-                color = Color.White.copy(alpha = 0.3f),
-                style = MaterialTheme.typography.bodySmall,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 32.dp),
-            )
-            Spacer(Modifier.height(8.dp))
-            OutlinedButton(onClick = onOpenSetup) {
-                Text(
-                    "Change face",
-                    color = Color.White.copy(alpha = 0.8f),
-                    fontWeight = FontWeight.Bold,
                 )
             }
         }

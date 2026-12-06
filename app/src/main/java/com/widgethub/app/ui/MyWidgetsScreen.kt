@@ -17,6 +17,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
@@ -40,6 +42,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -75,19 +79,19 @@ private const val REMOVE_MANUAL_TEXT =
         "2. Tap Remove"
 
 /**
- * My Widgets tab: the widgets actually added on the home screen.
- * Counts come from AppWidgetManager.getAppWidgetIds() per provider —
- * only providers with at least one live instance are listed.
- * "Remove" is honest: it shows the manual long-press steps, because
- * Android does not let an app delete a widget instance programmatically.
+ * Library tab: two top tabs —
+ *  1. "In Use" (active AOD face + live home-screen widgets)
+ *  2. "Favorites" (hearted widgets)
  */
 @Composable
 fun MyWidgetsScreen(
     themeBg: Color,
     onWidgetClick: (WidgetInfo) -> Unit,
+    onOpenAodTab: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    var selectedTopTab by remember { mutableIntStateOf(0) }
     var refreshTick by remember { mutableIntStateOf(0) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -98,6 +102,10 @@ fun MyWidgetsScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     var removeWidget by remember { mutableStateOf<WidgetInfo?>(null) }
+
+    val aodEnabled = remember(refreshTick) { WidgetHubPrefs.isAodEnabled(context) }
+    val aodFace = remember(refreshTick) { WidgetCatalog.byId(WidgetHubPrefs.aodFaceId(context)) }
+    val aodTimeoutSec = remember(refreshTick) { WidgetHubPrefs.aodTimeoutSec(context) }
 
     val added: List<Pair<WidgetInfo, Int>> = remember(refreshTick) {
         val manager = AppWidgetManager.getInstance(context)
@@ -110,85 +118,217 @@ fun MyWidgetsScreen(
             if (count > 0) widget to count else null
         }
     }
+    val favorites: List<WidgetInfo> = remember(refreshTick) {
+        WidgetHubPrefs.favorites(context).mapNotNull { WidgetCatalog.byId(it) }
+    }
 
-    LazyColumn(
+    Column(
         modifier = modifier
             .fillMaxSize()
-            .background(themeBg)
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .background(themeBg),
     ) {
-        item {
-            Text(
-                "My Widgets",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 16.dp),
-            )
-            Text(
-                if (added.isEmpty()) {
-                    "Nothing added yet — tap any widget in the Home tab and " +
-                        "choose “Add to Home Screen”."
-                } else {
-                    "${added.sumOf { it.second }} widget(s) on your home screen."
+        Text(
+            "Library",
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.ExtraBold,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
+        )
+        TabRow(
+            selectedTabIndex = selectedTopTab,
+            containerColor = themeBg,
+        ) {
+            Tab(
+                selected = selectedTopTab == 0,
+                onClick = { selectedTopTab = 0 },
+                text = {
+                    val activeCount = added.sumOf { it.second } + if (aodEnabled) 1 else 0
+                    Text("In Use ($activeCount)", fontWeight = FontWeight.SemiBold)
                 },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+            )
+            Tab(
+                selected = selectedTopTab == 1,
+                onClick = { selectedTopTab = 1 },
+                text = {
+                    Text("Favorites (${favorites.size})", fontWeight = FontWeight.SemiBold)
+                },
             )
         }
-        if (added.isEmpty()) {
-            item {
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(modifier = Modifier.padding(24.dp)) {
-                        Text(
-                            "No widgets on the home screen yet",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            "Add one from the Home tab — the clock widgets and " +
-                                "the Pixel Signature clocks are the most popular.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                        )
-                    }
-                }
-            }
-        }
-        items(added, key = { it.first.id }) { (widget, count) ->
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+
+        if (selectedTopTab == 0) {
+            LazyColumn(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onWidgetClick(widget) },
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(16.dp),
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(widget.name, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "$count on home screen  •  ${widget.category.label}  •  ${widget.sizeLabel}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                        )
-                    }
-                    TextButton(onClick = { removeWidget = widget }) {
-                        Text("Remove", color = Color(0xFFF87171))
+                item { Spacer(Modifier.height(4.dp)) }
+                if (aodEnabled && aodFace != null) {
+                    item {
+                        Card(
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onOpenAodTab() },
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(16.dp),
+                            ) {
+                                Icon(
+                                    Icons.Filled.NightsStay,
+                                    contentDescription = null,
+                                    tint = Color(0xFFA78BFA),
+                                    modifier = Modifier.size(24.dp),
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("AOD • ${aodFace.name}", fontWeight = FontWeight.SemiBold)
+                                    val timeoutLabel = if (aodTimeoutSec >= 60) "1 min" else "$aodTimeoutSec sec"
+                                    Text(
+                                        "Active on lock screen • $timeoutLabel",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color(0xFF34D399),
+                                    )
+                                }
+                                TextButton(
+                                    onClick = {
+                                        WidgetHubPrefs.setAodEnabled(context, false)
+                                        AodService.stop(context)
+                                        refreshTick++
+                                    },
+                                ) {
+                                    Text("Turn Off", color = Color(0xFFF87171))
+                                }
+                            }
+                        }
                     }
                 }
+                if (added.isEmpty() && !aodEnabled) {
+                    item {
+                        Card(
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.padding(24.dp)) {
+                                Text(
+                                    "Nothing in use yet",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    "Add a widget from Home or turn on AOD in the AOD tab.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                                )
+                            }
+                        }
+                    }
+                }
+                items(added, key = { it.first.id }) { (widget, count) ->
+                    Card(
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onWidgetClick(widget) },
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(16.dp),
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(widget.name, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "$count on home screen  •  ${widget.category.label}  •  ${widget.sizeLabel}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                                )
+                            }
+                            TextButton(onClick = { removeWidget = widget }) {
+                                Text("Remove", color = Color(0xFFF87171))
+                            }
+                        }
+                    }
+                }
+                item { Spacer(Modifier.height(16.dp)) }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item { Spacer(Modifier.height(4.dp)) }
+                if (favorites.isEmpty()) {
+                    item {
+                        Card(
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.padding(24.dp)) {
+                                Icon(
+                                    Icons.Filled.Favorite,
+                                    contentDescription = null,
+                                    tint = Color(0xFFEC4899),
+                                    modifier = Modifier.size(28.dp),
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    "No favorites yet",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    "Tap the heart on any widget to save it here.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                                )
+                            }
+                        }
+                    }
+                }
+                items(favorites, key = { it.id }) { widget ->
+                    Card(
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onWidgetClick(widget) },
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(16.dp),
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(widget.name, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "${widget.category.label}  •  ${widget.sizeLabel}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                                )
+                            }
+                            Icon(
+                                Icons.Filled.Favorite,
+                                contentDescription = "Favorite",
+                                tint = Color(0xFFEC4899),
+                            )
+                        }
+                    }
+                }
+                item { Spacer(Modifier.height(16.dp)) }
             }
         }
-        item { Spacer(Modifier.height(16.dp)) }
     }
 
     removeWidget?.let { widget ->

@@ -106,13 +106,21 @@ class PhotoFrameWidget : AppWidgetProvider() {
         }
 
         private fun viewsFor(context: Context, appWidgetId: Int): RemoteViews {
-            val granted = WidgetUtils.hasPhotoPermission(context)
             val views = RemoteViews(context.packageName, R.layout.widget_photo_frame)
+            // 1. Always show the user's chosen photo first (PickVisualMedia URIs work
+            // even without broad READ_MEDIA_IMAGES permission).
+            val chosen = WidgetUtils.loadChosenPhoto(context, appWidgetId, 512)
+            if (chosen != null) {
+                views.setImageViewBitmap(R.id.photo_image, chosen)
+                views.setViewVisibility(R.id.photo_image, View.VISIBLE)
+                views.setViewVisibility(R.id.photo_empty, View.GONE)
+                views.setOnClickPendingIntent(
+                    R.id.widget_root, pickerPendingIntent(context, appWidgetId),
+                )
+                return views
+            }
+            val granted = WidgetUtils.hasPhotoPermission(context)
             if (!granted) {
-                // Permission missing (e.g. added from the launcher picker,
-                // so the app's permission-first Add flow never ran): say
-                // so, and the tap asks for it first, then opens the
-                // picker (after-grant action on the trampoline).
                 views.setViewVisibility(R.id.photo_image, View.GONE)
                 views.setViewVisibility(R.id.photo_empty, View.VISIBLE)
                 views.setTextViewText(
@@ -125,17 +133,6 @@ class PhotoFrameWidget : AppWidgetProvider() {
                         context, WidgetUtils.photoPermission(), 480 + appWidgetId,
                         PermissionRequestActivity.AFTER_GRANT_PHOTO_PICKER, appWidgetId,
                     ),
-                )
-                return views
-            }
-            // The photo the user chose for this frame.
-            val chosen = WidgetUtils.loadChosenPhoto(context, appWidgetId, 512)
-            if (chosen != null) {
-                views.setImageViewBitmap(R.id.photo_image, chosen)
-                views.setViewVisibility(R.id.photo_image, View.VISIBLE)
-                views.setViewVisibility(R.id.photo_empty, View.GONE)
-                views.setOnClickPendingIntent(
-                    R.id.widget_root, pickerPendingIntent(context, appWidgetId),
                 )
                 return views
             }

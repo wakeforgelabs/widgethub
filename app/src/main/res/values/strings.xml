@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">WidgetHub</string>
+    <string name="app_name">AuraWidgets</string>
     <string name="widget_line_clock_label">Line Clock</string>
     <string name="widget_date_day_label">Date &amp; Day</string>
     <string name="widget_weather_label">Weather</string>
@@ -113,4 +113,15 @@
     <string name="widget_aod_edge_clock_label">AOD Edge Clock</string>
     <string name="widget_sunrise_sunset_label">Sunrise / Sunset</string>
     <string name="widget_moon_phase_pro_label">Moon Phase Pro</string>
+    <string name="widget_digital_condensed_outline_label">Condensed Outline</string>
+    <string name="widget_digital_dot_accent_label">Chunky Dot Accent</string>
+    <string name="widget_digital_stencil_bold_label">Stencil Bold</string>
+    <string name="widget_digital_striped_retro_label">Striped Retro</string>
+    <string name="widget_digital_dot_matrix_label">Dot Matrix</string>
+    <string name="widget_qr_upi_label">GPay / UPI QR</string>
+    <string name="widget_qr_custom_label">Quick QR Code</string>
+    <string name="widget_tap_counter_label">Tap Counter</string>
+    <string name="widget_music_capsule_label">Music · Dynamic Pill</string>
+    <string name="widget_music_square_art_label">Music · Square Art</string>
+    <string name="widget_music_glass_bar_label">Music · Glass Bar</string>
 </resources>

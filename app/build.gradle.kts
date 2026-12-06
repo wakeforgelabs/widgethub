@@ -72,6 +72,8 @@ dependencies {
     // Weather refresh in the background (WorkManager) + weather HTTP (OkHttp).
     implementation("androidx.work:work-runtime-ktx:2.9.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // Real scannable QR code generation (UPI / GPay / Wi-Fi / Link widgets).
+    implementation("com.google.zxing:core:3.5.3")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")

@@ -126,6 +126,11 @@
             android:theme="@style/Theme.WidgetHub" />
 
         <activity
+            android:name=".QrConfigActivity"
+            android:exported="true"
+            android:theme="@style/Theme.WidgetHub" />
+
+        <activity
             android:name=".NotesEditActivity"
             android:exported="false"
             android:theme="@style/Theme.WidgetHub" />
@@ -146,6 +151,10 @@
             android:name=".AodModeActivity"
             android:exported="false"
             android:theme="@style/Theme.WidgetHub"
+            android:launchMode="singleInstance"
+            android:taskAffinity=".aod"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
             android:showWhenLocked="true"
             android:turnScreenOn="true" />
 
@@ -1137,6 +1146,138 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info_digital_wood_3d" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.DigitalCondensedOutlineWidget"
+            android:exported="true"
+            android:label="@string/widget_digital_condensed_outline_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_digital_condensed_outline" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.DigitalDotAccentWidget"
+            android:exported="true"
+            android:label="@string/widget_digital_dot_accent_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_digital_dot_accent" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.DigitalStencilBoldWidget"
+            android:exported="true"
+            android:label="@string/widget_digital_stencil_bold_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_digital_stencil_bold" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.DigitalStripedRetroWidget"
+            android:exported="true"
+            android:label="@string/widget_digital_striped_retro_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_digital_striped_retro" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.DigitalDotMatrixWidget"
+            android:exported="true"
+            android:label="@string/widget_digital_dot_matrix_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_digital_dot_matrix" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.QrUpiWidget"
+            android:exported="true"
+            android:label="@string/widget_qr_upi_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_qr_upi" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.QrCustomWidget"
+            android:exported="true"
+            android:label="@string/widget_qr_custom_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_qr_custom" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.TapCounterWidget"
+            android:exported="true"
+            android:label="@string/widget_tap_counter_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_tap_counter" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.CapsuleMusicWidget"
+            android:exported="true"
+            android:label="@string/widget_music_capsule_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_music_capsule" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.SquareArtMusicWidget"
+            android:exported="true"
+            android:label="@string/widget_music_square_art_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_music_square_art" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.GlassBarMusicWidget"
+            android:exported="true"
+            android:label="@string/widget_music_glass_bar_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_music_glass_bar" />
         </receiver>
 
         <receiver

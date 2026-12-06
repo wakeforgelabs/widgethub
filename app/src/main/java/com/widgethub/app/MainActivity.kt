@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -83,11 +84,8 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_AOD_PRESELECT = "aod_preselect"
 
         private const val TAB_INDEX_HOME = 0
-        private const val TAB_INDEX_MY_WIDGETS = 1
-        private const val TAB_INDEX_FAVORITES = 2
-        // v2.1: Wallpapers are gone from the app entirely (Jeetu:
-        // "wallpaper ka option hta do") — the tabs are Home, My
-        // Widgets, Favorites, Profile (far right).
+        private const val TAB_INDEX_AOD = 1
+        private const val TAB_INDEX_LIBRARY = 2
         private const val TAB_INDEX_PROFILE = 3
     }
 
@@ -228,8 +226,8 @@ class MainActivity : ComponentActivity() {
                                 // v2.1: Wallpapers tab removed entirely.
                                 val items = listOf(
                                     Triple("Home", Icons.Filled.Home, TAB_INDEX_HOME),
-                                    Triple("My Widgets", Icons.Filled.Widgets, TAB_INDEX_MY_WIDGETS),
-                                    Triple("Favorites", Icons.Filled.Favorite, TAB_INDEX_FAVORITES),
+                                    Triple("AOD", Icons.Filled.NightsStay, TAB_INDEX_AOD),
+                                    Triple("Library", Icons.Filled.Widgets, TAB_INDEX_LIBRARY),
                                     Triple("Profile", Icons.Filled.AccountCircle, TAB_INDEX_PROFILE),
                                 )
                                 items.forEach { (label, icon, index) ->
@@ -237,8 +235,14 @@ class MainActivity : ComponentActivity() {
                                         selected = selectedTab == index,
                                         onClick = { selectedTab = index },
                                         icon = { Icon(icon, contentDescription = label) },
-                                        label = null,
-                                        alwaysShowLabel = false,
+                                        label = {
+                                            Text(
+                                                label,
+                                                maxLines = 1,
+                                                fontWeight = if (selectedTab == index) FontWeight.SemiBold else FontWeight.Normal,
+                                            )
+                                        },
+                                        alwaysShowLabel = true,
                                     )
                                 }
                             }
@@ -324,14 +328,16 @@ class MainActivity : ComponentActivity() {
                                         },
                                     )
                                 }
-                                TAB_INDEX_MY_WIDGETS -> MyWidgetsScreen(
-                                    themeBg = themeBg,
-                                    onWidgetClick = { detailWidget = it },
+                                TAB_INDEX_AOD -> AodSetupScreen(
+                                    preselectId = null,
+                                    onBack = { selectedTab = TAB_INDEX_HOME },
+                                    showBackButton = false,
                                     modifier = modifier,
                                 )
-                                TAB_INDEX_FAVORITES -> FavoritesScreen(
+                                TAB_INDEX_LIBRARY -> MyWidgetsScreen(
                                     themeBg = themeBg,
                                     onWidgetClick = { detailWidget = it },
+                                    onOpenAodTab = { selectedTab = TAB_INDEX_AOD },
                                     modifier = modifier,
                                 )
                                 TAB_INDEX_PROFILE -> ProfileScreen(

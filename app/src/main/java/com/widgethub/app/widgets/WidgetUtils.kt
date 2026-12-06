@@ -379,6 +379,18 @@ object WidgetUtils {
         safeRefreshPlaced(context, DigitalGold3DWidget::class.java, "DigitalGold3DWidget") { DigitalGold3DWidget.refresh(context) }
         safeRefreshPlaced(context, DigitalOutlineNeon3DWidget::class.java, "DigitalOutlineNeon3DWidget") { DigitalOutlineNeon3DWidget.refresh(context) }
         safeRefreshPlaced(context, DigitalWood3DWidget::class.java, "DigitalWood3DWidget") { DigitalWood3DWidget.refresh(context) }
+        safeRefreshPlaced(context, DigitalCondensedOutlineWidget::class.java, "DigitalCondensedOutlineWidget") { DigitalCondensedOutlineWidget.refresh(context) }
+        safeRefreshPlaced(context, DigitalDotAccentWidget::class.java, "DigitalDotAccentWidget") { DigitalDotAccentWidget.refresh(context) }
+        safeRefreshPlaced(context, DigitalStencilBoldWidget::class.java, "DigitalStencilBoldWidget") { DigitalStencilBoldWidget.refresh(context) }
+        safeRefreshPlaced(context, DigitalStripedRetroWidget::class.java, "DigitalStripedRetroWidget") { DigitalStripedRetroWidget.refresh(context) }
+        safeRefreshPlaced(context, DigitalDotMatrixWidget::class.java, "DigitalDotMatrixWidget") { DigitalDotMatrixWidget.refresh(context) }
+        safeRefreshPlaced(context, QrUpiWidget::class.java, "QrUpiWidget") { QrUpiWidget.refresh(context) }
+        safeRefreshPlaced(context, QrCustomWidget::class.java, "QrCustomWidget") { QrCustomWidget.refresh(context) }
+        safeRefreshPlaced(context, TapCounterWidget::class.java, "TapCounterWidget") { TapCounterWidget.refresh(context) }
+        safeRefreshPlaced(context, CapsuleMusicWidget::class.java, "CapsuleMusicWidget") { CapsuleMusicWidget.refresh(context) }
+        safeRefreshPlaced(context, SquareArtMusicWidget::class.java, "SquareArtMusicWidget") { SquareArtMusicWidget.refresh(context) }
+        safeRefreshPlaced(context, GlassBarMusicWidget::class.java, "GlassBarMusicWidget") { GlassBarMusicWidget.refresh(context) }
+        safeRefreshPlaced(context, DigitalWood3DWidget::class.java, "DigitalWood3DWidget") { DigitalWood3DWidget.refresh(context) }
         safeRefreshPlaced(context, AnalogRoman3DWidget::class.java, "AnalogRoman3DWidget") { AnalogRoman3DWidget.refresh(context) }
         safeRefreshPlaced(context, AnalogSunset3DWidget::class.java, "AnalogSunset3DWidget") { AnalogSunset3DWidget.refresh(context) }
         safeRefreshPlaced(context, RamMemoryWidget::class.java, "RamMemoryWidget") { RamMemoryWidget.refresh(context) }
@@ -3884,6 +3896,11 @@ fun drawPixelOutlineDigital(
                 "digital_gold_3d" -> drawGold3DDigital(512, style, is24)
                 "digital_outline_neon_3d" -> drawOutlineNeon3DDigital(512, style, is24)
                 "digital_wood_3d" -> drawWood3DDigital(512, style, is24)
+                "digital_condensed_outline" -> drawCondensedOutlineDigital(512, style, is24)
+                "digital_dot_accent" -> drawDotAccentDigital(512, style, is24)
+                "digital_stencil_bold" -> drawStencilBoldDigital(512, style, is24)
+                "digital_striped_retro" -> drawStripedRetroDigital(512, style, is24)
+                "digital_dot_matrix" -> drawDotMatrixDigital(1024, 512, style, is24)
                 // AOD faces — same calls as AodModeActivity used to make.
                 "aod_digital_clock" -> drawAodDigital(1024, 512, is24)
                 "aod_analog_clock" -> drawAodAnalog(512)
@@ -4496,6 +4513,173 @@ fun drawPixelOutlineDigital(
             return null
         }
         return loadGalleryPhotoUri(context, uri, sizePx)
+    }
+
+    /** Typographic 1: Tall condensed outline digits (e.g. "0839"). */
+    fun drawCondensedOutlineDigital(sizePx: Int, style: String = WidgetHubPrefs.STYLE_3D, is24: Boolean = true): Bitmap {
+        val bitmap = aodCanvas(sizePx, sizePx)
+        val canvas = Canvas(bitmap)
+        val now = Calendar.getInstance()
+        val time = hourText(now.get(Calendar.HOUR_OF_DAY), is24) + "%02d".format(now.get(Calendar.MINUTE))
+        val scale = if (style == WidgetHubPrefs.STYLE_MINIMAL) 0.84f else 1f
+        val textSize = sizePx * 0.62f * scale
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            this.textSize = textSize
+            typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+            textScaleX = 0.52f
+            this.style = Paint.Style.STROKE
+            strokeWidth = sizePx * (if (style == WidgetHubPrefs.STYLE_MINIMAL) 0.014f else 0.022f)
+            strokeJoin = Paint.Join.ROUND
+            if (style == WidgetHubPrefs.STYLE_3D) {
+                setShadowLayer(sizePx * 0.03f, sizePx * 0.015f, sizePx * 0.02f, Color.argb(170, 0, 0, 0))
+            }
+        }
+        val fm = paint.fontMetrics
+        val cy = sizePx * 0.5f - (fm.ascent + fm.descent) * 0.5f
+        canvas.drawText(time, sizePx * 0.5f, cy, paint)
+        return bitmap
+    }
+
+    /** Typographic 2: Chunky bold digits with orange accent dots. */
+    fun drawDotAccentDigital(sizePx: Int, style: String = WidgetHubPrefs.STYLE_3D, is24: Boolean = true): Bitmap {
+        val bitmap = aodCanvas(sizePx, sizePx)
+        val canvas = Canvas(bitmap)
+        val now = Calendar.getInstance()
+        val time = hourText(now.get(Calendar.HOUR_OF_DAY), is24) + "%02d".format(now.get(Calendar.MINUTE))
+        val scale = if (style == WidgetHubPrefs.STYLE_MINIMAL) 0.84f else 1f
+        val textSize = sizePx * 0.42f * scale
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            this.textSize = textSize
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+            letterSpacing = 0.02f
+            if (style == WidgetHubPrefs.STYLE_3D) {
+                setShadowLayer(sizePx * 0.03f, sizePx * 0.015f, sizePx * 0.02f, Color.argb(170, 0, 0, 0))
+            }
+        }
+        val fm = textPaint.fontMetrics
+        val cy = sizePx * 0.5f - (fm.ascent + fm.descent) * 0.5f
+        canvas.drawText(time, sizePx * 0.5f, cy, textPaint)
+        val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#F97316")
+        }
+        val totalW = textPaint.measureText(time)
+        val startX = sizePx * 0.5f - totalW * 0.5f
+        val r = sizePx * 0.042f * scale
+        val dotOffsets = listOf(0.14f to 0.54f, 0.40f to 0.38f, 0.62f to 0.62f, 0.86f to 0.36f)
+        dotOffsets.forEach { (fx, fy) ->
+            canvas.drawCircle(startX + totalW * fx, sizePx * fy, r, dotPaint)
+        }
+        return bitmap
+    }
+
+    /** Typographic 3: Bold stencil-cut digits with crisp horizontal breaks. */
+    fun drawStencilBoldDigital(sizePx: Int, style: String = WidgetHubPrefs.STYLE_3D, is24: Boolean = true): Bitmap {
+        val bitmap = aodCanvas(sizePx, sizePx)
+        val canvas = Canvas(bitmap)
+        val now = Calendar.getInstance()
+        val time = hourText(now.get(Calendar.HOUR_OF_DAY), is24) + "%02d".format(now.get(Calendar.MINUTE))
+        val scale = if (style == WidgetHubPrefs.STYLE_MINIMAL) 0.85f else 1f
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = sizePx * 0.44f * scale
+            typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+            textScaleX = 0.85f
+            if (style == WidgetHubPrefs.STYLE_3D) {
+                setShadowLayer(sizePx * 0.025f, sizePx * 0.015f, sizePx * 0.02f, Color.argb(160, 0, 0, 0))
+            }
+        }
+        val fm = paint.fontMetrics
+        val cy = sizePx * 0.5f - (fm.ascent + fm.descent) * 0.5f
+        canvas.drawText(time, sizePx * 0.5f, cy, paint)
+        val clearPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
+        }
+        val gapH = sizePx * 0.024f
+        canvas.drawRect(0f, sizePx * 0.50f - gapH * 0.5f, sizePx.toFloat(), sizePx * 0.50f + gapH * 0.5f, clearPaint)
+        canvas.drawRect(sizePx * 0.492f, 0f, sizePx * 0.508f, sizePx.toFloat(), clearPaint)
+        return bitmap
+    }
+
+    /** Typographic 4: Striped retro italic digits with scanline cutouts. */
+    fun drawStripedRetroDigital(sizePx: Int, style: String = WidgetHubPrefs.STYLE_3D, is24: Boolean = true): Bitmap {
+        val bitmap = aodCanvas(sizePx, sizePx)
+        val canvas = Canvas(bitmap)
+        val now = Calendar.getInstance()
+        val time = hourText(now.get(Calendar.HOUR_OF_DAY), is24) + "%02d".format(now.get(Calendar.MINUTE))
+        val scale = if (style == WidgetHubPrefs.STYLE_MINIMAL) 0.85f else 1f
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = sizePx * 0.42f * scale
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD_ITALIC)
+            textAlign = Paint.Align.CENTER
+            if (style == WidgetHubPrefs.STYLE_3D) {
+                setShadowLayer(sizePx * 0.025f, sizePx * 0.015f, sizePx * 0.02f, Color.argb(160, 0, 0, 0))
+            }
+        }
+        val fm = paint.fontMetrics
+        val cy = sizePx * 0.5f - (fm.ascent + fm.descent) * 0.5f
+        canvas.drawText(time, sizePx * 0.5f, cy, paint)
+        val clearPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
+        }
+        val step = sizePx * 0.042f
+        var y = sizePx * 0.30f
+        while (y < sizePx * 0.72f) {
+            canvas.drawRect(0f, y, sizePx.toFloat(), y + step * 0.36f, clearPaint)
+            y += step
+        }
+        return bitmap
+    }
+
+    /** Typographic 5: 5x7 LED dot-matrix HH:MM grid (4x2 wide). */
+    fun drawDotMatrixDigital(widthPx: Int, heightPx: Int, style: String = WidgetHubPrefs.STYLE_3D, is24: Boolean = true): Bitmap {
+        val bitmap = aodCanvas(widthPx, heightPx)
+        val canvas = Canvas(bitmap)
+        val now = Calendar.getInstance()
+        val str = hourText(now.get(Calendar.HOUR_OF_DAY), is24) + ":" + "%02d".format(now.get(Calendar.MINUTE))
+        val glyphs = mapOf(
+            '0' to intArrayOf(0b01110, 0b10001, 0b10011, 0b10101, 0b11001, 0b10001, 0b01110),
+            '1' to intArrayOf(0b00100, 0b01100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110),
+            '2' to intArrayOf(0b01110, 0b10001, 0b00001, 0b00110, 0b01000, 0b10000, 0b11111),
+            '3' to intArrayOf(0b11110, 0b00001, 0b00001, 0b01110, 0b00001, 0b00001, 0b11110),
+            '4' to intArrayOf(0b00010, 0b00110, 0b01010, 0b10010, 0b11111, 0b00010, 0b00010),
+            '5' to intArrayOf(0b11111, 0b10000, 0b11110, 0b00001, 0b00001, 0b10001, 0b01110),
+            '6' to intArrayOf(0b00110, 0b01000, 0b10000, 0b11110, 0b10001, 0b10001, 0b01110),
+            '7' to intArrayOf(0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b01000, 0b01000),
+            '8' to intArrayOf(0b01110, 0b10001, 0b10001, 0b01110, 0b10001, 0b10001, 0b01110),
+            '9' to intArrayOf(0b01110, 0b10001, 0b10001, 0b01111, 0b00001, 0b00010, 0b01100),
+            ':' to intArrayOf(0b00000, 0b00100, 0b00100, 0b00000, 0b00100, 0b00100, 0b00000),
+        )
+        var totalCols = -1
+        for (ch in str) totalCols += if (ch == ':') 4 else 6
+        val cell = minOf((widthPx * 0.84f) / totalCols, (heightPx * 0.68f) / 7f)
+        val radius = cell * (if (style == WidgetHubPrefs.STYLE_MINIMAL) 0.30f else 0.38f)
+        val startX = (widthPx - totalCols * cell) * 0.5f + cell * 0.5f
+        val startY = (heightPx - 7 * cell) * 0.5f + cell * 0.5f
+        val litPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+        val dimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(42, 255, 255, 255) }
+        var colCursor = 0
+        str.forEach { ch ->
+            val rows = glyphs[ch] ?: return@forEach
+            val cols = if (ch == ':') 3 else 5
+            for (r in 0 until 7) {
+                val mask = rows[r]
+                for (c in 0 until cols) {
+                    val bitIdx = (if (ch == ':') 3 else 4) - c
+                    val lit = ((mask shr bitIdx) and 1) == 1
+                    val cx = startX + (colCursor + c) * cell
+                    val cy = startY + r * cell
+                    canvas.drawCircle(cx, cy, radius, if (lit) litPaint else dimPaint)
+                }
+            }
+            colCursor += cols + 1
+        }
+        return bitmap
     }
 
     /** Scaled text size for widget TextViews (base sp × user scale). */

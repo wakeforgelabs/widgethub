@@ -11,6 +11,10 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,7 +58,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -86,31 +92,52 @@ import com.widgethub.app.WidgetHubPrefs
  *  app finishes starting; no heavy work happens behind it. */
 @Composable
 fun SplashScreen(modifier: Modifier = Modifier) {
+    val scale = remember { Animatable(0.82f) }
+    val alpha = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        scale.animateTo(1f, animationSpec = tween(450, easing = FastOutSlowInEasing))
+    }
+    LaunchedEffect(Unit) {
+        alpha.animateTo(1f, animationSpec = tween(420))
+    }
     Box(
         modifier = modifier
             .fillMaxSize()
+            .background(
+                Brush.radialGradient(
+                    listOf(Color(0xFF2B1205), Color(0xFF09090B)),
+                ),
+            )
             .padding(32.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.graphicsLayer {
+                scaleX = scale.value
+                scaleY = scale.value
+                this.alpha = alpha.value
+            },
+        ) {
             WidgetHubLogo(modifier = Modifier.size(96.dp))
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(22.dp))
             Text(
-                "WidgetHub",
+                "AuraWidgets",
                 style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.ExtraBold,
+                color = Color.White,
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                "Smart Widgets, Better You",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                "Transparent Widgets & AOD",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.7f),
             )
             Spacer(Modifier.height(28.dp))
             CircularProgressIndicator(
                 color = WidgetHubPurple,
-                modifier = Modifier.size(28.dp),
-                strokeWidth = 3.dp,
+                modifier = Modifier.size(26.dp),
+                strokeWidth = 2.5.dp,
             )
         }
     }
@@ -146,33 +173,19 @@ fun onboardPhotoPermission(): String =
         Manifest.permission.READ_EXTERNAL_STORAGE
     }
 
-/** The cards, in the order they are shown. Only permissions the code
- *  really uses — verified against WidgetCatalog + the widgets:
- *  notification access (music control), battery exemption (clock tick),
- *  exact alarms (per-minute tick + timers), display over other apps
- *  (v2.1: the AOD service needs it to open the AOD screen when the
- *  screen turns off), photos (Photo Frame), calendar (Today's
- *  Schedule), Bluetooth (Bluetooth toggle), activity recognition
- *  (Steps). Deliberately NOT here: contacts (only Quick Dial needs
- *  it), location (optional — default city needs none), camera (only
- *  Torch), write settings (only Brightness), usage access (only Screen
- *  Time), POST_NOTIFICATIONS (step-service notices only). Those are
- *  all asked by the permission-first Add flow when the widget that
- *  needs them is added, or from Profile > Permissions. */
+/** Core startup permissions only:
+ *  1. Battery / Background running (keeps live clocks & widgets updating)
+ *  2. Exact alarms (per-minute clock ticks & timers)
+ *  3. Display over other apps (AOD lock-screen display)
+ *  4. Notifications (optional music control)
+ *  Widget-specific permissions (Photo Frame, Wi-Fi/Bluetooth, Screen Time,
+ *  Calendar, Steps, Location, Torch) are asked only when adding that widget. */
 fun onboardPermissions(context: Context): List<OnboardPermission> = listOf(
-    OnboardPermission(
-        key = "notifications",
-        icon = Icons.Filled.Notifications,
-        title = "Notifications",
-        line = "Music widgets control Spotify and YT Music.",
-        settingsAction = Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS,
-        isGranted = { MediaControlService.isListenerEnabled(it) },
-    ),
     OnboardPermission(
         key = "battery",
         icon = Icons.Filled.BatteryChargingFull,
         title = "Background running",
-        line = "Keeps clocks ticking when the phone is idle.",
+        line = "Keeps live clocks and battery widgets updating.",
         settingsAction = Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
         isGranted = { ctx ->
             try {
@@ -187,7 +200,7 @@ fun onboardPermissions(context: Context): List<OnboardPermission> = listOf(
         key = "exact_alarm",
         icon = Icons.Filled.Schedule,
         title = "Exact alarms",
-        line = "Clocks tick every minute, timers ring on time.",
+        line = "Clocks tick every minute and timers stay on time.",
         settingsAction = Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
         isGranted = { ctx ->
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) true
@@ -205,43 +218,17 @@ fun onboardPermissions(context: Context): List<OnboardPermission> = listOf(
         key = "aod_overlay",
         icon = Icons.Filled.Visibility,
         title = "Display over other apps",
-        line = "Lets WidgetHub show your AOD clock when the screen turns off.",
+        line = "Shows your AOD clock when the screen turns off.",
         settingsAction = Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
         isGranted = { AodService.isOverlayGranted(it) },
     ),
     OnboardPermission(
-        key = "photos",
-        icon = Icons.Filled.Image,
-        title = "Photos",
-        line = "Photo Frame shows your own pictures.",
-        runtimePermission = onboardPhotoPermission(),
-        isGranted = { runtimeGranted(it, onboardPhotoPermission()) },
-    ),
-    OnboardPermission(
-        key = "calendar",
-        icon = Icons.Filled.CalendarMonth,
-        title = "Calendar",
-        line = "Today's Schedule shows your events.",
-        runtimePermission = Manifest.permission.READ_CALENDAR,
-        isGranted = { runtimeGranted(it, Manifest.permission.READ_CALENDAR) },
-    ),
-    OnboardPermission(
-        key = "bluetooth",
-        icon = Icons.Filled.Bluetooth,
-        title = "Bluetooth",
-        line = "Bluetooth toggle needs this to switch.",
-        minSdk = Build.VERSION_CODES.S,
-        runtimePermission = Manifest.permission.BLUETOOTH_CONNECT,
-        isGranted = { runtimeGranted(it, Manifest.permission.BLUETOOTH_CONNECT) },
-    ),
-    OnboardPermission(
-        key = "steps",
-        icon = Icons.Filled.DirectionsWalk,
-        title = "Step counting",
-        line = "Steps widgets count your daily steps.",
-        minSdk = Build.VERSION_CODES.Q,
-        runtimePermission = Manifest.permission.ACTIVITY_RECOGNITION,
-        isGranted = { runtimeGranted(it, Manifest.permission.ACTIVITY_RECOGNITION) },
+        key = "notifications",
+        icon = Icons.Filled.Notifications,
+        title = "Music & media access",
+        line = "Lets music widgets control Spotify and YT Music.",
+        settingsAction = Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS,
+        isGranted = { MediaControlService.isListenerEnabled(it) },
     ),
 )
 

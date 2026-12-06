@@ -8,6 +8,7 @@ import com.widgethub.app.widgets.BannerMusicWidget
 import com.widgethub.app.widgets.BluetoothToggleWidget
 import com.widgethub.app.widgets.BrightnessWidget
 import com.widgethub.app.widgets.CalculatorWidget
+import com.widgethub.app.widgets.CapsuleMusicWidget
 import com.widgethub.app.widgets.ChecklistWidget
 import com.widgethub.app.widgets.DailyQuoteWidget
 import com.widgethub.app.widgets.AnalogDateWidget
@@ -39,15 +40,21 @@ import com.widgethub.app.widgets.CountdownWidget
 import com.widgethub.app.widgets.DataUsageWidget
 import com.widgethub.app.widgets.DateDayWidget
 import com.widgethub.app.widgets.Digital3DBlockWidget
+import com.widgethub.app.widgets.DigitalAurora3DWidget
 import com.widgethub.app.widgets.DigitalClay3DWidget
+import com.widgethub.app.widgets.DigitalCondensedOutlineWidget
+import com.widgethub.app.widgets.DigitalDotAccentWidget
+import com.widgethub.app.widgets.DigitalDotMatrixWidget
 import com.widgethub.app.widgets.DigitalGlass3DWidget
+import com.widgethub.app.widgets.DigitalGold3DWidget
 import com.widgethub.app.widgets.DigitalMetal3DWidget
 import com.widgethub.app.widgets.DigitalMinimal3DWidget
-import com.widgethub.app.widgets.DigitalAurora3DWidget
-import com.widgethub.app.widgets.DigitalGold3DWidget
-import com.widgethub.app.widgets.DigitalOutlineNeon3DWidget
-import com.widgethub.app.widgets.DigitalWood3DWidget
 import com.widgethub.app.widgets.DigitalNeon3DWidget
+import com.widgethub.app.widgets.DigitalOutlineNeon3DWidget
+import com.widgethub.app.widgets.DigitalStencilBoldWidget
+import com.widgethub.app.widgets.DigitalStripedRetroWidget
+import com.widgethub.app.widgets.DigitalWood3DWidget
+import com.widgethub.app.widgets.GlassBarMusicWidget
 import com.widgethub.app.widgets.HabitStreakWidget
 import com.widgethub.app.widgets.LineClockWidget
 import com.widgethub.app.widgets.MinimalMusicWidget
@@ -81,6 +88,8 @@ import com.widgethub.app.widgets.PixelSignatureWhiteWidget
 import com.widgethub.app.widgets.PixelSignatureWidget
 import com.widgethub.app.widgets.PlayfulDateWidget
 import com.widgethub.app.widgets.PlayfulAnalogWidget
+import com.widgethub.app.widgets.QrCustomWidget
+import com.widgethub.app.widgets.QrUpiWidget
 import com.widgethub.app.widgets.QuickDialWidget
 import com.widgethub.app.widgets.RetroPixelClockWidget
 import com.widgethub.app.widgets.SageStackedClockWidget
@@ -92,10 +101,12 @@ import com.widgethub.app.widgets.ShortcutsWidget
 import com.widgethub.app.widgets.SketchChecklistWidget
 import com.widgethub.app.widgets.SoundModeWidget
 import com.widgethub.app.widgets.SpotifyMusicWidget
+import com.widgethub.app.widgets.SquareArtMusicWidget
 import com.widgethub.app.widgets.StorageWidget
 import com.widgethub.app.widgets.SunriseSunsetWidget
 import com.widgethub.app.widgets.StopwatchWidget
 import com.widgethub.app.widgets.StepsWidget
+import com.widgethub.app.widgets.TapCounterWidget
 import com.widgethub.app.widgets.QuickNoteWidget
 import com.widgethub.app.widgets.RamMemoryWidget
 import com.widgethub.app.widgets.TimerWidget
@@ -254,12 +265,13 @@ object WidgetCatalog {
      *  binary clock (hours are 0-23 by convention) and the word clock
      *  (words are inherently 12-hour) are not in this set. */
     val DIGITAL_CLOCK_IDS: Set<String> = setOf(
-        "pixel_signature", "pixel_sig_blue", "pixel_sig_pink",
-        "pixel_sig_white", "pixel_sig_mint", "retro_pixel", "pixel_outline",
+        "pixel_signature", "pixel_sig_blue", "retro_pixel", "pixel_outline",
         "digital_3d_block", "digital_neon_3d", "digital_glass_3d",
         "digital_metal_3d", "digital_clay_3d", "digital_minimal_3d",
         "digital_aurora_3d", "digital_gold_3d", "digital_outline_neon_3d",
         "digital_wood_3d",
+        "digital_condensed_outline", "digital_dot_accent",
+        "digital_stencil_bold", "digital_striped_retro", "digital_dot_matrix",
         "aod_digital_clock", "aod_date_clock", "aod_bold_condensed_date",
         "aod_playful_handdrawn", "aod_serif_stacked", "aod_sage_stacked",
         "aod_chunky_digital", "aod_outline_digital", "aod_edge_clock",
@@ -305,33 +317,6 @@ object WidgetCatalog {
             previewRes = R.drawable.preview_pixel_sig_blue,
             providerClass = PixelSignatureBlueWidget::class.java,
             rating = 4.8f,
-        ),
-        WidgetInfo(
-            id = "pixel_sig_pink",
-            name = "Pixel Signature · Crimson Pink",
-            description = "Huge bold stacked digits in soft pink — Pixel's signature clock, now yours. Transparent, no block.",
-            sizeLabel = "2 × 2",
-            category = Category.CLOCK,
-            previewRes = R.drawable.preview_pixel_sig_pink,
-            providerClass = PixelSignaturePinkWidget::class.java,
-        ),
-        WidgetInfo(
-            id = "pixel_sig_white",
-            name = "Pixel Signature · Midnight White",
-            description = "Huge bold stacked digits in white on dark night wallpapers. Transparent, no block.",
-            sizeLabel = "2 × 2",
-            category = Category.CLOCK,
-            previewRes = R.drawable.preview_pixel_sig_white,
-            providerClass = PixelSignatureWhiteWidget::class.java,
-        ),
-        WidgetInfo(
-            id = "pixel_sig_mint",
-            name = "Pixel Signature · Forest Mint",
-            description = "Huge bold stacked digits in mint green. Transparent, no block.",
-            sizeLabel = "2 × 2",
-            category = Category.CLOCK,
-            previewRes = R.drawable.preview_pixel_sig_mint,
-            providerClass = PixelSignatureMintWidget::class.java,
         ),
         WidgetInfo(
             id = "retro_pixel",
@@ -494,6 +479,54 @@ object WidgetCatalog {
             category = Category.CLOCK,
             previewRes = R.drawable.preview_digital_wood_3d,
             providerClass = DigitalWood3DWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "digital_condensed_outline",
+            name = "Condensed Outline",
+            description = "Ultra-tall narrow condensed digits drawn in a crisp outline.",
+            sizeLabel = "2 × 2",
+            category = Category.CLOCK,
+            previewRes = R.drawable.preview_digital_condensed_outline,
+            providerClass = DigitalCondensedOutlineWidget::class.java,
+            rating = 4.8f,
+        ),
+        WidgetInfo(
+            id = "digital_dot_accent",
+            name = "Chunky Dot Accent",
+            description = "Heavy rounded digits accented with bright orange dots.",
+            sizeLabel = "2 × 2",
+            category = Category.CLOCK,
+            previewRes = R.drawable.preview_digital_dot_accent,
+            providerClass = DigitalDotAccentWidget::class.java,
+            rating = 4.8f,
+        ),
+        WidgetInfo(
+            id = "digital_stencil_bold",
+            name = "Stencil Bold",
+            description = "Bold condensed digits with crisp geometric stencil cuts.",
+            sizeLabel = "2 × 2",
+            category = Category.CLOCK,
+            previewRes = R.drawable.preview_digital_stencil_bold,
+            providerClass = DigitalStencilBoldWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "digital_striped_retro",
+            name = "Striped Retro",
+            description = "Bold italic display digits sliced with retro horizontal scanlines.",
+            sizeLabel = "2 × 2",
+            category = Category.CLOCK,
+            previewRes = R.drawable.preview_digital_striped_retro,
+            providerClass = DigitalStripedRetroWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "digital_dot_matrix",
+            name = "Dot Matrix",
+            description = "5×7 LED dot-matrix HH:MM grid with lit and dim dots.",
+            sizeLabel = "4 × 2",
+            category = Category.CLOCK,
+            previewRes = R.drawable.preview_digital_dot_matrix,
+            providerClass = DigitalDotMatrixWidget::class.java,
+            rating = 4.9f,
         ),
         WidgetInfo(
             id = "analog_roman_3d",
@@ -722,7 +755,71 @@ object WidgetCatalog {
             providerClass = VinylMusicWidget::class.java,
             permissions = MUSIC_CONTROL_PERMISSIONS,
         ),
+        WidgetInfo(
+            id = "music_capsule",
+            name = "Music · Dynamic Pill",
+            description = "Floating capsule player with circular album art, track info, and compact controls.",
+            sizeLabel = "4 × 1",
+            category = Category.MUSIC,
+            previewRes = R.drawable.preview_music_capsule,
+            providerClass = CapsuleMusicWidget::class.java,
+            permissions = MUSIC_CONTROL_PERMISSIONS,
+            rating = 4.9f,
+        ),
+        WidgetInfo(
+            id = "music_square_art",
+            name = "Music · Square Art",
+            description = "2×2 album-art square with translucent bottom controls for play/pause and next.",
+            sizeLabel = "2 × 2",
+            category = Category.MUSIC,
+            previewRes = R.drawable.preview_music_square_art,
+            providerClass = SquareArtMusicWidget::class.java,
+            permissions = MUSIC_CONTROL_PERMISSIONS,
+            rating = 4.8f,
+        ),
+        WidgetInfo(
+            id = "music_glass_bar",
+            name = "Music · Glass Bar",
+            description = "Clean horizontal bar with album art, track progress bar, and playback controls.",
+            sizeLabel = "4 × 1",
+            category = Category.MUSIC,
+            previewRes = R.drawable.preview_music_glass_bar,
+            providerClass = GlassBarMusicWidget::class.java,
+            permissions = MUSIC_CONTROL_PERMISSIONS,
+        ),
         // ------------------------------------------------------------- More (24)
+        WidgetInfo(
+            id = "qr_upi",
+            name = "GPay / UPI QR",
+            description = "Scannable UPI payment QR code right on your home screen — tap to set your UPI ID.",
+            sizeLabel = "2 × 2",
+            category = Category.MORE,
+            previewRes = R.drawable.preview_qr_upi,
+            providerClass = QrUpiWidget::class.java,
+            needsConfig = true,
+            rating = 4.9f,
+        ),
+        WidgetInfo(
+            id = "qr_custom",
+            name = "Quick QR Code",
+            description = "Generate a scannable QR code for any link, Wi-Fi password, or contact text.",
+            sizeLabel = "2 × 2",
+            category = Category.MORE,
+            previewRes = R.drawable.preview_qr_custom,
+            providerClass = QrCustomWidget::class.java,
+            needsConfig = true,
+            rating = 4.8f,
+        ),
+        WidgetInfo(
+            id = "tap_counter",
+            name = "Tap Counter",
+            description = "Simple +1 / Reset counter right on your home screen for daily tracking.",
+            sizeLabel = "2 × 1",
+            category = Category.MORE,
+            previewRes = R.drawable.preview_tap_counter,
+            providerClass = TapCounterWidget::class.java,
+            rating = 4.7f,
+        ),
         WidgetInfo(
             id = "search_bar",
             name = "Search Bar",

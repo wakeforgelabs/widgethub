@@ -1,7 +1,9 @@
 package com.widgethub.app.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,9 +30,10 @@ import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.NightsStay
+import androidx.compose.material.icons.filled.RadioButtonChecked
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
@@ -65,17 +68,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 import com.widgethub.app.Category
 import com.widgethub.app.WidgetCatalog
+import com.widgethub.app.WidgetHubPrefs
 import com.widgethub.app.WidgetInfo
 import kotlinx.coroutines.launch
 
 // Fixed LazyColumn position of the catalogue header (search is empty):
-// 0 top bar, 1 search, 2 hero, 3 categories header, 4-5 category rows,
-// 6 Nothing header, 7 Nothing row, 8 AOD header, 9 AOD row, 10 Popular
-// header, 11 Popular row, 12 Featured header, 13 Featured row,
-// 14 catalogue header. (Was 12 before the AOD section was added.)
-private const val CATALOGUE_INDEX = 14
+// 0 top bar, 1 search, 2 hero, 3 categories header, 4-6 category rows (3x3),
+// 7 Popular header, 8 Popular row, 9 Featured header, 10 Featured row,
+// 11 catalogue header. (AOD has its own dedicated tab.)
+private const val CATALOGUE_INDEX = 11
 
 /** The six new real-3D digital clocks (v1.3), in carousel order. */
 private val FEATURED_3D_IDS = listOf(
@@ -90,19 +94,19 @@ private data class CategoryTile(
     val icon: ImageVector,
 )
 
-/** The 9 category tiles, in the same order — v1.4: deep tinted
- *  versions of the old pastels, with brighter icon tints, so the
- *  tiles read on a dark background instead of glowing light. */
+/** 9 home-screen categories in a balanced 3×3 grid.
+ *  AOD has its own dedicated bottom tab, so Nothing takes its place
+ *  and every tile gets equal width and breathing room. */
 private val TILES = listOf(
-    CategoryTile(Category.CLOCK, Color(0xFF2A2140), Color(0xFFB79CFF), Icons.Filled.AccessTime),
-    CategoryTile(Category.WEATHER, Color(0xFF3A2E14), Color(0xFFFBBF24), Icons.Filled.WbSunny),
-    CategoryTile(Category.CALENDAR, Color(0xFF14291F), Color(0xFF34D399), Icons.Filled.CalendarMonth),
-    CategoryTile(Category.BATTERY, Color(0xFF33200F), Color(0xFFFB923C), Icons.Filled.BatteryFull),
-    CategoryTile(Category.HEALTH, Color(0xFF331A24), Color(0xFFF472B6), Icons.Filled.Favorite),
-    CategoryTile(Category.STEPS, Color(0xFF122B28), Color(0xFF2DD4BF), Icons.Filled.DirectionsWalk),
-    CategoryTile(Category.MUSIC, Color(0xFF241B3D), Color(0xFFA78BFA), Icons.Filled.MusicNote),
-    CategoryTile(Category.AOD, Color(0xFF1A1A1A), Color(0xFFFFFFFF), Icons.Filled.NightsStay),
-    CategoryTile(Category.MORE, Color(0xFF16233A), Color(0xFF60A5FA), Icons.Filled.MoreHoriz),
+    CategoryTile(Category.CLOCK, Color(0xFF231D38), Color(0xFFB79CFF), Icons.Filled.AccessTime),
+    CategoryTile(Category.WEATHER, Color(0xFF2D2516), Color(0xFFFBBF24), Icons.Filled.WbSunny),
+    CategoryTile(Category.CALENDAR, Color(0xFF152820), Color(0xFF34D399), Icons.Filled.CalendarMonth),
+    CategoryTile(Category.BATTERY, Color(0xFF2C1D13), Color(0xFFFB923C), Icons.Filled.BatteryFull),
+    CategoryTile(Category.HEALTH, Color(0xFF2D1924), Color(0xFFF472B6), Icons.Filled.Favorite),
+    CategoryTile(Category.STEPS, Color(0xFF132927), Color(0xFF2DD4BF), Icons.Filled.DirectionsWalk),
+    CategoryTile(Category.MUSIC, Color(0xFF221A36), Color(0xFFA78BFA), Icons.Filled.MusicNote),
+    CategoryTile(Category.NOTHING, Color(0xFF271B1E), Color(0xFFF87171), Icons.Filled.RadioButtonChecked),
+    CategoryTile(Category.MORE, Color(0xFF172338), Color(0xFF60A5FA), Icons.Filled.MoreHoriz),
 )
 
 /**
@@ -125,18 +129,18 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
 
-    val totalCount = WidgetCatalog.all.size
-    val categoryCount = Category.values().size
-    val popular = remember { WidgetCatalog.popular() }
-    val nothingWidgets = remember { WidgetCatalog.byCategory(Category.NOTHING) }
-    val aodWidgets = remember { WidgetCatalog.byCategory(Category.AOD) }
+    // Home tab shows all home-screen widgets (AOD lives in its own tab).
+    val catalogue: List<WidgetInfo> = remember {
+        WidgetCatalog.all.filter { it.category != Category.AOD }
+    }
+    val totalCount = catalogue.size
+    val categoryCount = TILES.size
+    val popular = remember {
+        WidgetCatalog.popular().filter { it.category != Category.AOD }
+    }
     val featured3d = remember {
         FEATURED_3D_IDS.mapNotNull { id -> WidgetCatalog.all.firstOrNull { it.id == id } }
     }
-
-    // v1.9: the catalogue is always the full list — categories open
-    // their own screen (onCategoryClick), never a filter here.
-    val catalogue: List<WidgetInfo> = remember { WidgetCatalog.all }
     val searchResults = remember(query) {
         if (query.isBlank()) emptyList()
         else {
@@ -251,76 +255,23 @@ fun HomeScreen(
             HeroCard(onExplore = ::scrollToCatalogue)
         }
 
-        // 3–5 — Categories. v1.9: tapping a tile opens its dedicated
-        // screen — the Home list never filters or scrolls for it.
+        // 3–6 — Categories: clean 3×3 grid.
         item {
             SectionHeader(
                 title = "Categories",
                 onSeeAll = { onCategoryClick(null) },
             )
         }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TILES.take(4).forEach { tile ->
-                    CategoryTileView(
-                        tile = tile,
-                        onClick = { onCategoryClick(tile.category) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-        }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TILES.drop(4).forEach { tile ->
-                    CategoryTileView(
-                        tile = tile,
-                        onClick = { onCategoryClick(tile.category) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-        }
-
-        // 6–7 — Nothing: its own section, never merged into More.
-        item {
-            SectionHeader(
-                title = "Nothing",
-                onSeeAll = { onCategoryClick(Category.NOTHING) },
-            )
-        }
-        item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(nothingWidgets, key = { it.id }) { widget ->
-                    WidgetGridCard(
-                        widget = widget,
-                        themeBg = themeBg,
-                        accent = accent,
-                        onClick = { onWidgetClick(widget) },
-                        modifier = Modifier.width(180.dp),
-                    )
-                }
-            }
-        }
-
-
-        // AOD: its own section, like Nothing — pure black faces.
-        item {
-            SectionHeader(
-                title = "AOD",
-                onSeeAll = { onCategoryClick(Category.AOD) },
-            )
-        }
-        item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(aodWidgets, key = { it.id }) { widget ->
-                    WidgetGridCard(
-                        widget = widget,
-                        themeBg = themeBg,
-                        accent = accent,
-                        onClick = { onWidgetClick(widget) },
-                        modifier = Modifier.width(180.dp),
-                    )
+        TILES.chunked(3).forEach { rowTiles ->
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    rowTiles.forEach { tile ->
+                        CategoryTileView(
+                            tile = tile,
+                            onClick = { onCategoryClick(tile.category) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
         }
@@ -410,7 +361,7 @@ fun WidgetHubLogo(modifier: Modifier = Modifier) {
             .clip(RoundedCornerShape(18.dp))
             .background(
                 Brush.linearGradient(
-                    listOf(Color(0xFF8B5CF6), Color(0xFF6D28D9)),
+                    listOf(Color(0xFFEA580C), Color(0xFF9A3412)),
                 ),
             ),
         contentAlignment = Alignment.Center,
@@ -431,113 +382,60 @@ fun WidgetHubLogo(modifier: Modifier = Modifier) {
 
 @Composable
 private fun HeroCard(onExplore: () -> Unit) {
-    // 3D: strong drop shadow + glossy top highlight + dark bottom bevel
-    // (RaisedCard) over the purple gradient — depth obvious, not subtle.
     RaisedCard(
-        shape = RoundedCornerShape(28.dp),
-        elevation = 18.dp,
+        shape = RoundedCornerShape(22.dp),
+        elevation = 10.dp,
         background = Brush.linearGradient(
-            listOf(Color(0xFF7C3AED), Color(0xFF5B21B6), Color(0xFF4C1D95)),
+            listOf(Color(0xFFEA580C), Color(0xFF18181B)),
         ),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onExplore() },
     ) {
-        Box(
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
+                .padding(horizontal = 18.dp, vertical = 16.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        buildAnnotatedString {
-                            append("Add Smart\n")
-                            withStyle(SpanStyle(color = WidgetHubPinkLight)) { append("Widgets") }
-                            append(" to Your\nHome Screen")
-                        },
-                        color = Color.White,
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        lineHeight = 30.sp,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "Quick • Beautiful • Useful",
-                        color = Color.White.copy(alpha = 0.85f),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(Color.White)
-                            .clickable { onExplore() }
-                            .padding(horizontal = 18.dp, vertical = 12.dp),
-                    ) {
-                        Text(
-                            "Explore Widgets",
-                            color = Color(0xFF1B1530),
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Icon(
-                            Icons.Filled.ArrowForward,
-                            contentDescription = null,
-                            tint = Color(0xFF1B1530),
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-                // Mini phone mockup: two layered cards (one tilted back,
-                // one tilted forward) so the hero reads as a 3D stack,
-                // not a flat picture — clock + weather on a dark card.
-                Box(modifier = Modifier.width(110.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .width(110.dp)
-                            .height(132.dp)
-                            .graphicsLayer { rotationZ = 8f; translationX = 14f; translationY = 10f }
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(Color(0xFF8B5CF6).copy(alpha = 0.55f)),
-                    ) { }
-                    Box(
-                        modifier = Modifier
-                            .width(110.dp)
-                            .graphicsLayer { rotationZ = -7f }
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(Color(0xFF1E1B2E))
-                            .padding(12.dp),
-                    ) {
-                        Column {
-                            Text(
-                                "9:41",
-                                color = Color.White,
-                                fontSize = 26.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                            )
-                            Text(
-                                "Mon, Dec 2",
-                                color = Color.White.copy(alpha = 0.8f),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    Icons.Filled.WbSunny,
-                                    contentDescription = null,
-                                    tint = Color(0xFFFBBF24),
-                                    modifier = Modifier.size(20.dp),
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    "24°C",
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
-                        }
-                    }
-                }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    buildAnnotatedString {
+                        append("Transparent ")
+                        withStyle(SpanStyle(color = WidgetHubPinkLight)) { append("Widgets") }
+                    },
+                    color = Color.White,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Clean & minimal on your wallpaper",
+                    color = Color.White.copy(alpha = 0.8f),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.White)
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+            ) {
+                Text(
+                    "Explore",
+                    color = Color(0xFF1B1530),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.width(4.dp))
+                Icon(
+                    Icons.Filled.ArrowForward,
+                    contentDescription = null,
+                    tint = Color(0xFF1B1530),
+                    modifier = Modifier.size(16.dp),
+                )
             }
         }
     }
@@ -574,28 +472,27 @@ private fun CategoryTileView(
     modifier: Modifier = Modifier,
 ) {
     val count = WidgetCatalog.byCategory(tile.category).size
-    // v1.9 premium tile: soft diagonal gradient (tile tint fading into
-    // near-black), the icon in a tinted circle, bold label, and the
-    // count as a small pill — no selection dot anymore (a tap opens
-    // the dedicated category screen instead of filtering here).
-    RaisedCard(
-        shape = RoundedCornerShape(20.dp),
-        elevation = 12.dp,
-        background = Brush.linearGradient(
-            listOf(tile.bg, lerp(tile.bg, Color.Black, 0.45f)),
-        ),
-        modifier = modifier.clickable { onClick() },
+    val shape = RoundedCornerShape(18.dp)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(tile.bg, MaterialTheme.colorScheme.surface),
+                ),
+            )
+            .border(BorderStroke(1.dp, tile.iconTint.copy(alpha = 0.22f)), shape)
+            .clickable { onClick() }
+            .padding(vertical = 14.dp, horizontal = 8.dp),
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 14.dp, horizontal = 4.dp),
+            modifier = Modifier.fillMaxWidth(),
         ) {
             Box(
                 modifier = Modifier
-                    .size(52.dp)
-                    .clip(CircleShape)
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(14.dp))
                     .background(tile.iconTint.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center,
             ) {
@@ -603,31 +500,24 @@ private fun CategoryTileView(
                     tile.icon,
                     contentDescription = tile.category.label,
                     tint = tile.iconTint,
-                    modifier = Modifier.size(28.dp),
+                    modifier = Modifier.size(22.dp),
                 )
             }
             Spacer(Modifier.height(10.dp))
             Text(
                 tile.category.label,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(6.dp))
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(Color.White.copy(alpha = 0.08f))
-                    .padding(horizontal = 8.dp, vertical = 3.dp),
-            ) {
-                Text(
-                    "$count widgets",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                    maxLines = 1,
-                )
-            }
+            Spacer(Modifier.height(2.dp))
+            Text(
+                "$count widgets",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                maxLines = 1,
+            )
         }
     }
 }
@@ -649,6 +539,10 @@ fun WidgetGridCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    var isFav by remember(widget.id) {
+        mutableStateOf(WidgetHubPrefs.isFavorite(context, widget.id))
+    }
     RaisedCard(
         shape = RoundedCornerShape(20.dp),
         elevation = 10.dp,
@@ -671,13 +565,33 @@ fun WidgetGridCard(
                 )
             }
             Spacer(Modifier.height(8.dp))
-            Text(
-                widget.name,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    widget.name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .clickable {
+                            isFav = !isFav
+                            WidgetHubPrefs.setFavorite(context, widget.id, isFav)
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        if (isFav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                        contentDescription = if (isFav) "Remove from favorites" else "Add to favorites",
+                        tint = if (isFav) Color(0xFFEC4899) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (widget.rating > 0f) {
                     Icon(

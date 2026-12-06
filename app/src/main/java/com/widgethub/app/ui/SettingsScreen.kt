@@ -6,10 +6,13 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.hardware.Sensor
 import android.hardware.SensorManager
+import android.location.Geocoder
+import android.location.LocationManager
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,12 +26,27 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BatteryChargingFull
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DirectionsWalk
+import androidx.compose.material.icons.filled.FlashlightOn
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Photo
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -40,10 +58,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
@@ -61,18 +81,8 @@ import com.widgethub.app.widgets.WidgetUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Locale
 
-/**
- * Settings screen (v1.2): accent picker + text-size slider (kept working
- * — they affect widget previews via prefs), bokeh theme picker (3
- * themes), weather city, steps goal, torch/photo permission cards, and
- * the notification-access card (status re-checked on resume).
- *
- * No music-source UI here any more: WidgetHub no longer plays music
- * itself (the old music-source key is deleted), so there is
- * nothing to choose. Music widgets only control what is already
- * playing in Spotify / YT Music.
- */
 @Composable
 fun SettingsScreen(
     modifier: Modifier = Modifier,
@@ -102,22 +112,15 @@ fun SettingsScreen(
             ).toFloat(),
         )
     }
-    val sensorManager =
-        context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
-    val hasStepSensor =
-        sensorManager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) != null
+    val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+    val hasStepSensor = sensorManager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) != null
 
-    // Step counting needs ACTIVITY_RECOGNITION on Android 10+ — without it
-    // the sensor delivers no events at all (steps stay at 0 forever).
-    val needsActivityPermission =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+    val needsActivityPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
     var hasActivityPermission by remember {
         mutableStateOf(
             !needsActivityPermission ||
-                ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.ACTIVITY_RECOGNITION,
-                ) == PackageManager.PERMISSION_GRANTED,
+                ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) ==
+                PackageManager.PERMISSION_GRANTED,
         )
     }
     val activityPermissionLauncher = rememberLauncherForActivityResult(
@@ -125,17 +128,39 @@ fun SettingsScreen(
     ) { granted ->
         hasActivityPermission = granted
         if (granted) {
-            // Restart the service so the sensor registers with the
-            // permission now granted (a service started before the grant
-            // may never receive events).
             StepCounterService.stop(context)
             StepCounterService.startIfAvailable(context)
             WidgetUtils.refreshAllAsync(context)
         }
     }
 
-    // Notification access (Spotify / YT Music control) — re-checked every
-    // time the user comes back from the system settings page.
+    var hasLocationPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+                PackageManager.PERMISSION_GRANTED,
+        )
+    }
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        hasLocationPermission = granted
+        if (granted) {
+            scope.launch {
+                val found = withContext(Dispatchers.IO) { resolveDeviceCity(context) }
+                if (found != null) {
+                    city = found.first
+                    prefs.edit {
+                        putString(WidgetHubPrefs.KEY_WEATHER_CITY, found.first)
+                        putFloat(WidgetHubPrefs.KEY_WEATHER_LAT, found.second)
+                        putFloat(WidgetHubPrefs.KEY_WEATHER_LON, found.third)
+                    }
+                    WidgetUpdateScheduler.refreshWeatherNow(context)
+                    weatherStatus = "Updated to ${found.first}"
+                }
+            }
+        }
+    }
+
     var listenerEnabled by remember {
         mutableStateOf(MediaControlService.isListenerEnabled(context))
     }
@@ -144,13 +169,15 @@ fun SettingsScreen(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 listenerEnabled = MediaControlService.isListenerEnabled(context)
+                hasLocationPermission = ContextCompat.checkSelfPermission(
+                    context, Manifest.permission.ACCESS_FINE_LOCATION,
+                ) == PackageManager.PERMISSION_GRANTED
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // Torch needs the camera permission; the photo frame needs photo access.
     val torchPermission = Manifest.permission.CAMERA
     var hasTorchPermission by remember {
         mutableStateOf(
@@ -164,6 +191,7 @@ fun SettingsScreen(
         hasTorchPermission = granted
         WidgetUtils.refreshAllAsync(context)
     }
+
     val photoPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         Manifest.permission.READ_MEDIA_IMAGES
     } else {
@@ -187,361 +215,393 @@ fun SettingsScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text(
             text = "Settings",
             style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.ExtraBold,
             modifier = Modifier.padding(top = 16.dp),
         )
 
-        RaisedCard(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text("Appearance", fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(12.dp))
-                Text("Accent colour", style = MaterialTheme.typography.bodySmall)
-                Row(
-                    modifier = Modifier.padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    WidgetHubPrefs.ACCENTS.forEach { argb ->
-                        val color = Color(argb)
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .background(color)
-                                .border(
-                                    width = if (color == accent) 3.dp else 0.dp,
-                                    color = Color.White,
-                                    shape = CircleShape,
-                                )
-                                .clickable { onAccentChange(color) },
-                        )
-                    }
-                    // "System" — Material You dynamic colour from the wallpaper
-                    // (Android 12+). Stored as accent 0; MainActivity resolves it.
+        // Appearance
+        SettingsSectionCard(title = "Appearance", icon = Icons.Filled.Palette) {
+            Text(
+                "Accent colour",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+            )
+            Row(
+                modifier = Modifier.padding(top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                WidgetHubPrefs.ACCENTS.forEach { argb ->
+                    val color = Color(argb)
                     Box(
                         modifier = Modifier
                             .size(32.dp)
                             .clip(CircleShape)
-                            .background(
-                                Brush.sweepGradient(
-                                    listOf(
-                                        Color(0xFF7C3AED),
-                                        Color(0xFFEC4899),
-                                        Color(0xFF3B82F6),
-                                        Color(0xFF10B981),
-                                        Color(0xFFF59E0B),
-                                        Color(0xFF7C3AED),
-                                    ),
-                                ),
-                            )
+                            .background(color)
                             .border(
-                                width = if (accent == Color.Transparent) 3.dp else 0.dp,
+                                width = if (color == accent) 3.dp else 0.dp,
                                 color = Color.White,
                                 shape = CircleShape,
                             )
-                            .clickable { onAccentChange(Color.Transparent) },
+                            .clickable { onAccentChange(color) },
                     )
                 }
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.sweepGradient(
+                                listOf(
+                                    Color(0xFF7C3AED),
+                                    Color(0xFFEC4899),
+                                    Color(0xFF3B82F6),
+                                    Color(0xFF10B981),
+                                    Color(0xFFF59E0B),
+                                    Color(0xFF7C3AED),
+                                ),
+                            ),
+                        )
+                        .border(
+                            width = if (accent == Color.Transparent) 3.dp else 0.dp,
+                            color = Color.White,
+                            shape = CircleShape,
+                        )
+                        .clickable { onAccentChange(Color.Transparent) },
+                )
+            }
+
+            Spacer(Modifier.height(16.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
                 Text(
-                    "System follows your wallpaper colours (Android 12+).",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                    modifier = Modifier.padding(top = 8.dp),
+                    "Widget text size",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                 )
-                Spacer(Modifier.height(16.dp))
-                Text("Widget text size", style = MaterialTheme.typography.bodySmall)
-                Slider(
-                    value = textScale,
-                    onValueChange = onTextScaleChange,
-                    valueRange = 0.85f..1.3f,
-                    steps = 8,
+                Text(
+                    "${(textScale * 100).toInt()}%",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
                 )
-                Spacer(Modifier.height(16.dp))
-                Text("Background theme", style = MaterialTheme.typography.bodySmall)
-                Spacer(Modifier.height(8.dp))
+            }
+            Slider(
+                value = textScale,
+                onValueChange = onTextScaleChange,
+                valueRange = 0.85f..1.3f,
+                steps = 8,
+            )
+
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Theme tint",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 WidgetHubPrefs.THEMES.forEach { (id, name, bgArgb) ->
+                    val selected = themeId == id
                     Row(
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
-                            .fillMaxWidth()
+                            .weight(1f)
                             .clip(RoundedCornerShape(12.dp))
                             .background(
-                                if (themeId == id) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                                else Color.Transparent,
+                                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                                else MaterialTheme.colorScheme.surfaceVariant,
+                            )
+                            .border(
+                                width = if (selected) 1.dp else 0.dp,
+                                color = if (selected) brightenForDark(MaterialTheme.colorScheme.primary) else Color.Transparent,
+                                shape = RoundedCornerShape(12.dp),
                             )
                             .clickable { onThemeChange(id) }
-                            .padding(10.dp),
+                            .padding(horizontal = 10.dp, vertical = 10.dp),
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(28.dp)
+                                .size(18.dp)
                                 .clip(CircleShape)
                                 .background(Color(bgArgb))
                                 .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
                         )
+                        Spacer(Modifier.width(6.dp))
                         Text(
                             name,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = if (themeId == id) FontWeight.SemiBold else FontWeight.Normal,
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(start = 12.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                         )
-                        if (themeId == id) {
-                            Text(
-                                "✓",
-                                color = brightenForDark(MaterialTheme.colorScheme.primary),
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
                     }
                 }
-                Text(
-                    "Tints the app background and widget previews — the " +
-                        "home-screen widgets themselves stay transparent.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                    modifier = Modifier.padding(top = 8.dp),
-                )
             }
         }
 
-        RaisedCard(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text("Weather location", fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(8.dp))
+        // Weather & Location
+        SettingsSectionCard(title = "Weather & Location", icon = Icons.Filled.LocationOn) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 OutlinedTextField(
                     value = city,
                     onValueChange = { city = it },
                     label = { Text("City") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.weight(1f),
                 )
-                Spacer(Modifier.height(8.dp))
-                Button(onClick = {
-                    weatherStatus = "Looking up $city…"
-                    scope.launch {
-                        val coords = withContext(Dispatchers.IO) {
-                            WeatherRepository.geocode(city.trim())
-                        }
-                        if (coords != null) {
-                            prefs.edit {
-                                putString(WidgetHubPrefs.KEY_WEATHER_CITY, city.trim())
-                                putFloat(WidgetHubPrefs.KEY_WEATHER_LAT, coords.first)
-                                putFloat(WidgetHubPrefs.KEY_WEATHER_LON, coords.second)
+                Spacer(Modifier.width(8.dp))
+                Button(
+                    onClick = {
+                        weatherStatus = "Updating…"
+                        scope.launch {
+                            val coords = withContext(Dispatchers.IO) {
+                                WeatherRepository.geocode(city.trim())
                             }
-                            WidgetUpdateScheduler.refreshWeatherNow(context)
-                            weatherStatus = "Saved — weather will update for $city."
-                        } else {
-                            weatherStatus =
-                                "Could not find “$city”. Check the spelling or your internet."
+                            if (coords != null) {
+                                prefs.edit {
+                                    putString(WidgetHubPrefs.KEY_WEATHER_CITY, city.trim())
+                                    putFloat(WidgetHubPrefs.KEY_WEATHER_LAT, coords.first)
+                                    putFloat(WidgetHubPrefs.KEY_WEATHER_LON, coords.second)
+                                }
+                                WidgetUpdateScheduler.refreshWeatherNow(context)
+                                weatherStatus = "Saved: ${city.trim()}"
+                            } else {
+                                weatherStatus = "City not found"
+                            }
                         }
-                    }
-                }) {
-                    Text("Save location")
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    Text("Save")
                 }
-                if (weatherStatus.isNotEmpty()) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(weatherStatus, style = MaterialTheme.typography.bodySmall)
-                }
-                Spacer(Modifier.height(4.dp))
+            }
+            if (weatherStatus.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
                 Text(
-                    "Weather comes from Open-Meteo (free, no account). " +
-                        "Without internet the widgets show labelled sample data.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                    weatherStatus,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = brightenForDark(MaterialTheme.colorScheme.primary),
                 )
             }
         }
 
-        RaisedCard(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text("Steps", fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    if (hasStepSensor) {
-                        "This phone has a step-counter sensor."
-                    } else {
-                        "This phone has no step-counter sensor — the Steps widget " +
-                            "will say so instead of showing a fake number."
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                if (hasStepSensor && !hasActivityPermission) {
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        "Android needs your permission to count steps — " +
-                            "without it the counter stays at 0.",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Button(onClick = {
-                        activityPermissionLauncher.launch(
-                            Manifest.permission.ACTIVITY_RECOGNITION,
-                        )
-                    }) {
-                        Text("Allow step counting")
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                Text("Daily goal: ${stepsGoal.toInt()} steps", style = MaterialTheme.typography.bodySmall)
+        // Widget Permissions
+        SettingsSectionCard(title = "Widget Permissions", icon = Icons.Filled.CheckCircle) {
+            PermissionToggleRow(
+                icon = Icons.Filled.LocationOn,
+                title = "Location",
+                subtitle = "Auto-detect city for weather & sunrise widgets",
+                granted = hasLocationPermission,
+                onAction = {
+                    locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                },
+            )
+            HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+            PermissionToggleRow(
+                icon = Icons.Filled.DirectionsWalk,
+                title = "Step counter",
+                subtitle = if (hasStepSensor) "Daily goal: ${stepsGoal.toInt()} steps" else "No hardware step sensor",
+                granted = !hasStepSensor || hasActivityPermission,
+                showAction = hasStepSensor && !hasActivityPermission,
+                onAction = {
+                    activityPermissionLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+                },
+            )
+            if (hasStepSensor) {
                 Slider(
                     value = stepsGoal,
                     onValueChange = {
                         stepsGoal = it
-                        prefs.edit {
-                            putInt(WidgetHubPrefs.KEY_STEPS_GOAL, it.toInt())
-                        }
+                        prefs.edit { putInt(WidgetHubPrefs.KEY_STEPS_GOAL, it.toInt()) }
                         WidgetUtils.refreshAllAsync(context)
                     },
                     valueRange = 1000f..20000f,
                     steps = 18,
                 )
             }
+            HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+            PermissionToggleRow(
+                icon = Icons.Filled.MusicNote,
+                title = "Music control",
+                subtitle = "Control Spotify & YT Music from widgets",
+                granted = listenerEnabled,
+                actionLabel = if (listenerEnabled) "Settings" else "Allow",
+                showAction = true,
+                onAction = {
+                    context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                },
+            )
+            HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+            PermissionToggleRow(
+                icon = Icons.Filled.FlashlightOn,
+                title = "Torch",
+                subtitle = "Camera permission for flashlight widget",
+                granted = hasTorchPermission,
+                onAction = { torchPermissionLauncher.launch(torchPermission) },
+            )
+            HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+            PermissionToggleRow(
+                icon = Icons.Filled.Photo,
+                title = "Photo frame",
+                subtitle = "Gallery access for photo widgets",
+                granted = hasPhotoPermission,
+                onAction = { photoPermissionLauncher.launch(photoPermission) },
+            )
+            HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+            PermissionToggleRow(
+                icon = Icons.Filled.BatteryChargingFull,
+                title = "Background updates",
+                subtitle = "Unrestricted battery keeps clocks & widgets live",
+                granted = false,
+                actionLabel = "Open",
+                showAction = true,
+                onAction = {
+                    context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                },
+            )
         }
 
+        // Actions & Info
         RaisedCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text("Control Spotify / YT Music from widgets", fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    if (listenerEnabled) {
-                        "Notification access is ON — widgets can control " +
-                            "whatever is playing in Spotify, YT Music or any " +
-                            "other player (play/pause, next, previous, stop, " +
-                            "track name and art)."
-                    } else {
-                        "Notification access is OFF — widgets can only show " +
-                            "what is playing once you start it in the music " +
-                            "app. Allow WidgetHub in the system settings to " +
-                            "control Spotify / YT Music."
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Spacer(Modifier.height(8.dp))
-                Button(onClick = {
-                    context.startActivity(
-                        Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
-                    )
-                    // Status re-checks on resume (see the observer above).
-                }) {
-                    Text(if (listenerEnabled) "Notification access settings" else "Allow notification access")
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "Honest limit: this only controls what is ALREADY playing " +
-                        "in the other app. It cannot browse Spotify's library " +
-                        "or start any song from the widget. If nothing is " +
-                        "playing, tapping a music widget opens your phone's " +
-                        "music app so you can start a song there.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                )
-            }
-        }
-
-        RaisedCard(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text("Torch & Photo frame", fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    if (hasTorchPermission) {
-                        "Torch: camera permission allowed — the Torch widget works."
-                    } else {
-                        "Torch: needs the camera permission (the flashlight is " +
-                            "part of the camera). Without it the Torch widget " +
-                            "opens this page instead."
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                if (!hasTorchPermission) {
-                    Spacer(Modifier.height(8.dp))
-                    Button(onClick = { torchPermissionLauncher.launch(torchPermission) }) {
-                        Text("Allow torch")
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    if (hasPhotoPermission) {
-                        "Photo frame: photo access allowed — your gallery photos " +
-                            "show on the home screen."
-                    } else {
-                        "Photo frame: needs photo access to show your gallery " +
-                            "photos. Without it the widget shows a message " +
-                            "instead of a photo."
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                if (!hasPhotoPermission) {
-                    Spacer(Modifier.height(8.dp))
-                    Button(onClick = { photoPermissionLauncher.launch(photoPermission) }) {
-                        Text("Allow photo access")
-                    }
-                }
-            }
-        }
-
-        RaisedCard(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text("Widgets not updating?", fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "On Android 15 some phones pause widgets when battery " +
-                        "optimisation kicks in — frozen widgets are the #1 " +
-                        "complaint about widget apps. If a clock or widget " +
-                        "ever looks stuck, open the battery settings below " +
-                        "and set WidgetHub to Unrestricted.",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Spacer(Modifier.height(8.dp))
-                Button(
-                    onClick = {
-                        context.startActivity(
-                            Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
-                        )
-                    },
-                ) {
-                    Text("Battery settings")
-                }
-            }
-        }
-
-        RaisedCard(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text("About", fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "WidgetHub 1.4.0 — 100 transparent home-screen widgets in " +
-                        "10 categories: Clocks (26), Weather (5), Calendar (4), " +
-                        "Battery (1), Health (3), Steps (1), Music (6), " +
-                        "More (24), Nothing (15), AOD (15).\n\n" +
-                        "• Clocks update every minute; weather every 30 minutes.\n" +
-                        "• 1-tap adding works on launchers that support pinning; " +
-                        "others need the manual long-press route.\n" +
-                        "• Music widgets only control what is already playing " +
-                        "in Spotify / YT Music. If nothing is playing, " +
-                        "tapping a music widget opens your phone's music app.\n" +
-                        "• Steps need a hardware step sensor. Wi-Fi and " +
-                        "Bluetooth open the real settings panel — Android " +
-                        "does not let an app switch them directly.\n" +
-                        "• Every widget that shows a number reads the real " +
-                        "number — nothing is faked.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
-                )
-                Spacer(Modifier.height(12.dp))
                 Button(
                     onClick = { WidgetUtils.refreshAllAsync(context) },
+                    colors = ButtonDefaults.buttonColors(containerColor = WidgetHubPurple),
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("Refresh all widgets now")
+                    Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Refresh all widgets", fontWeight = FontWeight.Bold)
                 }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "WidgetHub • Transparent Home-Screen Widgets & AOD",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                )
             }
         }
         Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun SettingsSectionCard(
+    title: String,
+    icon: ImageVector,
+    content: @Composable () -> Unit,
+) {
+    RaisedCard(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = brightenForDark(MaterialTheme.colorScheme.primary),
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            content()
+        }
+    }
+}
+
+@Composable
+private fun PermissionToggleRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    granted: Boolean,
+    actionLabel: String = "Allow",
+    showAction: Boolean = !granted,
+    onAction: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = if (granted) Color(0xFF34D399) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        if (showAction) {
+            OutlinedButton(
+                onClick = onAction,
+                shape = RoundedCornerShape(50),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            ) {
+                Text(actionLabel, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+            }
+        } else if (granted) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0xFF143326))
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+            ) {
+                Text(
+                    "Allowed",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFF34D399),
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+    }
+}
+
+private fun resolveDeviceCity(context: Context): Triple<String, Float, Float>? {
+    return try {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) !=
+            PackageManager.PERMISSION_GRANTED
+        ) return null
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val loc = lm.getProviders(true)
+            .mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
+            .maxByOrNull { it.time } ?: return null
+        @Suppress("DEPRECATION")
+        val addr = Geocoder(context, Locale.getDefault())
+            .getFromLocation(loc.latitude, loc.longitude, 1)
+            ?.firstOrNull()
+        val city = addr?.locality ?: addr?.subAdminArea ?: addr?.adminArea ?: return null
+        Triple(city, loc.latitude.toFloat(), loc.longitude.toFloat())
+    } catch (_: Exception) {
+        null
     }
 }

@@ -222,8 +222,10 @@ object WidgetHubPrefs {
     const val KEY_AOD_ENABLED = "aod_enabled"
     const val KEY_AOD_FACE_ID = "aod_face_id"
     const val KEY_AOD_TIMEOUT_MIN = "aod_timeout_min"
+    const val KEY_AOD_TIMEOUT_SEC = "aod_timeout_sec"
     const val DEFAULT_AOD_FACE_ID = "aod_sage_stacked"
     const val DEFAULT_AOD_TIMEOUT_MIN = 10
+    const val DEFAULT_AOD_TIMEOUT_SEC = 15
 
     fun isAodEnabled(context: Context): Boolean =
         prefs(context).getBoolean(KEY_AOD_ENABLED, false)
@@ -243,6 +245,12 @@ object WidgetHubPrefs {
 
     fun setAodTimeoutMin(context: Context, minutes: Int) =
         prefs(context).edit { putInt(KEY_AOD_TIMEOUT_MIN, minutes) }
+
+    fun aodTimeoutSec(context: Context): Int =
+        prefs(context).getInt(KEY_AOD_TIMEOUT_SEC, DEFAULT_AOD_TIMEOUT_SEC)
+
+    fun setAodTimeoutSec(context: Context, seconds: Int) =
+        prefs(context).edit { putInt(KEY_AOD_TIMEOUT_SEC, seconds) }
 
     // v2.1: Photo Frame — the photo the user CHOSE for one widget
     // instance (tap the widget, pick an image). Stored per appWidgetId

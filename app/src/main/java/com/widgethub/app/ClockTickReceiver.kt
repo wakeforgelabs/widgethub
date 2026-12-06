@@ -35,12 +35,17 @@ import com.widgethub.app.widgets.DateDayWidget
 import com.widgethub.app.widgets.Digital3DBlockWidget
 import com.widgethub.app.widgets.DigitalAurora3DWidget
 import com.widgethub.app.widgets.DigitalClay3DWidget
+import com.widgethub.app.widgets.DigitalCondensedOutlineWidget
+import com.widgethub.app.widgets.DigitalDotAccentWidget
+import com.widgethub.app.widgets.DigitalDotMatrixWidget
 import com.widgethub.app.widgets.DigitalGlass3DWidget
 import com.widgethub.app.widgets.DigitalGold3DWidget
 import com.widgethub.app.widgets.DigitalMetal3DWidget
 import com.widgethub.app.widgets.DigitalMinimal3DWidget
 import com.widgethub.app.widgets.DigitalNeon3DWidget
 import com.widgethub.app.widgets.DigitalOutlineNeon3DWidget
+import com.widgethub.app.widgets.DigitalStencilBoldWidget
+import com.widgethub.app.widgets.DigitalStripedRetroWidget
 import com.widgethub.app.widgets.DigitalWood3DWidget
 import com.widgethub.app.widgets.LineClockWidget
 import com.widgethub.app.widgets.MoonPhaseProWidget
@@ -175,6 +180,11 @@ class ClockTickReceiver : BroadcastReceiver() {
             WidgetUtils.safeRefreshPlaced(context, DigitalGold3DWidget::class.java, "DigitalGold3DWidget") { DigitalGold3DWidget.refresh(context) }
             WidgetUtils.safeRefreshPlaced(context, DigitalOutlineNeon3DWidget::class.java, "DigitalOutlineNeon3DWidget") { DigitalOutlineNeon3DWidget.refresh(context) }
             WidgetUtils.safeRefreshPlaced(context, DigitalWood3DWidget::class.java, "DigitalWood3DWidget") { DigitalWood3DWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, DigitalCondensedOutlineWidget::class.java, "DigitalCondensedOutlineWidget") { DigitalCondensedOutlineWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, DigitalDotAccentWidget::class.java, "DigitalDotAccentWidget") { DigitalDotAccentWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, DigitalStencilBoldWidget::class.java, "DigitalStencilBoldWidget") { DigitalStencilBoldWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, DigitalStripedRetroWidget::class.java, "DigitalStripedRetroWidget") { DigitalStripedRetroWidget.refresh(context) }
+            WidgetUtils.safeRefreshPlaced(context, DigitalDotMatrixWidget::class.java, "DigitalDotMatrixWidget") { DigitalDotMatrixWidget.refresh(context) }
             WidgetUtils.safeRefreshPlaced(context, AnalogRoman3DWidget::class.java, "AnalogRoman3DWidget") { AnalogRoman3DWidget.refresh(context) }
             WidgetUtils.safeRefreshPlaced(context, AnalogSunset3DWidget::class.java, "AnalogSunset3DWidget") { AnalogSunset3DWidget.refresh(context) }
             WidgetUtils.safeRefreshPlaced(context, RamMemoryWidget::class.java, "RamMemoryWidget") { RamMemoryWidget.refresh(context) }

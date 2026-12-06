@@ -261,10 +261,18 @@ fun DetailScreen(
     var sizeChoice by remember { mutableStateOf("M") }
 
     val isClock = widget.category == Category.CLOCK
-    val isBattery = widget.category == Category.BATTERY
+    val isDigitalClock = widget.id in WidgetCatalog.DIGITAL_CLOCK_IDS
+    val isScreenTime = widget.id == "screen_time"
+    val isTintableClock = (widget.category == Category.CLOCK ||
+        widget.category == Category.AOD) &&
+        widget.id != "aod_music" && widget.id != "date_day"
+    val supportsStyle = isClock ||
+        (widget.category == Category.AOD && widget.id != "aod_music") ||
+        widget.id in NOTES_STYLE_IDS
     val hasLocationOption = widget.permissions.any {
         it.optional && it.permission == Manifest.permission.ACCESS_FINE_LOCATION
     }
+    val hasCustomOptions = hasLocationOption || supportsStyle || isDigitalClock || isScreenTime || isTintableClock
     var city by remember(widget.id) {
         mutableStateOf(
             prefs.getString(WidgetHubPrefs.KEY_WEATHER_CITY, WidgetHubPrefs.DEFAULT_CITY)
@@ -366,6 +374,7 @@ fun DetailScreen(
                     ) {
                         DetailPreviewImage(
                             widget = widget,
+                            style = style,
                             tint = clockTint,
                             shadow = clockShadow,
                             timeFormat = timeFormat,
@@ -385,6 +394,7 @@ fun DetailScreen(
                 ) {
                     DetailPreviewImage(
                         widget = widget,
+                        style = style,
                         tint = clockTint,
                         shadow = clockShadow,
                         timeFormat = timeFormat,
@@ -405,6 +415,7 @@ fun DetailScreen(
                 ) {
                     DetailPreviewImage(
                         widget = widget,
+                        style = style,
                         tint = clockTint,
                         shadow = clockShadow,
                         timeFormat = timeFormat,
@@ -423,6 +434,7 @@ fun DetailScreen(
                 ) {
                     DetailPreviewImage(
                         widget = widget,
+                        style = style,
                         tint = clockTint,
                         shadow = clockShadow,
                         timeFormat = timeFormat,
@@ -463,12 +475,14 @@ fun DetailScreen(
                 }
             }
 
-            Text(
-                "Customization Options",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 8.dp),
-            )
+            if (hasCustomOptions) {
+                Text(
+                    "Customize",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
 
             // City — weather widgets only (the optional-location ones).
             if (hasLocationOption) {
@@ -548,73 +562,49 @@ fun DetailScreen(
                             Spacer(Modifier.height(8.dp))
                             Text(cityStatus, style = MaterialTheme.typography.bodySmall)
                         }
-                        Text(
-                            "Default city is New Delhi and needs no permission — " +
-                                "location is only used if you pick “Use my location”.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
                     }
                 }
             }
 
-            // Style — 3D / Simple / Minimal, saved per widget via
-            // WidgetHubPrefs.setWidgetStyle. The preview above changes
-            // immediately; Pixel Signature clocks redraw live too.
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    OptionRowHeader(
-                        icon = Icons.Filled.Palette,
-                        title = "Style",
-                        value = styleOptions.firstOrNull { it.first == style }?.second ?: "3D",
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        styleOptions.forEach { (id, name, desc) ->
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                StyleThumb(
-                                    widget = widget,
-                                    styleId = id,
-                                    themeBg = themeBg,
-                                    selected = style == id,
-                                    accent = accent,
-                                    onClick = { applyStyle(id) },
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    name,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                Text(
-                                    desc,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                                    textAlign = TextAlign.Center,
-                                )
+            // Style — 3D / Simple / Minimal (and Sketch for Notes).
+            if (supportsStyle) {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        OptionRowHeader(
+                            icon = Icons.Filled.Palette,
+                            title = "Style",
+                            value = styleOptions.firstOrNull { it.first == style }?.second ?: "3D",
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            styleOptions.forEach { (id, name, _) ->
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    StyleThumb(
+                                        widget = widget,
+                                        styleId = id,
+                                        themeBg = themeBg,
+                                        selected = style == id,
+                                        accent = accent,
+                                        onClick = { applyStyle(id) },
+                                    )
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        name,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (style == id) FontWeight.Bold else FontWeight.Medium,
+                                    )
+                                }
                             }
                         }
                     }
-                    Text(
-                        "All clocks draw in this style on the home screen too — " +
-                            "3D has real extruded depth you can see from the front, " +
-                            "Simple is flat with more space, Minimal is the " +
-                            "cleanest. Notes widgets also offer Sketch — hand-drawn " +
-                            "paper with doodle lines. Other widgets save the choice " +
-                            "and show it in the preview above.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
                 }
             }
 
@@ -636,48 +626,29 @@ fun DetailScreen(
                         )
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            TIME_FORMAT_OPTIONS.forEach { (id, name, desc) ->
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(50))
-                                            .background(
-                                                if (timeFormat == id) accent else MaterialTheme.colorScheme.surfaceVariant,
-                                            )
-                                            .clickable { applyTimeFormat(id) }
-                                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text(
-                                            name,
-                                            color = if (timeFormat == id) Color.White
-                                            else MaterialTheme.colorScheme.onSurface,
-                                            fontWeight = FontWeight.Bold,
-                                            textAlign = TextAlign.Center,
+                            TIME_FORMAT_OPTIONS.forEach { (id, name, _) ->
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(
+                                            if (timeFormat == id) accent else MaterialTheme.colorScheme.surfaceVariant,
                                         )
-                                    }
-                                    Spacer(Modifier.height(4.dp))
+                                        .clickable { applyTimeFormat(id) }
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
                                     Text(
-                                        desc,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                                        name,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (timeFormat == id) Color.White
+                                        else MaterialTheme.colorScheme.onSurface,
+                                        fontWeight = FontWeight.Bold,
                                         textAlign = TextAlign.Center,
                                     )
                                 }
                             }
                         }
-                        Text(
-                            "System default follows your phone setting — a 12-hour " +
-                                "phone shows 12-hour time, a 24-hour phone shows " +
-                                "24-hour time. Pick 12-hour or 24-hour to force it " +
-                                "for this widget only.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
                     }
                 }
             }
@@ -702,34 +673,23 @@ fun DetailScreen(
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             SCREEN_TIME_STYLE_OPTIONS.chunked(2).forEach { pair ->
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    pair.forEach { (id, name, desc) ->
-                                        Column(
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            modifier = Modifier.weight(1f),
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(50))
-                                                    .background(
-                                                        if (screenTimeStyle == id) accent else MaterialTheme.colorScheme.surfaceVariant,
-                                                    )
-                                                    .clickable { applyScreenTimeStyle(id) }
-                                                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                Text(
-                                                    name,
-                                                    color = if (screenTimeStyle == id) Color.White
-                                                    else MaterialTheme.colorScheme.onSurface,
-                                                    fontWeight = FontWeight.Bold,
-                                                    textAlign = TextAlign.Center,
+                                    pair.forEach { (id, name, _) ->
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(50))
+                                                .background(
+                                                    if (screenTimeStyle == id) accent else MaterialTheme.colorScheme.surfaceVariant,
                                                 )
-                                            }
-                                            Spacer(Modifier.height(4.dp))
+                                                .clickable { applyScreenTimeStyle(id) }
+                                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
                                             Text(
-                                                desc,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                                                name,
+                                                color = if (screenTimeStyle == id) Color.White
+                                                else MaterialTheme.colorScheme.onSurface,
+                                                fontWeight = FontWeight.Bold,
                                                 textAlign = TextAlign.Center,
                                             )
                                         }
@@ -737,163 +697,11 @@ fun DetailScreen(
                                 }
                             }
                         }
-                        Text(
-                            "Glyph styles use the same digit sheets as the AOD " +
-                                "num clocks. The number comes from usage stats " +
-                                "since midnight — Settings (Digital Wellbeing) " +
-                                "can show a few minutes more or less: it " +
-                                "refreshes on its own schedule and counts the " +
-                                "home screen differently. The preview above " +
-                                "shows Classic; the live widget follows your pick.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
                     }
                 }
             }
 
-            // Widget Size — display only, honest note.
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    OptionRowHeader(title = "Widget Size", value = sizeChoice)
-                    Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        listOf("S", "M", "L").forEach { size ->
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(
-                                        if (sizeChoice == size) accent else MaterialTheme.colorScheme.surfaceVariant,
-                                    )
-                                    .clickable { sizeChoice = size }
-                                    .padding(horizontal = 20.dp, vertical = 10.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    size,
-                                    color = if (sizeChoice == size) Color.White
-                                    else MaterialTheme.colorScheme.onSurface,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
-                        }
-                    }
-                    Text(
-                        "Display only — the real size on your home screen depends " +
-                            "on your launcher (this widget is ${widget.sizeLabel}).",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                }
-            }
-
-            // Background — Gradient + colour dots, saved per widget.
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    OptionRowHeader(
-                        title = "Background",
-                        value = BG_LABELS[bgChoice] ?: "Gradient",
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        BG_CHOICES.forEach { (id, color) ->
-                            val selected = bgChoice == id
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (id == "gradient") {
-                                            Brush.linearGradient(
-                                                listOf(Color(0xFF7C3AED), Color(0xFFDDD6FE)),
-                                            )
-                                        } else {
-                                            Brush.linearGradient(listOf(color, color))
-                                        },
-                                    )
-                                    .border(
-                                        width = if (selected) 3.dp else 1.dp,
-                                        color = if (selected) accent else MaterialTheme.colorScheme.outline,
-                                        shape = CircleShape,
-                                    )
-                                    .clickable {
-                                        bgChoice = id
-                                        prefs.edit { putString(bgKey, id) }
-                                    },
-                            )
-                        }
-                    }
-                    Text(
-                        "Changes the preview background above — the live widget " +
-                            "stays transparent on your home screen.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                }
-            }
-
-            // Text Color — clock widgets only, saved per widget.
-            if (isClock) {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        OptionRowHeader(title = "Text Color", value = textColorName)
-                        Spacer(Modifier.height(12.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            TEXT_COLORS.forEach { (name, color) ->
-                                val selected = textColorName == name
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .background(color)
-                                        .border(
-                                            width = if (selected) 3.dp else 1.dp,
-                                            color = if (selected) accent else MaterialTheme.colorScheme.outline,
-                                            shape = CircleShape,
-                                        )
-                                        .clickable {
-                                            textColorName = name
-                                            prefs.edit { putInt(textColorKey, color.toArgb()) }
-                                        },
-                                )
-                            }
-                        }
-                        Text(
-                            "Saved for this widget — clock widgets that support a " +
-                                "custom text colour use it on the next refresh.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
-                    }
-                }
-            }
-
-            // Face Colour + Shadow — clock faces only (v2.0). Tints the
-            // whole face one colour and/or adds a drop shadow. Only faces
-            // drawn as a bitmap can be tinted — the AOD music face and
-            // the Date/Day text widget are not, so the card hides there.
-            val isTintableClock = (widget.category == Category.CLOCK ||
-                widget.category == Category.AOD) &&
-                widget.id != "aod_music" && widget.id != "date_day"
+            // Face Colour + Shadow — tintable clock & AOD faces only.
             if (isTintableClock) {
                 Card(
                     shape = RoundedCornerShape(16.dp),
@@ -945,67 +753,17 @@ fun DetailScreen(
                                 )
                             }
                         }
-                        Text(
-                            "Colour tints the whole face one colour — Default " +
-                                "keeps the face's own colours. The preview above " +
-                                "is live: it shows your colour and shadow pick " +
-                                "right away, exactly as the widget will look.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
                         Spacer(Modifier.height(12.dp))
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("Shadow", fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    "A soft drop shadow under the face.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                                )
-                            }
+                            Text("Drop Shadow", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                             Switch(
                                 checked = clockShadow,
                                 onCheckedChange = { applyClockShadow(it) },
                             )
                         }
-                    }
-                }
-            }
-
-            // Show Percentage — battery widget only.
-            if (isBattery) {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Show Percentage", fontWeight = FontWeight.SemiBold)
-                            Text(
-                                "Show the battery % number on the widget.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                            )
-                        }
-                        Switch(
-                            checked = showPct,
-                            onCheckedChange = {
-                                showPct = it
-                                prefs.edit { putBoolean(showPctKey, it) }
-                                WidgetUtils.refreshAllAsync(context)
-                            },
-                        )
                     }
                 }
             }
@@ -1051,126 +809,57 @@ fun DetailScreen(
                                 )
                             }
                         }
-                        Text(
-                            "Adding asks for these FIRST — the widget is only " +
-                                "pinned after everything is allowed. Deny, and it " +
-                                "simply is not added.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                            modifier = Modifier.padding(top = 12.dp),
-                        )
                     }
                 }
             }
 
-            // Lock Screen (v1.5): Android 16 QPR1+ lets users add widgets
-            // to the lock screen, like the phone's own widgets. All 100
-            // widgets declare widgetCategory home_screen|keyguard, so the
-            // system lock-screen picker offers them. Android gives apps NO
-            // direct "pin to lock screen" API (requestPinAppWidget is
-            // home-screen only), so this card shows the real system steps
-            // instead of a fake button that pretends to add it.
-            Text(
-                "Lock Screen",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    // 36 = Android 16 (API 36). Build.VERSION_CODES.BAKLAVA
-                    // needs compileSdk 36; this project compiles against
-                    // 35, so the literal is used. QPR1 is also API 36, so
-                    // the note below names the update explicitly.
-                    if (Build.VERSION.SDK_INT >= 36) {
-                        Text(
-                            "Add to Lock Screen",
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            "1. Long-press your lock screen\n" +
-                                "2. Tap Customize\n" +
-                                "3. Tap Widgets and pick \"${widget.name}\" from WidgetHub",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
-                        Text(
-                            "Needs Android 16 with the QPR1 update or newer. " +
-                                "Android does not give apps a direct button " +
-                                "for the lock screen — widgets are added from " +
-                                "the lock screen itself, just like the phone's " +
-                                "own widgets.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                            modifier = Modifier.padding(top = 12.dp),
-                        )
-                    } else {
-                        Text(
-                            "Not supported on this phone",
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            "Lock screen widgets need Android 16 (QPR1 " +
-                                "update) or newer. This phone runs an older " +
-                                "Android version, so this widget can only be " +
-                                "added to the home screen.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
-                    }
-                    // v2.0: the second placement option for AOD widgets —
-                    // AOD Mode. A full-screen pure-black clock shown over
-                    // the lock screen (tap anywhere to exit). Works on any
-                    // Android version. Honest limit: it is WidgetHub's own
-                    // AOD-style screen, not the system Always On Display —
-                    // Android does not let a third-party app replace the
-                    // system AOD, so this screen only runs while you open
-                    // it; it cannot wake the phone by itself.
-                    // v2.1: every clock gets the option, not just the
-                    // AOD category (Jeetu: "jitni bhi clock hai sab me
-                    // AOD ka option do"). date_day is the one exception:
-                    // it is text, not a bitmap face, so AOD Mode would
-                    // show a blank black screen for it.
-                    if ((widget.category == Category.AOD ||
-                        widget.category == Category.CLOCK) &&
-                        widget.id != "date_day"
-                    ) {
-                        Spacer(Modifier.height(12.dp))
-                        OutlinedButton(
-                            onClick = {
-                                context.startActivity(
-                                    Intent(context, AodModeActivity::class.java).apply {
-                                        putExtra(AodModeActivity.EXTRA_WIDGET_ID, widget.id)
-                                    },
-                                )
-                            },
-                            shape = RoundedCornerShape(50),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text("Lock screen (AOD Mode)", fontWeight = FontWeight.Bold)
+            // Lock Screen / AOD — shown only when Android 16+ lock-screen widgets
+            // are supported OR when this face supports AOD Mode.
+            val supportsAodMode = (widget.category == Category.AOD ||
+                widget.category == Category.CLOCK) &&
+                widget.id != "date_day"
+            if (Build.VERSION.SDK_INT >= 36 || supportsAodMode) {
+                Text(
+                    if (supportsAodMode) "Always On Display" else "Lock Screen",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        if (Build.VERSION.SDK_INT >= 36) {
+                            Text("Add to Lock Screen", fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "Long-press lock screen → Customize → Widgets → \"${widget.name}\"",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
                         }
-                        Text(
-                            "Opens this face full-screen over the lock " +
-                                "screen. Tap anywhere to exit.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
-                        // v2.1: the "set" Jeetu asked for — pick a face
-                        // and set it, so the AOD service shows it on its
-                        // own when the screen turns off. Preselects this
-                        // face in the setup picker.
-                        Spacer(Modifier.height(12.dp))
-                        OutlinedButton(
-                            onClick = {
-                                context.startActivity(
+                        if (supportsAodMode) {
+                            if (Build.VERSION.SDK_INT >= 36) Spacer(Modifier.height(12.dp))
+                            OutlinedButton(
+                                onClick = {
+                                    context.startActivity(
+                                        Intent(context, AodModeActivity::class.java).apply {
+                                            putExtra(AodModeActivity.EXTRA_WIDGET_ID, widget.id)
+                                        },
+                                    )
+                                },
+                                shape = RoundedCornerShape(50),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text("Preview in AOD Mode", fontWeight = FontWeight.Bold)
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedButton(
+                                onClick = {
+                                    context.startActivity(
                                     Intent(context, MainActivity::class.java).apply {
                                         flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                                             Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -1184,13 +873,7 @@ fun DetailScreen(
                         ) {
                             Text("Set up AOD", fontWeight = FontWeight.Bold)
                         }
-                        Text(
-                            "Pick a face and set it — the AOD then shows " +
-                                "on its own when the screen turns off.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
+                        }
                     }
                 }
             }
@@ -1329,6 +1012,7 @@ private fun StyleThumb(
 @Composable
 private fun LiveClockPreview(
     widget: WidgetInfo,
+    style: String,
     tint: Int,
     shadow: Boolean,
     timeFormat: String,
@@ -1343,7 +1027,7 @@ private fun LiveClockPreview(
             minutesTick++
         }
     }
-    LaunchedEffect(widget.id, tint, shadow, timeFormat, minutesTick) {
+    LaunchedEffect(widget.id, style, tint, shadow, timeFormat, minutesTick) {
         bitmap = withContext(Dispatchers.Default) {
             WidgetUtils.drawClockFaceBitmap(context, widget.id)?.let {
                 WidgetUtils.styleClockBitmap(context, widget.id, it)
@@ -1373,6 +1057,7 @@ private fun LiveClockPreview(
 @Composable
 private fun DetailPreviewImage(
     widget: WidgetInfo,
+    style: String,
     tint: Int,
     shadow: Boolean,
     timeFormat: String,
@@ -1384,6 +1069,7 @@ private fun DetailPreviewImage(
     if (isTintableClock) {
         LiveClockPreview(
             widget = widget,
+            style = style,
             tint = tint,
             shadow = shadow,
             timeFormat = timeFormat,

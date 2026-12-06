@@ -29,7 +29,7 @@ import kotlinx.coroutines.withContext
  * scrolling back is free. While a preview loads, a plain surface box
  * shows — no blank flash, no blocking the list.
  */
-private val previewCache = object : LruCache<Int, Bitmap>(8 * 1024 * 1024) {
+private val previewCache = object : LruCache<Int, Bitmap>(24 * 1024 * 1024) {
     override fun sizeOf(key: Int, bitmap: Bitmap): Int = bitmap.byteCount
 }
 
@@ -46,10 +46,22 @@ fun PreviewImage(
         if (bitmap != null) return@LaunchedEffect
         val decoded = withContext(Dispatchers.IO) {
             try {
+                val bounds = BitmapFactory.Options().apply {
+                    inJustDecodeBounds = true
+                    inScaled = false
+                }
+                BitmapFactory.decodeResource(context.resources, drawableRes, bounds)
+                var sample = 1
+                while (bounds.outWidth / sample > 480 || bounds.outHeight / sample > 480) {
+                    sample *= 2
+                }
                 BitmapFactory.decodeResource(
                     context.resources,
                     drawableRes,
-                    BitmapFactory.Options().apply { inScaled = false },
+                    BitmapFactory.Options().apply {
+                        inScaled = false
+                        inSampleSize = sample
+                    },
                 )
             } catch (_: Throwable) {
                 null

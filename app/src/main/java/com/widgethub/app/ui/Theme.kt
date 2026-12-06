@@ -30,34 +30,27 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun WidgetHubTheme(
     accent: Color,
-    themeBackground: Color = Color(0xFF0F0E13),
+    themeBackground: Color = Color(0xFF09090B),
     content: @Composable () -> Unit,
 ) {
     val scheme = darkColorScheme(
         primary = accent,
         onPrimary = Color.White,
         secondary = accent,
-        tertiary = Color(0xFFA78BFA),
+        tertiary = Color(0xFFFB923C),
         background = themeBackground,
-        surface = Color(0xFF232229),
-        surfaceVariant = Color(0xFF2E2C38),
-        onBackground = Color(0xFFF2F0F7),
-        onSurface = Color(0xFFF2F0F7),
-        onSurfaceVariant = Color(0xFFB9B3CC),
-        outline = Color(0xFF3A3748),
+        surface = Color(0xFF141417),
+        surfaceVariant = Color(0xFF1E1E22),
+        onBackground = Color(0xFFF5F5F7),
+        onSurface = Color(0xFFF5F5F7),
+        onSurfaceVariant = Color(0xFFA1A1AA),
+        outline = Color(0xFF2C2C32),
     )
     MaterialTheme(colorScheme = scheme, content = content)
 }
 
-/**
- * Converts a light bokeh theme background (e.g. lavender 0xFFF3F0FF)
- * into its dark-theme twin: the same hue, pulled almost all the way
- * down to the near-black base (0xFF0F0E13), so the tint is still
- * visible but the screen stays dark. Cards (surface 0xFF232229) sit
- * lighter than this background, keeping the raised-card hierarchy.
- */
 fun darkTintOf(light: Color): Color =
-    lerp(Color(0xFF0F0E13), light, 0.06f)
+    lerp(Color(0xFF09090B), light, 0.04f)
 
 /**
  * Lifts a colour toward white so accent / status text stays readable
@@ -74,14 +67,14 @@ fun brightenForDark(color: Color, amount: Float = 0.4f): Color =
         alpha = color.alpha,
     )
 
-/** The purple used for the logo, hero and primary buttons. */
-val WidgetHubPurple: Color get() = Color(0xFF7C3AED)
+/** Dark orange used for the logo, hero and primary buttons. */
+val WidgetHubPurple: Color get() = Color(0xFFEA580C)
 
-/** Deep purple end of the hero gradient. */
-val WidgetHubPurpleDark: Color get() = Color(0xFF5B21B6)
+/** Deep burnt-orange end of the hero gradient. */
+val WidgetHubPurpleDark: Color get() = Color(0xFF9A3412)
 
-/** Light pink/lavender used for the word "Widgets" inside the hero. */
-val WidgetHubPinkLight: Color get() = Color(0xFFD8B4FE)
+/** Warm orange highlight used for accent words inside the hero. */
+val WidgetHubPinkLight: Color get() = Color(0xFFFDBA74)
 
 /**
  * 3D depth language (v1.2, Jeetu: "depth obvious honi chahiye, halki

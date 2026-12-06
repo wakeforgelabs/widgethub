@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -95,6 +97,7 @@ fun AodSetupScreen(
     preselectId: String?,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    showBackButton: Boolean = true,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -125,8 +128,8 @@ fun AodSetupScreen(
                 ?: WidgetHubPrefs.aodFaceId(context),
         )
     }
-    var timeoutMin by remember {
-        mutableIntStateOf(WidgetHubPrefs.aodTimeoutMin(context))
+    var timeoutSec by remember {
+        mutableIntStateOf(WidgetHubPrefs.aodTimeoutSec(context))
     }
     var aodOn by remember { mutableStateOf(WidgetHubPrefs.isAodEnabled(context)) }
     var confirmText by remember { mutableStateOf("") }
@@ -187,7 +190,7 @@ fun AodSetupScreen(
             return
         }
         WidgetHubPrefs.setAodFaceId(context, selectedId)
-        WidgetHubPrefs.setAodTimeoutMin(context, timeoutMin)
+        WidgetHubPrefs.setAodTimeoutSec(context, timeoutSec)
         WidgetHubPrefs.setAodEnabled(context, true)
         aodOn = true
         AodService.start(context)
@@ -203,10 +206,12 @@ fun AodSetupScreen(
         item {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(top = 8.dp),
+                modifier = Modifier.padding(top = if (showBackButton) 8.dp else 16.dp),
             ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
+                if (showBackButton) {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
+                    }
                 }
                 Text(
                     "Always On Display",
@@ -351,24 +356,25 @@ fun AodSetupScreen(
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
             )
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf(1 to "1 min", 5 to "5 min", 10 to "10 min", 30 to "30 min", 0 to "Never").forEach { (mins, label) ->
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(listOf(10 to "10 sec", 15 to "15 sec", 20 to "20 sec", 30 to "30 sec", 60 to "1 min")) { (secs, label) ->
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
                             .background(
-                                if (timeoutMin == mins) WidgetHubPurple
+                                if (timeoutSec == secs) WidgetHubPurple
                                 else MaterialTheme.colorScheme.surfaceVariant,
                             )
-                            .clickable { timeoutMin = mins }
+                            .clickable { timeoutSec = secs }
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             label,
-                            color = if (timeoutMin == mins) Color.White
+                            color = if (timeoutSec == secs) Color.White
                             else MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.Bold,
+                            maxLines = 1,
                         )
                     }
                 }

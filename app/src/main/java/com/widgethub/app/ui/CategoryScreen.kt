@@ -81,16 +81,6 @@ fun CategoryScreen(
                 }
             }
         }
-        if (category != null) {
-            item {
-                Text(
-                    "Tap a widget to see its details and add it to your home screen.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-                    modifier = Modifier.padding(bottom = 4.dp),
-                )
-            }
-        }
         items(widgets.chunked(2), key = { it.first().id }) { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 pair.forEach { widget ->

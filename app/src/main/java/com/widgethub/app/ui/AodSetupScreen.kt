@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Button
@@ -65,6 +66,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.widgethub.app.AodDeviceAdminReceiver
 import com.widgethub.app.AodModeActivity
 import com.widgethub.app.AodService
 import com.widgethub.app.Category
@@ -84,7 +86,9 @@ import com.widgethub.app.WidgetInfo
  *  2. Permissions — overlay (required: without it Android blocks the
  *     service from opening the AOD screen on screen-off), battery
  *     exemption (keeps the service alive), notification access
- *     (optional: only for showing notifications on the AOD later).
+ *     (optional: only for showing notifications on the AOD later),
+ *     screen off (device admin — lets the timeout turn the screen off
+ *     instead of leaving the lock screen on in a loop).
  *  3. Timeout — how long the AOD stays on before the screen sleeps.
  *  4. Set AOD — saves the face, starts the service, and the AOD is on.
  *     The on/off switch at the top turns it off again.
@@ -172,6 +176,9 @@ fun AodSetupScreen(
     val notificationsGranted = remember(refreshTick) {
         MediaControlService.isListenerEnabled(context)
     }
+    val deviceAdminGranted = remember(refreshTick) {
+        AodDeviceAdminReceiver.isActive(context)
+    }
 
     fun openOverlaySettings() {
         try {
@@ -202,6 +209,14 @@ fun AodSetupScreen(
     fun openNotificationSettings() {
         try {
             context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        } catch (_: Exception) {
+            // No system page on this device.
+        }
+    }
+
+    fun openDeviceAdminSettings() {
+        try {
+            context.startActivity(AodDeviceAdminReceiver.activationIntent(context))
         } catch (_: Exception) {
             // No system page on this device.
         }
@@ -437,6 +452,12 @@ fun AodSetupScreen(
                         granted = notificationsGranted,
                         onAllow = { openNotificationSettings() },
                     )
+                    AodPermissionRow(
+                        title = "Screen off after timeout",
+                        detail = "Lets the AOD turn the screen off when its timeout ends. Without it the lock screen stays on and the AOD keeps coming back.",
+                        granted = deviceAdminGranted,
+                        onAllow = { openDeviceAdminSettings() },
+                    )
                 }
             }
         }
@@ -485,7 +506,9 @@ fun AodSetupScreen(
                     "screen stays on dimly with a black clock, so it uses " +
                     "more battery than the system AOD. If Android or your " +
                     "phone maker stops the service, the AOD stops appearing " +
-                    "until you open the app again.",
+                    "until you open the app again. With Screen off allowed, " +
+                    "the timeout turns the screen off; waking the phone " +
+                    "shows the AOD again, and tapping it shows the lock screen.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                 textAlign = TextAlign.Center,
@@ -506,6 +529,7 @@ private fun AodPermissionRow(
         Icon(
             if (title.contains("Display")) Icons.Filled.Visibility
             else if (title.contains("Background")) Icons.Filled.BatteryChargingFull
+            else if (title.contains("Screen off")) Icons.Filled.Lock
             else Icons.Filled.Notifications,
             contentDescription = null,
             tint = brightenForDark(WidgetHubPurple),

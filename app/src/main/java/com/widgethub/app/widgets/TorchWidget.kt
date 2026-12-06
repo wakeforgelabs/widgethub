@@ -18,8 +18,8 @@ import com.widgethub.app.WidgetHubPrefs
 /**
  * Tools 4. Torch — 2×1. One tap turns the flashlight on/off for real
  * (CameraManager.setTorchMode). Needs the CAMERA permission — if it is
- * not granted, tapping opens the app's Settings tab, where the permission
- * can be allowed. The icon shows the real on/off state.
+ * not granted, tapping asks for it right there (transparent permission
+ * trampoline). The icon shows the real on/off state.
  */
 class TorchWidget : AppWidgetProvider() {
 
@@ -119,11 +119,14 @@ class TorchWidget : AppWidgetProvider() {
                     ),
                 )
             } else {
-                // No permission yet — tapping opens Settings, where the
-                // "Allow torch" button requests the camera permission.
+                // No permission yet — tapping asks for it right here
+                // (transparent permission trampoline), instead of opening
+                // the app's Settings tab where the toggle was buried.
                 views.setOnClickPendingIntent(
                     R.id.widget_root,
-                    WidgetUtils.openAppTabPendingIntent(context, "settings"),
+                    WidgetUtils.permissionRequestPendingIntent(
+                        context, android.Manifest.permission.CAMERA, 431,
+                    ),
                 )
             }
             WidgetUtils.updateAll(context, TorchWidget::class.java, views)

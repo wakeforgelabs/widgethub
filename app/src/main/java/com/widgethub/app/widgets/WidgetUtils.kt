@@ -22,6 +22,9 @@ import android.graphics.Typeface
 import android.provider.MediaStore
 import androidx.core.content.ContextCompat
 import android.os.Build
+import android.provider.AlarmClock
+import android.provider.Settings
+import android.util.Log
 import android.util.TypedValue
 import android.widget.RemoteViews
 import com.widgethub.app.MainActivity
@@ -66,6 +69,94 @@ object WidgetUtils {
             context, tab.hashCode(), intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+    }
+
+    /** PendingIntent that opens the phone's Alarm (clock) app — the tap
+     *  action for every clock widget (v1.9). Falls back to opening
+     *  WidgetHub when no alarm app resolves (some ROMs ship none). */
+    fun openAlarmAppPendingIntent(context: Context): PendingIntent {
+        val alarmIntent = Intent(AlarmClock.ACTION_SHOW_ALARMS).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+        val intent = if (context.packageManager.queryIntentActivities(
+                alarmIntent, PackageManager.MATCH_DEFAULT_ONLY,
+            ).isNotEmpty()
+        ) {
+            alarmIntent
+        } else {
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+        }
+        return PendingIntent.getActivity(
+            context, 903, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    /** PendingIntent that opens the phone's Screen Time / Digital
+     *  Wellbeing screen (v1.9): the Digital Wellbeing app when it is
+     *  installed, else the system Settings screen. The Wellbeing package
+     *  is declared in the manifest queries block so the lookup works
+     *  on Android 11+. */
+    fun openScreenTimePendingIntent(context: Context): PendingIntent {
+        val wellbeing = context.packageManager.getLaunchIntentForPackage(
+            "com.google.android.apps.wellbeing",
+        )?.apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK }
+        val intent = wellbeing ?: Intent(Settings.ACTION_SETTINGS).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+        return PendingIntent.getActivity(
+            context, 901, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    /**
+     * PendingIntent that opens the transparent permission trampoline
+     * (PermissionRequestActivity) for one runtime permission. A widget tap
+     * cannot request a permission directly, so the trampoline asks and
+     * refreshes every widget with the result. Used by the widgets whose
+     * permission-gated state had no in-place fix (Photo Frame, Torch,
+     * Today's Schedule, Bluetooth) instead of opening the app's Settings
+     * tab, where the toggle was buried.
+     */
+    fun permissionRequestPendingIntent(
+        context: Context,
+        permission: String,
+        requestCode: Int,
+    ): PendingIntent {
+        val intent = Intent(
+            context, com.widgethub.app.PermissionRequestActivity::class.java,
+        ).apply {
+            putExtra(com.widgethub.app.PermissionRequestActivity.EXTRA_PERMISSION, permission)
+        }
+        return PendingIntent.getActivity(
+            context, requestCode, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    /**
+     * Tap action for a music widget's empty state. When notification
+     * access is missing the widgets can never see a session, so tapping
+     * opens the system notification-access page (the only place it can be
+     * granted); otherwise it opens the phone's music app as before.
+     */
+    fun musicEmptyTapPendingIntent(context: Context, requestCode: Int): PendingIntent {
+        return if (!com.widgethub.app.MediaControlService.isListenerEnabled(context)) {
+            val intent = Intent(
+                android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS,
+            ).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            }
+            PendingIntent.getActivity(
+                context, requestCode, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        } else {
+            openMusicAppPendingIntent(context, requestCode)
+        }
     }
 
     /** Broadcast PendingIntent for a widget action (music buttons, refresh…). */
@@ -117,109 +208,131 @@ object WidgetUtils {
         AppWidgetManager.getInstance(context).updateAppWidget(appWidgetId, views)
     }
 
+    /**
+     * Run one widget's refresh guarded: a failure is logged and the rest of
+     * the widgets still update. One throwing refresh must never abort the
+     * whole list (or crash the caller — MainActivity.onResume, the
+     * permission trampoline, the detail screen).
+     */
+    private fun safeRefresh(name: String, block: () -> Unit) {
+        try {
+            block()
+        } catch (e: Exception) {
+            Log.w("WidgetUtils", "refresh failed: $name", e)
+        }
+    }
+
     /** Re-draw every widget (used when accent / text size changes, and when
      *  the app comes back to the foreground). */
     fun refreshAll(context: Context) {
-        LineClockWidget.refresh(context)
-        DateDayWidget.refresh(context)
-        PixelSignatureWidget.refresh(context)
-        PixelOutlineWidget.refresh(context)
-        PixelSignatureBlueWidget.refresh(context)
-        PixelSignaturePinkWidget.refresh(context)
-        PixelSignatureWhiteWidget.refresh(context)
-        PixelSignatureMintWidget.refresh(context)
-        ActivityWidget.refresh(context)
-        RetroPixelClockWidget.refresh(context)
-        WaterIntakeWidget.refresh(context)
-        ScreenTimeWidget.refresh(context)
-        QuickDialWidget.refresh(context)
-        TodayScheduleWidget.refresh(context)
-        HabitStreakWidget.refresh(context)
-        AnalogWhiteWidget.refresh(context)
-        AnalogDarkWidget.refresh(context)
-        AnalogScallopedDarkWidget.refresh(context)
-        AnalogScallopedMintWidget.refresh(context)
-        AnalogDateWidget.refresh(context)
-        Digital3DBlockWidget.refresh(context)
-        DigitalNeon3DWidget.refresh(context)
-        DigitalGlass3DWidget.refresh(context)
-        DigitalMetal3DWidget.refresh(context)
-        DigitalClay3DWidget.refresh(context)
-        DigitalMinimal3DWidget.refresh(context)
-        DigitalAurora3DWidget.refresh(context)
-        DigitalGold3DWidget.refresh(context)
-        DigitalOutlineNeon3DWidget.refresh(context)
-        DigitalWood3DWidget.refresh(context)
-        AnalogRoman3DWidget.refresh(context)
-        AnalogSunset3DWidget.refresh(context)
-        RamMemoryWidget.refresh(context)
-        NetworkSpeedWidget.refresh(context)
-        DataUsageWidget.refresh(context)
-        VolumeControlWidget.refresh(context)
-        SketchChecklistWidget.refresh(context)
-        NothingDotClockWidget.refresh(context)
-        NothingCpuWidget.refresh(context)
-        NothingWorldClockWidget.refresh(context)
-        NothingSunriseWidget.refresh(context)
-        NothingPomodoroWidget.refresh(context)
-        NothingMusicWidget.refresh(context)
-        NothingClipboardWidget.refresh(context)
-        NothingCountdownWidget.refresh(context)
-        NothingFidgetWidget.refresh(context)
-        NothingRedDotClockWidget.refresh(context)
-        NothingRedOutlineDateWidget.refresh(context)
-        NothingRedAnalogWidget.refresh(context)
-        NothingRedBatteryWidget.refresh(context)
-        NothingRedStepsWidget.refresh(context)
-        NothingRedWeatherWidget.refresh(context)
-        WeatherWidget.refresh(context)
-        WindCompassWidget.refresh(context)
-        CountdownWidget.refresh(context)
-        CalendarWidget.refresh(context)
-        BatteryWidget.refresh(context)
-        MusicWidget.refresh(context)
-        SearchWidget.refresh(context)
-        StepsWidget.refresh(context)
-        NotesWidget.refresh(context)
-        SpotifyMusicWidget.refresh(context)
-        YtMusicWidget.refresh(context)
-        MinimalMusicWidget.refresh(context)
-        BannerMusicWidget.refresh(context)
-        VinylMusicWidget.refresh(context)
-        QuickNoteWidget.refresh(context)
-        ChecklistWidget.refresh(context)
-        CalculatorWidget.refresh(context)
-        TorchWidget.refresh(context)
-        WifiToggleWidget.refresh(context)
-        BluetoothToggleWidget.refresh(context)
-        StopwatchWidget.refresh(context)
-        TimerWidget.refresh(context)
-        SoundModeWidget.refresh(context)
-        BrightnessWidget.refresh(context)
-        ShortcutsWidget.refresh(context)
-        ToolsClipboardWidget.refresh(context)
-        TodayAlarmWidget.refresh(context)
-        StorageWidget.refresh(context)
-        MoonPhaseWidget.refresh(context)
-        PhotoFrameWidget.refresh(context)
-        DailyQuoteWidget.refresh(context)
-        AodDigitalClockWidget.refresh(context)
-        AodAnalogClockWidget.refresh(context)
-        AodDateClockWidget.refresh(context)
-        AodMusicWidget.refresh(context)
-        AodBatteryWidget.refresh(context)
-        AodNotesWidget.refresh(context)
-        AodMoonRingWidget.refresh(context)
-        AodBlobAnalogWidget.refresh(context)
-        AodBoldCondensedDateWidget.refresh(context)
-        AodPlayfulHanddrawnWidget.refresh(context)
-        AodSerifStackedWidget.refresh(context)
-        AodChunkyNumeralsWidget.refresh(context)
-        AodBinaryClockWidget.refresh(context)
-        AodWordClockWidget.refresh(context)
-        AodEdgeClockWidget.refresh(context)
-        SunriseSunsetWidget.refresh(context)
-        MoonPhaseProWidget.refresh(context)
+        safeRefresh("LineClockWidget") { LineClockWidget.refresh(context) }
+        safeRefresh("DateDayWidget") { DateDayWidget.refresh(context) }
+        safeRefresh("PixelSignatureWidget") { PixelSignatureWidget.refresh(context) }
+        safeRefresh("PixelOutlineWidget") { PixelOutlineWidget.refresh(context) }
+        safeRefresh("PixelSignatureBlueWidget") { PixelSignatureBlueWidget.refresh(context) }
+        safeRefresh("PixelSignaturePinkWidget") { PixelSignaturePinkWidget.refresh(context) }
+        safeRefresh("PixelSignatureWhiteWidget") { PixelSignatureWhiteWidget.refresh(context) }
+        safeRefresh("PixelSignatureMintWidget") { PixelSignatureMintWidget.refresh(context) }
+        safeRefresh("ActivityWidget") { ActivityWidget.refresh(context) }
+        safeRefresh("RetroPixelClockWidget") { RetroPixelClockWidget.refresh(context) }
+        safeRefresh("WaterIntakeWidget") { WaterIntakeWidget.refresh(context) }
+        safeRefresh("ScreenTimeWidget") { ScreenTimeWidget.refresh(context) }
+        safeRefresh("QuickDialWidget") { QuickDialWidget.refresh(context) }
+        safeRefresh("TodayScheduleWidget") { TodayScheduleWidget.refresh(context) }
+        safeRefresh("HabitStreakWidget") { HabitStreakWidget.refresh(context) }
+        safeRefresh("AnalogWhiteWidget") { AnalogWhiteWidget.refresh(context) }
+        safeRefresh("AnalogDarkWidget") { AnalogDarkWidget.refresh(context) }
+        safeRefresh("AnalogScallopedDarkWidget") { AnalogScallopedDarkWidget.refresh(context) }
+        safeRefresh("AnalogScallopedMintWidget") { AnalogScallopedMintWidget.refresh(context) }
+        safeRefresh("AnalogDateWidget") { AnalogDateWidget.refresh(context) }
+        safeRefresh("Digital3DBlockWidget") { Digital3DBlockWidget.refresh(context) }
+        safeRefresh("DigitalNeon3DWidget") { DigitalNeon3DWidget.refresh(context) }
+        safeRefresh("DigitalGlass3DWidget") { DigitalGlass3DWidget.refresh(context) }
+        safeRefresh("DigitalMetal3DWidget") { DigitalMetal3DWidget.refresh(context) }
+        safeRefresh("DigitalClay3DWidget") { DigitalClay3DWidget.refresh(context) }
+        safeRefresh("DigitalMinimal3DWidget") { DigitalMinimal3DWidget.refresh(context) }
+        safeRefresh("DigitalAurora3DWidget") { DigitalAurora3DWidget.refresh(context) }
+        safeRefresh("DigitalGold3DWidget") { DigitalGold3DWidget.refresh(context) }
+        safeRefresh("DigitalOutlineNeon3DWidget") { DigitalOutlineNeon3DWidget.refresh(context) }
+        safeRefresh("DigitalWood3DWidget") { DigitalWood3DWidget.refresh(context) }
+        safeRefresh("AnalogRoman3DWidget") { AnalogRoman3DWidget.refresh(context) }
+        safeRefresh("AnalogSunset3DWidget") { AnalogSunset3DWidget.refresh(context) }
+        safeRefresh("RamMemoryWidget") { RamMemoryWidget.refresh(context) }
+        safeRefresh("NetworkSpeedWidget") { NetworkSpeedWidget.refresh(context) }
+        safeRefresh("DataUsageWidget") { DataUsageWidget.refresh(context) }
+        safeRefresh("VolumeControlWidget") { VolumeControlWidget.refresh(context) }
+        safeRefresh("SketchChecklistWidget") { SketchChecklistWidget.refresh(context) }
+        safeRefresh("NothingDotClockWidget") { NothingDotClockWidget.refresh(context) }
+        safeRefresh("NothingCpuWidget") { NothingCpuWidget.refresh(context) }
+        safeRefresh("NothingWorldClockWidget") { NothingWorldClockWidget.refresh(context) }
+        safeRefresh("NothingSunriseWidget") { NothingSunriseWidget.refresh(context) }
+        safeRefresh("NothingPomodoroWidget") { NothingPomodoroWidget.refresh(context) }
+        safeRefresh("NothingMusicWidget") { NothingMusicWidget.refresh(context) }
+        safeRefresh("NothingClipboardWidget") { NothingClipboardWidget.refresh(context) }
+        safeRefresh("NothingCountdownWidget") { NothingCountdownWidget.refresh(context) }
+        safeRefresh("NothingFidgetWidget") { NothingFidgetWidget.refresh(context) }
+        safeRefresh("NothingRedDotClockWidget") { NothingRedDotClockWidget.refresh(context) }
+        safeRefresh("NothingRedOutlineDateWidget") { NothingRedOutlineDateWidget.refresh(context) }
+        safeRefresh("NothingRedAnalogWidget") { NothingRedAnalogWidget.refresh(context) }
+        safeRefresh("NothingRedBatteryWidget") { NothingRedBatteryWidget.refresh(context) }
+        safeRefresh("NothingRedStepsWidget") { NothingRedStepsWidget.refresh(context) }
+        safeRefresh("NothingRedWeatherWidget") { NothingRedWeatherWidget.refresh(context) }
+        safeRefresh("WeatherWidget") { WeatherWidget.refresh(context) }
+        safeRefresh("WindCompassWidget") { WindCompassWidget.refresh(context) }
+        safeRefresh("CountdownWidget") { CountdownWidget.refresh(context) }
+        safeRefresh("CalendarWidget") { CalendarWidget.refresh(context) }
+        safeRefresh("BatteryWidget") { BatteryWidget.refresh(context) }
+        safeRefresh("MusicWidget") { MusicWidget.refresh(context) }
+        safeRefresh("SearchWidget") { SearchWidget.refresh(context) }
+        safeRefresh("StepsWidget") { StepsWidget.refresh(context) }
+        safeRefresh("NotesWidget") { NotesWidget.refresh(context) }
+        safeRefresh("SpotifyMusicWidget") { SpotifyMusicWidget.refresh(context) }
+        safeRefresh("YtMusicWidget") { YtMusicWidget.refresh(context) }
+        safeRefresh("MinimalMusicWidget") { MinimalMusicWidget.refresh(context) }
+        safeRefresh("BannerMusicWidget") { BannerMusicWidget.refresh(context) }
+        safeRefresh("VinylMusicWidget") { VinylMusicWidget.refresh(context) }
+        safeRefresh("QuickNoteWidget") { QuickNoteWidget.refresh(context) }
+        safeRefresh("ChecklistWidget") { ChecklistWidget.refresh(context) }
+        safeRefresh("CalculatorWidget") { CalculatorWidget.refresh(context) }
+        safeRefresh("TorchWidget") { TorchWidget.refresh(context) }
+        safeRefresh("WifiToggleWidget") { WifiToggleWidget.refresh(context) }
+        safeRefresh("BluetoothToggleWidget") { BluetoothToggleWidget.refresh(context) }
+        safeRefresh("StopwatchWidget") { StopwatchWidget.refresh(context) }
+        safeRefresh("TimerWidget") { TimerWidget.refresh(context) }
+        safeRefresh("SoundModeWidget") { SoundModeWidget.refresh(context) }
+        safeRefresh("BrightnessWidget") { BrightnessWidget.refresh(context) }
+        safeRefresh("ShortcutsWidget") { ShortcutsWidget.refresh(context) }
+        safeRefresh("ToolsClipboardWidget") { ToolsClipboardWidget.refresh(context) }
+        safeRefresh("TodayAlarmWidget") { TodayAlarmWidget.refresh(context) }
+        safeRefresh("StorageWidget") { StorageWidget.refresh(context) }
+        safeRefresh("MoonPhaseWidget") { MoonPhaseWidget.refresh(context) }
+        safeRefresh("PhotoFrameWidget") { PhotoFrameWidget.refresh(context) }
+        safeRefresh("DailyQuoteWidget") { DailyQuoteWidget.refresh(context) }
+        safeRefresh("AodDigitalClockWidget") { AodDigitalClockWidget.refresh(context) }
+        safeRefresh("AodAnalogClockWidget") { AodAnalogClockWidget.refresh(context) }
+        safeRefresh("AodDateClockWidget") { AodDateClockWidget.refresh(context) }
+        safeRefresh("AodMusicWidget") { AodMusicWidget.refresh(context) }
+        safeRefresh("AodBatteryWidget") { AodBatteryWidget.refresh(context) }
+        safeRefresh("AodNotesWidget") { AodNotesWidget.refresh(context) }
+        safeRefresh("AodMoonRingWidget") { AodMoonRingWidget.refresh(context) }
+        safeRefresh("AodBlobAnalogWidget") { AodBlobAnalogWidget.refresh(context) }
+        safeRefresh("AodBoldCondensedDateWidget") { AodBoldCondensedDateWidget.refresh(context) }
+        safeRefresh("AodPlayfulHanddrawnWidget") { AodPlayfulHanddrawnWidget.refresh(context) }
+        safeRefresh("AodSerifStackedWidget") { AodSerifStackedWidget.refresh(context) }
+        safeRefresh("AodChunkyNumeralsWidget") { AodChunkyNumeralsWidget.refresh(context) }
+        safeRefresh("SageStackedClockWidget") { SageStackedClockWidget.refresh(context) }
+        safeRefresh("PlayfulDateWidget") { PlayfulDateWidget.refresh(context) }
+        safeRefresh("ChunkyDateWidget") { ChunkyDateWidget.refresh(context) }
+        safeRefresh("PlayfulAnalogWidget") { PlayfulAnalogWidget.refresh(context) }
+        safeRefresh("ChunkyDigitalWidget") { ChunkyDigitalWidget.refresh(context) }
+        safeRefresh("SageAnalogWidget") { SageAnalogWidget.refresh(context) }
+        safeRefresh("SageDateWidget") { SageDateWidget.refresh(context) }
+        safeRefresh("OutlineDigitalWidget") { OutlineDigitalWidget.refresh(context) }
+        safeRefresh("AodBinaryClockWidget") { AodBinaryClockWidget.refresh(context) }
+        safeRefresh("AodWordClockWidget") { AodWordClockWidget.refresh(context) }
+        safeRefresh("AodEdgeClockWidget") { AodEdgeClockWidget.refresh(context) }
+        safeRefresh("SunriseSunsetWidget") { SunriseSunsetWidget.refresh(context) }
+        safeRefresh("MoonPhaseProWidget") { MoonPhaseProWidget.refresh(context) }
     }
 
     /** Text colour for a widget: dark ink, so it reads on any wallpaper. */
@@ -239,6 +352,20 @@ object WidgetUtils {
             this.style = style
             strokeCap = Paint.Cap.ROUND
         }
+
+    /** Hour digits for a digital face (v1.9): 24-hour mode renders
+     *  "00".."23"; 12-hour mode renders "01".."12". AM/PM is NOT added
+     *  here — only the faces that already render it (Nothing Red
+     *  Outline Date) show it. */
+    fun hourText(hour24: Int, is24: Boolean): String {
+        if (is24) return "%02d".format(hour24)
+        val hour12 = hour24 % 12
+        return "%02d".format(if (hour12 == 0) 12 else hour12)
+    }
+
+    /** "HH:MM" for a digital face, honouring the same 12/24-hour choice. */
+    fun timeText(hour24: Int, minute: Int, is24: Boolean): String =
+        hourText(hour24, is24) + ":" + "%02d".format(minute)
 
     /** Thin line-clock face: outer circle, 12 tick marks, hour + minute hands.
      *  Style "3d": the face casts a soft shadow and every hand casts its own
@@ -763,11 +890,12 @@ fun drawPixelOutlineDigital(
     sizePx: Int,
     accent: Int,
     style: String = WidgetHubPrefs.STYLE_3D,
+    is24: Boolean = true,
 ): Bitmap {
     val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val now = Calendar.getInstance()
-    val hour = "%02d".format(now.get(Calendar.HOUR_OF_DAY))
+    val hour = hourText(now.get(Calendar.HOUR_OF_DAY), is24)
     val minute = "%02d".format(now.get(Calendar.MINUTE))
     val is3d = style == WidgetHubPrefs.STYLE_3D
     val isMinimal = style == WidgetHubPrefs.STYLE_MINIMAL
@@ -962,11 +1090,12 @@ fun drawPixelOutlineDigital(
         sizePx: Int,
         pixelColor: Int,
         style: String = WidgetHubPrefs.STYLE_3D,
+        is24: Boolean = true,
     ): Bitmap {
         val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val now = Calendar.getInstance()
-        val hour = "%02d".format(now.get(Calendar.HOUR_OF_DAY))
+        val hour = hourText(now.get(Calendar.HOUR_OF_DAY), is24)
         val minute = "%02d".format(now.get(Calendar.MINUTE))
         val pitch = sizePx * 0.062f
         val dot = pitch * 0.82f
@@ -1035,11 +1164,12 @@ fun drawPixelOutlineDigital(
         fillColor: Int,
         outlineColor: Int? = null,
         style: String = com.widgethub.app.WidgetHubPrefs.STYLE_3D,
+        is24: Boolean = true,
     ): Bitmap {
         val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val now = Calendar.getInstance()
-        val hour = "%02d".format(now.get(Calendar.HOUR_OF_DAY))
+        val hour = hourText(now.get(Calendar.HOUR_OF_DAY), is24)
         val minute = "%02d".format(now.get(Calendar.MINUTE))
         val hourY = sizePx * 0.44f
         val minuteY = sizePx * 0.86f
@@ -1174,11 +1304,11 @@ fun drawPixelOutlineDigital(
      * one block per row (HH over MM). The blocks themselves are bevelled:
      * light top edge, dark bottom edge, soft shadow underneath.
      */
-    fun drawDigital3DBlock(sizePx: Int, style: String = WidgetHubPrefs.STYLE_3D): Bitmap {
+    fun drawDigital3DBlock(sizePx: Int, style: String = WidgetHubPrefs.STYLE_3D, is24: Boolean = true): Bitmap {
         val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val now = Calendar.getInstance()
-        val hour = "%02d".format(now.get(Calendar.HOUR_OF_DAY))
+        val hour = hourText(now.get(Calendar.HOUR_OF_DAY), is24)
         val minute = "%02d".format(now.get(Calendar.MINUTE))
         val cx = sizePx / 2f
         val is3d = style == WidgetHubPrefs.STYLE_3D
@@ -1261,11 +1391,11 @@ fun drawPixelOutlineDigital(
      * Neon 3D Digital — hot-pink neon digits: a blurred glow halo, darker
      * magenta extrusion layers, and a bright almost-white core.
      */
-    fun drawNeon3DDigital(sizePx: Int, style: String = WidgetHubPrefs.STYLE_3D): Bitmap {
+    fun drawNeon3DDigital(sizePx: Int, style: String = WidgetHubPrefs.STYLE_3D, is24: Boolean = true): Bitmap {
         val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val now = Calendar.getInstance()
-        val hour = "%02d".format(now.get(Calendar.HOUR_OF_DAY))
+        val hour = hourText(now.get(Calendar.HOUR_OF_DAY), is24)
         val minute = "%02d".format(now.get(Calendar.MINUTE))
         val cx = sizePx / 2f
         val hourY = sizePx * 0.44f
@@ -1316,11 +1446,11 @@ fun drawPixelOutlineDigital(
      * gloss, bright rim, soft shadow) with raised glossy dark digits
      * "10:09" on one line and the date underneath.
      */
-    fun drawGlass3DDigital(widthPx: Int, heightPx: Int, style: String = WidgetHubPrefs.STYLE_3D): Bitmap {
+    fun drawGlass3DDigital(widthPx: Int, heightPx: Int, style: String = WidgetHubPrefs.STYLE_3D, is24: Boolean = true): Bitmap {
         val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val now = Calendar.getInstance()
-        val time = "%02d:%02d".format(now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE))
+        val time = timeText(now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE), is24)
         val date = java.text.SimpleDateFormat("EEEE, d MMMM", java.util.Locale.getDefault()).format(now.time)
         val is3d = style == WidgetHubPrefs.STYLE_3D
         val isMinimal = style == WidgetHubPrefs.STYLE_MINIMAL
@@ -1381,11 +1511,11 @@ fun drawPixelOutlineDigital(
      * Metal 3D Digital — brushed-metal digits: silver vertical gradient,
      * white top bevel, dark bottom edge, dark-grey extrusion behind.
      */
-    fun drawMetal3DDigital(sizePx: Int, style: String = WidgetHubPrefs.STYLE_3D): Bitmap {
+    fun drawMetal3DDigital(sizePx: Int, style: String = WidgetHubPrefs.STYLE_3D, is24: Boolean = true): Bitmap {
         val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val now = Calendar.getInstance()
-        val hour = "%02d".format(now.get(Calendar.HOUR_OF_DAY))
+        val hour = hourText(now.get(Calendar.HOUR_OF_DAY), is24)
         val minute = "%02d".format(now.get(Calendar.MINUTE))
         val cx = sizePx / 2f
         val hourY = sizePx * 0.44f
@@ -1460,11 +1590,11 @@ fun drawPixelOutlineDigital(
      * Clay 3D Digital — soft pastel clay digits: puffy thick outline in a
      * lighter pastel, peach fill, darker-peach extrusion, big soft shadow.
      */
-    fun drawClay3DDigital(sizePx: Int, style: String = WidgetHubPrefs.STYLE_3D): Bitmap {
+    fun drawClay3DDigital(sizePx: Int, style: String = WidgetHubPrefs.STYLE_3D, is24: Boolean = true): Bitmap {
         val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val now = Calendar.getInstance()
-        val hour = "%02d".format(now.get(Calendar.HOUR_OF_DAY))
+        val hour = hourText(now.get(Calendar.HOUR_OF_DAY), is24)
         val minute = "%02d".format(now.get(Calendar.MINUTE))
         val cx = sizePx / 2f
         val hourY = sizePx * 0.44f
@@ -1539,11 +1669,11 @@ fun drawPixelOutlineDigital(
      * down-right (the whole look is the shadow). Even Minimal keeps a faint
      * long shadow — that is the design of this clock.
      */
-    fun drawMinimal3DDigital(sizePx: Int, style: String = WidgetHubPrefs.STYLE_3D): Bitmap {
+    fun drawMinimal3DDigital(sizePx: Int, style: String = WidgetHubPrefs.STYLE_3D, is24: Boolean = true): Bitmap {
         val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val now = Calendar.getInstance()
-        val hour = "%02d".format(now.get(Calendar.HOUR_OF_DAY))
+        val hour = hourText(now.get(Calendar.HOUR_OF_DAY), is24)
         val minute = "%02d".format(now.get(Calendar.MINUTE))
         val cx = sizePx / 2f
         val hourY = sizePx * 0.44f
@@ -1590,11 +1720,11 @@ fun drawPixelOutlineDigital(
      * and a soft shadow. Simple keeps the gradient flat; Minimal is a
      * thin single-colour violet.
      */
-    fun drawAurora3DDigital(sizePx: Int, style: String = WidgetHubPrefs.STYLE_3D): Bitmap {
+    fun drawAurora3DDigital(sizePx: Int, style: String = WidgetHubPrefs.STYLE_3D, is24: Boolean = true): Bitmap {
         val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val now = Calendar.getInstance()
-        val hour = "%02d".format(now.get(Calendar.HOUR_OF_DAY))
+        val hour = hourText(now.get(Calendar.HOUR_OF_DAY), is24)
         val minute = "%02d".format(now.get(Calendar.MINUTE))
         val cx = sizePx / 2f
         val hourY = sizePx * 0.44f
@@ -1650,11 +1780,11 @@ fun drawPixelOutlineDigital(
      * dark-gold extrusion behind, soft shadow. Distinct from Metal (which
      * is silver). Simple keeps the gradient flat; Minimal is thin dark gold.
      */
-    fun drawGold3DDigital(sizePx: Int, style: String = WidgetHubPrefs.STYLE_3D): Bitmap {
+    fun drawGold3DDigital(sizePx: Int, style: String = WidgetHubPrefs.STYLE_3D, is24: Boolean = true): Bitmap {
         val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val now = Calendar.getInstance()
-        val hour = "%02d".format(now.get(Calendar.HOUR_OF_DAY))
+        val hour = hourText(now.get(Calendar.HOUR_OF_DAY), is24)
         val minute = "%02d".format(now.get(Calendar.MINUTE))
         val cx = sizePx / 2f
         val hourY = sizePx * 0.44f
@@ -1704,11 +1834,11 @@ fun drawPixelOutlineDigital(
      * pale-cyan inner edge. Distinct from Neon (solid pink fill) and
      * from Pixel Outline (accent outline, no glow, no extrusion).
      */
-    fun drawOutlineNeon3DDigital(sizePx: Int, style: String = WidgetHubPrefs.STYLE_3D): Bitmap {
+    fun drawOutlineNeon3DDigital(sizePx: Int, style: String = WidgetHubPrefs.STYLE_3D, is24: Boolean = true): Bitmap {
         val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val now = Calendar.getInstance()
-        val hour = "%02d".format(now.get(Calendar.HOUR_OF_DAY))
+        val hour = hourText(now.get(Calendar.HOUR_OF_DAY), is24)
         val minute = "%02d".format(now.get(Calendar.MINUTE))
         val cx = sizePx / 2f
         val hourY = sizePx * 0.44f
@@ -1771,11 +1901,11 @@ fun drawPixelOutlineDigital(
      * shadow. Distinct from Clay (peach, puffy) and Metal (silver).
      * Simple keeps the gradient flat; Minimal is thin dark wood.
      */
-    fun drawWood3DDigital(sizePx: Int, style: String = WidgetHubPrefs.STYLE_3D): Bitmap {
+    fun drawWood3DDigital(sizePx: Int, style: String = WidgetHubPrefs.STYLE_3D, is24: Boolean = true): Bitmap {
         val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val now = Calendar.getInstance()
-        val hour = "%02d".format(now.get(Calendar.HOUR_OF_DAY))
+        val hour = hourText(now.get(Calendar.HOUR_OF_DAY), is24)
         val minute = "%02d".format(now.get(Calendar.MINUTE))
         val cx = sizePx / 2f
         val hourY = sizePx * 0.44f
@@ -2122,7 +2252,7 @@ fun drawPixelOutlineDigital(
     }
 
     /** 1. Nothing Dot Clock — black circle, dot-matrix HH:MM. */
-    fun drawNothingDotClock(context: Context, sizePx: Int): Bitmap {
+    fun drawNothingDotClock(context: Context, sizePx: Int, is24: Boolean = true): Bitmap {
         // v1.2: rounded-square face like the approved preview image (was a
         // circle). The root layout also carries the same black background,
         // so the face always fills the widget.
@@ -2130,7 +2260,7 @@ fun drawPixelOutlineDigital(
         val cx = sizePx / 2f
         val cy = sizePx / 2f
         val now = Calendar.getInstance()
-        val time = "%02d:%02d".format(now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE))
+        val time = timeText(now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE), is24)
         val pitch = sizePx * 0.030f
         val textHeight = 7f * pitch
         drawDotText(canvas, time, cx, cy - textHeight / 2f, pitch, Color.WHITE)
@@ -2187,7 +2317,7 @@ fun drawPixelOutlineDigital(
     /** 3. Nothing World Clock — 3 cities in one black bar, each with a
      *  day/night icon, dot-matrix time + city code + offset from this
      *  phone's timezone, and a day timeline with a dot at "now". */
-    fun drawNothingWorldClock(context: Context, widthPx: Int, heightPx: Int): Bitmap {
+    fun drawNothingWorldClock(context: Context, widthPx: Int, heightPx: Int, is24: Boolean = true): Bitmap {
         val (bitmap, canvas) = nothingFace(widthPx, heightPx, heightPx * 0.12f)
         val white = Color.WHITE
         val cities = listOf(
@@ -2228,7 +2358,7 @@ fun drawPixelOutlineDigital(
                     heightPx * 0.045f, paint(nothingBlack(), 0f, Paint.Style.FILL),
                 )
             }
-            val time = "%02d:%02d".format(hour, minute)
+            val time = timeText(hour, minute, is24)
             val colMax = colW * 0.92f
             drawDotText(canvas, time, cx, heightPx * 0.34f,
                 fitPitch(time, colMax, pitch), white)
@@ -2543,25 +2673,37 @@ fun drawPixelOutlineDigital(
                 hasSongs = true,
             )
         }
-        return MusicUiState(
-            title = "Tap to open your music app",
-            artist = "Nothing playing right now",
-            isPlaying = false, progress = 0, positionText = "",
-            art = null, external = false, hasSongs = false,
-        )
+        // Two different empty states: without notification access the
+        // widgets can never see a session, so say so (the tap opens the
+        // notification-access page); with access, nothing is playing.
+        return if (!com.widgethub.app.MediaControlService.isListenerEnabled(context)) {
+            MusicUiState(
+                title = "Music needs notification access",
+                artist = "Tap to allow, then play a song",
+                isPlaying = false, progress = 0, positionText = "",
+                art = null, external = false, hasSongs = false,
+            )
+        } else {
+            MusicUiState(
+                title = "Tap to open your music app",
+                artist = "Nothing playing right now",
+                isPlaying = false, progress = 0, positionText = "",
+                art = null, external = false, hasSongs = false,
+            )
+        }
     }
 
     /** Re-draw every music widget (used by MediaControlService on every
      *  session change, and after Stop so all of them show "stopped"). */
     fun refreshMusicWidgets(context: Context) {
-        MusicWidget.refresh(context)
-        SpotifyMusicWidget.refresh(context)
-        YtMusicWidget.refresh(context)
-        MinimalMusicWidget.refresh(context)
-        BannerMusicWidget.refresh(context)
-        VinylMusicWidget.refresh(context)
-        NothingMusicWidget.refresh(context)
-        AodMusicWidget.refresh(context)
+        safeRefresh("MusicWidget") { MusicWidget.refresh(context) }
+        safeRefresh("SpotifyMusicWidget") { SpotifyMusicWidget.refresh(context) }
+        safeRefresh("YtMusicWidget") { YtMusicWidget.refresh(context) }
+        safeRefresh("MinimalMusicWidget") { MinimalMusicWidget.refresh(context) }
+        safeRefresh("BannerMusicWidget") { BannerMusicWidget.refresh(context) }
+        safeRefresh("VinylMusicWidget") { VinylMusicWidget.refresh(context) }
+        safeRefresh("NothingMusicWidget") { NothingMusicWidget.refresh(context) }
+        safeRefresh("AodMusicWidget") { AodMusicWidget.refresh(context) }
     }
 
     /** Accent placeholder banner shown when a song has no embedded art:
@@ -2756,13 +2898,11 @@ fun drawPixelOutlineDigital(
 
     /** AOD 1. Digital Clock — 4x2. Big thin white digits "10:09" on one
      *  line, small grey-white date line underneath. Live time + date. */
-    fun drawAodDigital(widthPx: Int, heightPx: Int): Bitmap {
+    fun drawAodDigital(widthPx: Int, heightPx: Int, is24: Boolean = true): Bitmap {
         val bitmap = aodCanvas(widthPx, heightPx)
         val canvas = Canvas(bitmap)
         val now = Calendar.getInstance()
-        val time = "%02d:%02d".format(
-            now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE),
-        )
+        val time = timeText(now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE), is24)
         val date = java.text.SimpleDateFormat(
             "EEEE, d MMMM", java.util.Locale.getDefault(),
         ).format(now.time)
@@ -2818,13 +2958,11 @@ fun drawPixelOutlineDigital(
 
     /** AOD 3. Date Clock — 4x2. Big thin white OUTLINE digits "05:00"
      *  (stroke only, like the reference), date line underneath. */
-    fun drawAodDate(widthPx: Int, heightPx: Int): Bitmap {
+    fun drawAodDate(widthPx: Int, heightPx: Int, is24: Boolean = true): Bitmap {
         val bitmap = aodCanvas(widthPx, heightPx)
         val canvas = Canvas(bitmap)
         val now = Calendar.getInstance()
-        val time = "%02d:%02d".format(
-            now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE),
-        )
+        val time = timeText(now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE), is24)
         val date = java.text.SimpleDateFormat(
             "EEEE, d MMMM", java.util.Locale.getDefault(),
         ).format(now.time)
@@ -3046,11 +3184,11 @@ fun drawPixelOutlineDigital(
      *  "10 08" (hour white, minute grey-blue), "SATURDAY" below, "12/5"
      *  below that — all left-aligned, stacked. Condensed look via the
      *  system sans-serif-condensed family + a horizontal squeeze. */
-    fun drawAodBoldCondensedDate(sizePx: Int): Bitmap {
+    fun drawAodBoldCondensedDate(sizePx: Int, is24: Boolean = true): Bitmap {
         val bitmap = aodCanvas(sizePx, sizePx)
         val canvas = Canvas(bitmap)
         val now = Calendar.getInstance()
-        val hour = "%02d".format(now.get(Calendar.HOUR_OF_DAY))
+        val hour = hourText(now.get(Calendar.HOUR_OF_DAY), is24)
         val minute = "%02d".format(now.get(Calendar.MINUTE))
         val dayName = java.text.SimpleDateFormat(
             "EEEE", java.util.Locale.getDefault(),
@@ -3088,99 +3226,77 @@ fun drawPixelOutlineDigital(
      *  tilted light pill bottom left. Sketchy feel via the tilt, the
      *  double-stroke digits and the wobbly pill (same hand-drawn language
      *  as the app's 3D Sketch style). */
-    fun drawAodPlayfulHanddrawn(widthPx: Int, heightPx: Int): Bitmap {
+    /** AOD 10. Playful Hand-Drawn — 4x2. v1.8: the digits and words are
+     *  no longer drawText — they are the Gochi Hand glyph PNGs from
+     *  assets/glyphs (playful-cream digits, playful-grey words,
+     *  playful-ink for the circled date and the pill text), composited
+     *  exactly like digit-assets/previews/1_playful_clock.png, recomposed
+     *  for the wide 4x2 face (bigger digits, same elements and stagger).
+     *  The face stays fully transparent; the black in the preview is the
+     *  wallpaper behind it.
+     *
+     *  The live face is 4x2 wide, so the layout is recomposed for the
+     *  wide canvas (bigger digits than the square design preview) — the
+     *  same elements, the same playful stagger, filling the wide face. */
+    fun drawAodPlayfulHanddrawn(context: Context, widthPx: Int, heightPx: Int, is24: Boolean = true): Bitmap {
         val bitmap = aodCanvas(widthPx, heightPx)
         val canvas = Canvas(bitmap)
         val now = Calendar.getInstance()
-        val time = "%02d:%02d".format(
-            now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE),
-        )
+        val hourStr = hourText(now.get(Calendar.HOUR_OF_DAY), is24)
+        val minuteStr = "%02d".format(now.get(Calendar.MINUTE))
         val month = java.text.SimpleDateFormat(
-            "MMMM", java.util.Locale.getDefault(),
-        ).format(now.time).uppercase(java.util.Locale.getDefault())
+            "MMMM", java.util.Locale.ENGLISH,
+        ).format(now.time).uppercase(java.util.Locale.ENGLISH)
         val dayName = java.text.SimpleDateFormat(
-            "EEEE", java.util.Locale.getDefault(),
-        ).format(now.time).uppercase(java.util.Locale.getDefault())
+            "EEEE", java.util.Locale.ENGLISH,
+        ).format(now.time).uppercase(java.util.Locale.ENGLISH)
         val dayNum = now.get(Calendar.DAY_OF_MONTH).toString()
-        val cream = Color.parseColor("#FFF6E0")
-        val pillGrey = Color.parseColor("#C9D6E0")
-        // Big cream digits, tilted, double-stroked for a hand-drawn wobble.
-        val digitPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = cream
-            textSize = heightPx * 0.52f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            textAlign = Paint.Align.CENTER
-            setShadowLayer(this.textSize * 0.06f, this.textSize * 0.02f, this.textSize * 0.03f, Color.argb(170, 0, 0, 0))
-        }
-        canvas.save()
-        canvas.rotate(-6f, widthPx * 0.46f, heightPx * 0.52f)
-        canvas.drawText(time, widthPx * 0.46f + heightPx * 0.008f, heightPx * 0.58f + heightPx * 0.010f,
-            Paint(digitPaint).apply { color = Color.parseColor("#D8CDB2") })
-        canvas.drawText(time, widthPx * 0.46f, heightPx * 0.58f, digitPaint)
-        canvas.restore()
+        val cream = Color.parseColor("#FEF8EC")
+        val pillGrey = Color.parseColor("#CFD8DD")
+        val ink = Color.parseColor("#232323")
+        val w = widthPx.toFloat()
+        val h = heightPx.toFloat()
+        // Big cream digits: "10" upper left, "09" a touch lower right.
+        val digitH = h * 0.58f
+        GlyphSheet.drawDigits(canvas, context, GlyphSheet.PLAYFUL_CREAM, hourStr, digitH, w * 0.03f, h * 0.10f, w * 0.006f, cream)
+        val dotR = h * 0.028f
+        val dotCx = w * 0.475f
+        canvas.drawCircle(dotCx, h * 0.30f, dotR, paint(cream, 0f, Paint.Style.FILL))
+        canvas.drawCircle(dotCx, h * 0.46f, dotR, paint(cream, 0f, Paint.Style.FILL))
+        GlyphSheet.drawDigits(canvas, context, GlyphSheet.PLAYFUL_CREAM, minuteStr, digitH, w * 0.51f, h * 0.20f, w * 0.006f, cream)
         // "DECEMBER" top right.
-        val monthPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = pillGrey
-            textSize = heightPx * 0.13f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            textAlign = Paint.Align.RIGHT
-            setShadowLayer(this.textSize * 0.06f, this.textSize * 0.02f, this.textSize * 0.03f, Color.argb(170, 0, 0, 0))
-        }
-        canvas.drawText(month, widthPx * 0.96f, heightPx * 0.18f, monthPaint)
-        // Date circle top right + little hand-drawn swoosh arc beside it.
-        val circleCx = widthPx * 0.88f
-        val circleCy = heightPx * 0.44f
-        val circleR = heightPx * 0.14f
-        canvas.drawCircle(circleCx, circleCy, circleR, aodPaint(pillGrey, 0f, Paint.Style.FILL, heightPx.toFloat()))
-        val numPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.BLACK
-            textSize = heightPx * 0.17f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            textAlign = Paint.Align.CENTER
-        }
-        canvas.drawText(dayNum, circleCx, circleCy + heightPx * 0.17f * 0.35f, numPaint)
-        val swoosh = RectF(
-            circleCx - circleR * 1.7f, circleCy - circleR * 1.1f,
-            circleCx - circleR * 0.7f, circleCy + circleR * 1.3f,
-        )
-        canvas.drawArc(swoosh, 200f, 110f, false,
-            aodPaint(pillGrey, heightPx * 0.012f, Paint.Style.STROKE, heightPx.toFloat()))
-        // "TODAY IS" small above the pill, pill bottom left, both tilted.
-        canvas.save()
-        canvas.rotate(-6f, widthPx * 0.22f, heightPx * 0.80f)
-        val todayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = pillGrey
-            textSize = heightPx * 0.075f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            textAlign = Paint.Align.LEFT
-            setShadowLayer(this.textSize * 0.06f, this.textSize * 0.02f, this.textSize * 0.03f, Color.argb(170, 0, 0, 0))
-        }
-        canvas.drawText("TODAY IS", widthPx * 0.05f, heightPx * 0.70f, todayPaint)
-        val pill = RectF(
-            widthPx * 0.03f, heightPx * 0.74f,
-            widthPx * 0.42f, heightPx * 0.92f,
-        )
-        canvas.drawRoundRect(pill, heightPx * 0.09f, heightPx * 0.09f,
-            aodPaint(pillGrey, 0f, Paint.Style.FILL, heightPx.toFloat()))
-        val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.BLACK
-            textSize = heightPx * 0.10f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            textAlign = Paint.Align.CENTER
-        }
-        canvas.drawText(dayName, pill.centerX(), heightPx * 0.74f + heightPx * 0.125f, pillPaint)
-        canvas.restore()
+        val monthH = h * 0.10f
+        val monthW = GlyphSheet.wordWidth(context, GlyphSheet.PLAYFUL_GREY, month, monthH)
+        GlyphSheet.drawWord(canvas, context, GlyphSheet.PLAYFUL_GREY, month, monthH, w * 0.97f - monthW, h * 0.07f, pillGrey)
+        // Date circle top right with the day number in ink.
+        val circleCx = w * 0.885f
+        val circleCy = h * 0.38f
+        val circleR = h * 0.115f
+        canvas.drawCircle(circleCx, circleCy, circleR, paint(pillGrey, 0f, Paint.Style.FILL))
+        val dayH = h * 0.17f
+        val dayW = GlyphSheet.digitsWidth(context, GlyphSheet.PLAYFUL_INK, dayNum, dayH)
+        GlyphSheet.drawDigits(canvas, context, GlyphSheet.PLAYFUL_INK, dayNum, dayH, circleCx - dayW / 2f, circleCy - dayH / 2f, 0f, ink)
+        // "TODAY IS" small above the pill, pill bottom left.
+        val todayH = h * 0.075f
+        var tx = w * 0.03f
+        tx = GlyphSheet.drawWord(canvas, context, GlyphSheet.PLAYFUL_GREY, "TODAY", todayH, tx, h * 0.60f, pillGrey)
+        GlyphSheet.drawWord(canvas, context, GlyphSheet.PLAYFUL_GREY, "IS", todayH, tx + w * 0.017f, h * 0.60f, pillGrey)
+        val pill = RectF(w * 0.01f, h * 0.70f, w * 0.46f, h * 0.93f)
+        canvas.drawRoundRect(pill, h * 0.08f, h * 0.08f, paint(pillGrey, 0f, Paint.Style.FILL))
+        val pillH = h * 0.11f
+        val pillW = GlyphSheet.wordWidth(context, GlyphSheet.PLAYFUL_INK, dayName, pillH)
+        GlyphSheet.drawWord(canvas, context, GlyphSheet.PLAYFUL_INK, dayName, pillH, (pill.width() - pillW) / 2f, pill.top + (pill.height() - pillH) / 2f, ink)
         return bitmap
     }
 
     /** AOD 11. Serif Stacked — 2x2. Small "Sat, 5 Dec" top left, large
      *  elegant serif digits stacked and centre-aligned — "10" light
      *  blue-grey, "08" light beige/pink. System serif, no custom font. */
-    fun drawAodSerifStacked(sizePx: Int): Bitmap {
+    fun drawAodSerifStacked(sizePx: Int, is24: Boolean = true): Bitmap {
         val bitmap = aodCanvas(sizePx, sizePx)
         val canvas = Canvas(bitmap)
         val now = Calendar.getInstance()
-        val hour = "%02d".format(now.get(Calendar.HOUR_OF_DAY))
+        val hour = hourText(now.get(Calendar.HOUR_OF_DAY), is24)
         val minute = "%02d".format(now.get(Calendar.MINUTE))
         val date = java.text.SimpleDateFormat(
             "EEE, d MMM", java.util.Locale.getDefault(),
@@ -3214,47 +3330,49 @@ fun drawPixelOutlineDigital(
      *  "12, 3, 6, 9" in light grey with a soft darker-grey offset shadow,
      *  thick white hour/minute hands, thin cream second hand, "Sat, 5 Dec"
      *  top left. */
-    fun drawAodChunkyNumerals(sizePx: Int): Bitmap {
+    /** AOD 12. Chunky Numerals Analog — 2x2. v1.8: the numerals and the
+     *  "Sat, 5 Dec" label are the Baloo 2 ExtraBold glyph PNGs from
+     *  assets/glyphs (chunky-grey), composited exactly like
+     *  digit-assets/previews/2_chunky_analog.png. Hands stay drawn
+     *  lines: thick grey hour, thick cream minute, thin grey second. */
+    fun drawAodChunkyNumerals(context: Context, sizePx: Int): Bitmap {
         val bitmap = aodCanvas(sizePx, sizePx)
         val canvas = Canvas(bitmap)
         val now = Calendar.getInstance()
-        val date = java.text.SimpleDateFormat(
-            "EEE, d MMM", java.util.Locale.getDefault(),
-        ).format(now.time)
-        val datePaint = aodTextPaint(Color.WHITE, sizePx * 0.06f).apply {
-            textAlign = Paint.Align.LEFT
-        }
-        canvas.drawText(date, sizePx * 0.08f, sizePx * 0.11f, datePaint)
-        val cx = sizePx / 2f
-        val cy = sizePx * 0.56f
-        val ringR = sizePx * 0.28f
-        val thin = sizePx * 0.012f
-        // Chunky rounded numerals: darker offset "shadow" layer first,
-        // then the light-grey face — reads as soft depth on any wallpaper.
-        val numSize = sizePx * 0.24f
-        fun numeralPaint(color: Int): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.color = color
-            textSize = numSize
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            textAlign = Paint.Align.CENTER
-        }
-        val shadowPaint = numeralPaint(Color.parseColor("#5A6470"))
-        val facePaint = numeralPaint(Color.parseColor("#C9D2DC"))
-        val dx = sizePx * 0.012f
-        val dy = sizePx * 0.014f
-        val positions = listOf("12" to 0.0, "3" to 90.0, "6" to 180.0, "9" to 270.0)
-        for ((label, deg) in positions) {
-            val a = Math.toRadians(deg)
-            val x = (cx + ringR * sin(a)).toFloat()
-            val y = (cy - ringR * cos(a)).toFloat() + numSize * 0.35f
-            canvas.drawText(label, x + dx, y + dy, shadowPaint)
-            canvas.drawText(label, x, y, facePaint)
-        }
-        // Hands: thick white hour/minute, thin cream second. Lengths are
-        // relative to the numeral ring, not the full face.
+        val dayShort = java.text.SimpleDateFormat(
+            "EEE", java.util.Locale.ENGLISH,
+        ).format(now.time).uppercase(java.util.Locale.ENGLISH)
+        val monthShort = java.text.SimpleDateFormat(
+            "MMM", java.util.Locale.ENGLISH,
+        ).format(now.time).uppercase(java.util.Locale.ENGLISH)
+        val dayNum = now.get(Calendar.DAY_OF_MONTH).toString()
+        val grey = Color.parseColor("#CFD8DD")
+        val cream = Color.parseColor("#FEF8EC")
+        val s = sizePx.toFloat()
+        // "Sat, 5 Dec" top left, from glyphs.
+        val labelH = s * 0.054f
+        var lx = s * 0.056f
+        lx = GlyphSheet.drawWord(canvas, context, GlyphSheet.CHUNKY_GREY, dayShort, labelH, lx, s * 0.056f, grey)
+        val commaCx = lx + s * 0.008f
+        canvas.drawCircle(commaCx, s * 0.094f, s * 0.006f, paint(grey, 0f, Paint.Style.FILL))
+        lx = commaCx + s * 0.006f + s * 0.017f
+        lx = GlyphSheet.drawDigits(canvas, context, GlyphSheet.CHUNKY_GREY, dayNum, s * 0.057f, lx, s * 0.054f, 0f, grey)
+        GlyphSheet.drawWord(canvas, context, GlyphSheet.CHUNKY_GREY, monthShort, labelH, lx + s * 0.017f, s * 0.056f, grey)
+        val cx = s / 2f
+        val cy = s * 0.556f
+        // Chunky rounded numerals, no offset shadow — the glyphs are the art.
+        val numH = s * 0.25f
+        val w12 = GlyphSheet.digitsWidth(context, GlyphSheet.CHUNKY_GREY, "12", numH)
+        GlyphSheet.drawDigits(canvas, context, GlyphSheet.CHUNKY_GREY, "12", numH, cx - w12 / 2f, s * 0.25f, 0f, grey)
+        GlyphSheet.drawDigits(canvas, context, GlyphSheet.CHUNKY_GREY, "3", numH, s * 0.769f, s * 0.431f, 0f, grey)
+        val w6 = GlyphSheet.digitsWidth(context, GlyphSheet.CHUNKY_GREY, "6", numH)
+        GlyphSheet.drawDigits(canvas, context, GlyphSheet.CHUNKY_GREY, "6", numH, cx - w6 / 2f, s * 0.722f, 0f, grey)
+        GlyphSheet.drawDigits(canvas, context, GlyphSheet.CHUNKY_GREY, "9", numH, s * 0.083f, s * 0.431f, 0f, grey)
+        // Hands: thick grey hour, thick cream minute, thin grey second.
         val hour = now.get(Calendar.HOUR) % 12
         val minute = now.get(Calendar.MINUTE)
         val second = now.get(Calendar.SECOND)
+        val thin = s * 0.012f
         fun hand(angleDeg: Double, length: Float, width: Float, color: Int) {
             val a = Math.toRadians(angleDeg)
             canvas.drawLine(
@@ -3263,10 +3381,357 @@ fun drawPixelOutlineDigital(
                 aodPaint(color, width, Paint.Style.STROKE, sizePx.toFloat()),
             )
         }
-        hand((hour + minute / 60.0) * 30.0, ringR * 0.55f, thin * 3.0f, Color.WHITE)
-        hand((minute + second / 60.0) * 6.0, ringR * 0.72f, thin * 3.0f, Color.WHITE)
-        hand(second * 6.0, ringR * 0.75f, thin * 0.9f, Color.parseColor("#FFF3D6"))
+        hand((hour + minute / 60.0) * 30.0, s * 0.199f, thin * 2.6f, grey)
+        hand((minute + second / 60.0) * 6.0, s * 0.278f, thin * 1.25f, cream)
+        hand(second * 6.0, s * 0.306f, thin * 0.5f, grey)
         canvas.drawCircle(cx, cy, thin * 1.4f, aodPaint(Color.parseColor("#9AA3B2"), 0f, Paint.Style.FILL, sizePx.toFloat()))
+        return bitmap
+    }
+
+    /** AOD 16. Iconic Green (Sage Stacked) — 2x2. v1.8: heavy Montserrat
+     *  Black sage-green digits stacked — "10" over "05" — from the
+     *  glyph sheets, like digit-assets/previews/3_sage_stacked.png.
+     *  Digits only: the dark green in the preview is the wallpaper
+     *  behind the widget, never a widget background. */
+    fun drawSageStackedClock(context: Context, sizePx: Int, is24: Boolean = true): Bitmap {
+        val bitmap = aodCanvas(sizePx, sizePx)
+        val canvas = Canvas(bitmap)
+        val now = Calendar.getInstance()
+        val hourStr = hourText(now.get(Calendar.HOUR_OF_DAY), is24)
+        val minuteStr = "%02d".format(now.get(Calendar.MINUTE))
+        val sage = Color.parseColor("#7FA08D")
+        val s = sizePx.toFloat()
+        val digitH = s * 0.435f
+        val gap = s * 0.004f
+        val wHour = GlyphSheet.digitsWidth(context, GlyphSheet.SAGE, hourStr, digitH, gap)
+        GlyphSheet.drawDigits(canvas, context, GlyphSheet.SAGE, hourStr, digitH, (s - wHour) / 2f, s * 0.102f, gap, sage)
+        val wMin = GlyphSheet.digitsWidth(context, GlyphSheet.SAGE, minuteStr, digitH, gap)
+        GlyphSheet.drawDigits(canvas, context, GlyphSheet.SAGE, minuteStr, digitH, (s - wMin) / 2f, s * 0.463f, gap, sage)
+        return bitmap
+    }
+
+    /** AOD 17. Playful Date — 2x2. v1.8: Gochi Hand glyphs — "DECEMBER"
+     *  in grey, the big cream date "05", weekday in an ink-on-grey
+     *  pill — like digit-assets/previews/4_playful_date.png. */
+    fun drawPlayfulDate(context: Context, sizePx: Int): Bitmap {
+        val bitmap = aodCanvas(sizePx, sizePx)
+        val canvas = Canvas(bitmap)
+        val now = Calendar.getInstance()
+        val month = java.text.SimpleDateFormat(
+            "MMMM", java.util.Locale.ENGLISH,
+        ).format(now.time).uppercase(java.util.Locale.ENGLISH)
+        val dayName = java.text.SimpleDateFormat(
+            "EEEE", java.util.Locale.ENGLISH,
+        ).format(now.time).uppercase(java.util.Locale.ENGLISH)
+        val dayNum = "%02d".format(now.get(Calendar.DAY_OF_MONTH))
+        val pillGrey = Color.parseColor("#CFD8DD")
+        val cream = Color.parseColor("#FEF8EC")
+        val ink = Color.parseColor("#232323")
+        val s = sizePx.toFloat()
+        val wordH = s * 0.076f
+        val monthW = GlyphSheet.wordWidth(context, GlyphSheet.PLAYFUL_GREY, month, wordH)
+        GlyphSheet.drawWord(canvas, context, GlyphSheet.PLAYFUL_GREY, month, wordH, (s - monthW) / 2f, s * 0.157f, pillGrey)
+        val digitH = s * 0.435f
+        val gap = s * 0.006f
+        val dayW = GlyphSheet.digitsWidth(context, GlyphSheet.PLAYFUL_CREAM, dayNum, digitH, gap)
+        GlyphSheet.drawDigits(canvas, context, GlyphSheet.PLAYFUL_CREAM, dayNum, digitH, (s - dayW) / 2f, s * 0.269f, gap, cream)
+        val pill = RectF(s * 0.222f, s * 0.75f, s * 0.778f, s * 0.861f)
+        canvas.drawRoundRect(pill, s * 0.056f, s * 0.056f, paint(pillGrey, 0f, Paint.Style.FILL))
+        val pillW = GlyphSheet.wordWidth(context, GlyphSheet.PLAYFUL_INK, dayName, wordH)
+        GlyphSheet.drawWord(canvas, context, GlyphSheet.PLAYFUL_INK, dayName, wordH, (s - pillW) / 2f, pill.top + (pill.height() - wordH) / 2f, ink)
+        return bitmap
+    }
+
+    /** AOD 18. Chunky Date — 2x2. v1.8: Baloo 2 ExtraBold glyphs —
+     *  "SATURDAY", the big date "05", "DECEMBER" — all chunky-grey,
+     *  like digit-assets/previews/5_chunky_date.png. */
+    fun drawChunkyDate(context: Context, sizePx: Int): Bitmap {
+        val bitmap = aodCanvas(sizePx, sizePx)
+        val canvas = Canvas(bitmap)
+        val now = Calendar.getInstance()
+        val month = java.text.SimpleDateFormat(
+            "MMMM", java.util.Locale.ENGLISH,
+        ).format(now.time).uppercase(java.util.Locale.ENGLISH)
+        val dayName = java.text.SimpleDateFormat(
+            "EEEE", java.util.Locale.ENGLISH,
+        ).format(now.time).uppercase(java.util.Locale.ENGLISH)
+        val dayNum = "%02d".format(now.get(Calendar.DAY_OF_MONTH))
+        val grey = Color.parseColor("#CFD8DD")
+        val s = sizePx.toFloat()
+        val wordH = s * 0.072f
+        val nameW = GlyphSheet.wordWidth(context, GlyphSheet.CHUNKY_GREY, dayName, wordH)
+        GlyphSheet.drawWord(canvas, context, GlyphSheet.CHUNKY_GREY, dayName, wordH, (s - nameW) / 2f, s * 0.167f, grey)
+        val digitH = s * 0.444f
+        val gap = s * 0.006f
+        val dayW = GlyphSheet.digitsWidth(context, GlyphSheet.CHUNKY_GREY, dayNum, digitH, gap)
+        GlyphSheet.drawDigits(canvas, context, GlyphSheet.CHUNKY_GREY, dayNum, digitH, (s - dayW) / 2f, s * 0.259f, gap, grey)
+        val monthW = GlyphSheet.wordWidth(context, GlyphSheet.CHUNKY_GREY, month, wordH)
+        GlyphSheet.drawWord(canvas, context, GlyphSheet.CHUNKY_GREY, month, wordH, (s - monthW) / 2f, s * 0.741f, grey)
+        return bitmap
+    }
+
+    /** "Sat, 5 Dec" top-left label from glyphs, shared by the glyph
+     *  analog faces. Words come from [wordSheet], the day number from
+     *  [digitSheet] (playful uses grey words + a cream day number);
+     *  the comma dot uses [color], the day number [digitColor]. Same
+     *  fractions as WidgetUtils.drawAodChunkyNumerals. */
+    private fun drawDateLabelTopLeft(
+        canvas: Canvas,
+        context: Context,
+        wordSheet: String,
+        digitSheet: String,
+        dayShort: String,
+        dayNum: String,
+        monthShort: String,
+        s: Float,
+        color: Int,
+        digitColor: Int,
+    ) {
+        val labelH = s * 0.054f
+        var lx = s * 0.056f
+        lx = GlyphSheet.drawWord(canvas, context, wordSheet, dayShort, labelH, lx, s * 0.056f, color)
+        val commaCx = lx + s * 0.008f
+        canvas.drawCircle(commaCx, s * 0.094f, s * 0.006f, paint(color, 0f, Paint.Style.FILL))
+        lx = commaCx + s * 0.006f + s * 0.017f
+        lx = GlyphSheet.drawDigits(canvas, context, digitSheet, dayNum, s * 0.057f, lx, s * 0.054f, 0f, digitColor)
+        GlyphSheet.drawWord(canvas, context, wordSheet, monthShort, labelH, lx + s * 0.017f, s * 0.056f, color)
+    }
+
+    /** Centred "SAT - 5 DEC" date line from glyphs, for the glyph
+     *  digital faces. Same fractions as digit-assets/previews
+     *  7_chunky_digital.png and 10_outline_digital.png. */
+    private fun drawDateLineCentered(
+        canvas: Canvas,
+        context: Context,
+        sheet: String,
+        dayShort: String,
+        dayNum: String,
+        monthShort: String,
+        s: Float,
+        color: Int,
+    ) {
+        val wordH = s * 0.0574f
+        val digitH = s * 0.0611f
+        val gap = s * 0.0130f
+        val dotR = s * 0.0056f
+        val totalW = GlyphSheet.wordWidth(context, sheet, dayShort, wordH) + gap +
+            dotR * 2f + gap +
+            GlyphSheet.digitsWidth(context, sheet, dayNum, digitH) + gap +
+            GlyphSheet.wordWidth(context, sheet, monthShort, wordH)
+        var x = (s - totalW) / 2f
+        x = GlyphSheet.drawWord(canvas, context, sheet, dayShort, wordH, x, s * 0.7685f, color)
+        x += gap
+        canvas.drawCircle(x + dotR, s * 0.8037f, dotR, paint(color, 0f, Paint.Style.FILL))
+        x += dotR * 2f + gap
+        x = GlyphSheet.drawDigits(canvas, context, sheet, dayNum, digitH, x, s * 0.7667f, 0f, color)
+        x += gap
+        GlyphSheet.drawWord(canvas, context, sheet, monthShort, wordH, x, s * 0.7685f, color)
+    }
+
+    /** Centred "HH:MM" row from glyphs, with the colon drawn as two
+     *  solid dots in [colonColor]. GlyphSheet.drawDigits skips
+     *  non-digits, so the colon slot is measured and drawn here. Same
+     *  slot math as the design previews (render_previews.py). */
+    private fun drawDigitalTime(
+        canvas: Canvas,
+        context: Context,
+        sheet: String,
+        hourStr: String,
+        minuteStr: String,
+        digitH: Float,
+        topY: Float,
+        s: Float,
+        gap: Float,
+        color: Int,
+        colonColor: Int,
+    ) {
+        val dotR = digitH / 16f
+        val colonW = digitH / 8f + digitH / 10f
+        val totalW = GlyphSheet.digitsWidth(context, sheet, hourStr, digitH, gap) + gap +
+            colonW + gap +
+            GlyphSheet.digitsWidth(context, sheet, minuteStr, digitH, gap)
+        var x = (s - totalW) / 2f
+        x = GlyphSheet.drawDigits(canvas, context, sheet, hourStr, digitH, x, topY, gap, color)
+        x += gap
+        canvas.drawCircle(x + dotR, topY + digitH * 0.25f, dotR, paint(colonColor, 0f, Paint.Style.FILL))
+        canvas.drawCircle(x + dotR, topY + digitH * 0.75f, dotR, paint(colonColor, 0f, Paint.Style.FILL))
+        x += colonW + gap
+        GlyphSheet.drawDigits(canvas, context, sheet, minuteStr, digitH, x, topY, gap, color)
+    }
+
+    /** Live-time analog hands for the glyph analog faces. Angles are
+     *  degrees clockwise from 12. Same pattern as
+     *  drawAodChunkyNumerals. */
+    private fun drawAnalogHands(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        now: Calendar,
+        s: Float,
+        sizePx: Int,
+        hourColor: Int,
+        minuteColor: Int,
+        secondColor: Int,
+        dotColor: Int,
+    ) {
+        val hour = now.get(Calendar.HOUR) % 12
+        val minute = now.get(Calendar.MINUTE)
+        val second = now.get(Calendar.SECOND)
+        val thin = s * 0.012f
+        fun hand(angleDeg: Double, length: Float, width: Float, color: Int) {
+            val a = Math.toRadians(angleDeg)
+            canvas.drawLine(
+                cx, cy,
+                (cx + length * sin(a)).toFloat(), (cy - length * cos(a)).toFloat(),
+                aodPaint(color, width, Paint.Style.STROKE, sizePx.toFloat()),
+            )
+        }
+        hand((hour + minute / 60.0) * 30.0, s * 0.199f, thin * 2.6f, hourColor)
+        hand((minute + second / 60.0) * 6.0, s * 0.278f, thin * 1.25f, minuteColor)
+        hand(second * 6.0, s * 0.306f, thin * 0.5f, secondColor)
+        canvas.drawCircle(cx, cy, thin * 1.4f, aodPaint(dotColor, 0f, Paint.Style.FILL, sizePx.toFloat()))
+    }
+
+    /** AOD 19. Playful Analog — 2x2. v1.8b: Gochi Hand glyphs —
+     *  playful-cream 12/3/6/9, playful-grey "SAT, 5 DEC" label with a
+     *  cream day number, thick grey hour hand, cream minute hand, thin
+     *  grey second hand. Live time. Like
+     *  digit-assets/previews/6_playful_analog.png. */
+    fun drawPlayfulAnalog(context: Context, sizePx: Int): Bitmap {
+        val bitmap = aodCanvas(sizePx, sizePx)
+        val canvas = Canvas(bitmap)
+        val now = Calendar.getInstance()
+        val dayShort = java.text.SimpleDateFormat(
+            "EEE", java.util.Locale.ENGLISH,
+        ).format(now.time).uppercase(java.util.Locale.ENGLISH)
+        val monthShort = java.text.SimpleDateFormat(
+            "MMM", java.util.Locale.ENGLISH,
+        ).format(now.time).uppercase(java.util.Locale.ENGLISH)
+        val dayNum = now.get(Calendar.DAY_OF_MONTH).toString()
+        val grey = Color.parseColor("#CFD8DD")
+        val cream = Color.parseColor("#FEF8EC")
+        val s = sizePx.toFloat()
+        drawDateLabelTopLeft(canvas, context, GlyphSheet.PLAYFUL_GREY, GlyphSheet.PLAYFUL_CREAM, dayShort, dayNum, monthShort, s, grey, cream)
+        val cx = s / 2f
+        val cy = s * 0.556f
+        val numH = s * 0.2315f
+        val w12 = GlyphSheet.digitsWidth(context, GlyphSheet.PLAYFUL_CREAM, "12", numH)
+        GlyphSheet.drawDigits(canvas, context, GlyphSheet.PLAYFUL_CREAM, "12", numH, cx - w12 / 2f, s * 0.2685f, 0f, cream)
+        GlyphSheet.drawDigits(canvas, context, GlyphSheet.PLAYFUL_CREAM, "3", numH, s * 0.7593f, s * 0.4444f, 0f, cream)
+        val w6 = GlyphSheet.digitsWidth(context, GlyphSheet.PLAYFUL_CREAM, "6", numH)
+        GlyphSheet.drawDigits(canvas, context, GlyphSheet.PLAYFUL_CREAM, "6", numH, cx - w6 / 2f, s * 0.7222f, 0f, cream)
+        GlyphSheet.drawDigits(canvas, context, GlyphSheet.PLAYFUL_CREAM, "9", numH, s * 0.0926f, s * 0.4444f, 0f, cream)
+        drawAnalogHands(canvas, cx, cy, now, s, sizePx, grey, cream, grey, Color.parseColor("#9AA3B2"))
+        return bitmap
+    }
+
+    /** AOD 20. Chunky Digital — 2x2. v1.8b: Baloo 2 ExtraBold glyphs
+     *  — huge chunky-grey "10:08" with solid-dot colon, centred
+     *  "SAT - 5 DEC" line below. Live time. Like
+     *  digit-assets/previews/7_chunky_digital.png. */
+    fun drawChunkyDigital(context: Context, sizePx: Int, is24: Boolean = true): Bitmap {
+        val bitmap = aodCanvas(sizePx, sizePx)
+        val canvas = Canvas(bitmap)
+        val now = Calendar.getInstance()
+        val hourStr = hourText(now.get(Calendar.HOUR_OF_DAY), is24)
+        val minuteStr = "%02d".format(now.get(Calendar.MINUTE))
+        val dayShort = java.text.SimpleDateFormat(
+            "EEE", java.util.Locale.ENGLISH,
+        ).format(now.time).uppercase(java.util.Locale.ENGLISH)
+        val monthShort = java.text.SimpleDateFormat(
+            "MMM", java.util.Locale.ENGLISH,
+        ).format(now.time).uppercase(java.util.Locale.ENGLISH)
+        val dayNum = now.get(Calendar.DAY_OF_MONTH).toString()
+        val grey = Color.parseColor("#CFD8DD")
+        val s = sizePx.toFloat()
+        val digitH = s * 0.3519f
+        drawDigitalTime(canvas, context, GlyphSheet.CHUNKY_GREY, hourStr, minuteStr, digitH, s * 0.3519f, s, s * 0.0037f, grey, grey)
+        drawDateLineCentered(canvas, context, GlyphSheet.CHUNKY_GREY, dayShort, dayNum, monthShort, s, grey)
+        return bitmap
+    }
+
+    /** AOD 21. Sage Analog — 2x2. v1.8b: Montserrat Black sage glyphs —
+     *  sage 12/3/6/9, sage "SAT, 5 DEC" label, sage hour and minute
+     *  hands, thin grey second hand. Live time. Like
+     *  digit-assets/previews/8_sage_analog.png. */
+    fun drawSageAnalog(context: Context, sizePx: Int): Bitmap {
+        val bitmap = aodCanvas(sizePx, sizePx)
+        val canvas = Canvas(bitmap)
+        val now = Calendar.getInstance()
+        val dayShort = java.text.SimpleDateFormat(
+            "EEE", java.util.Locale.ENGLISH,
+        ).format(now.time).uppercase(java.util.Locale.ENGLISH)
+        val monthShort = java.text.SimpleDateFormat(
+            "MMM", java.util.Locale.ENGLISH,
+        ).format(now.time).uppercase(java.util.Locale.ENGLISH)
+        val dayNum = now.get(Calendar.DAY_OF_MONTH).toString()
+        val grey = Color.parseColor("#CFD8DD")
+        val sage = Color.parseColor("#7FA08D")
+        val s = sizePx.toFloat()
+        drawDateLabelTopLeft(canvas, context, GlyphSheet.SAGE, GlyphSheet.SAGE, dayShort, dayNum, monthShort, s, sage, sage)
+        val cx = s / 2f
+        val cy = s * 0.556f
+        val numH = s * 0.2315f
+        val w12 = GlyphSheet.digitsWidth(context, GlyphSheet.SAGE, "12", numH)
+        GlyphSheet.drawDigits(canvas, context, GlyphSheet.SAGE, "12", numH, cx - w12 / 2f, s * 0.2685f, 0f, sage)
+        GlyphSheet.drawDigits(canvas, context, GlyphSheet.SAGE, "3", numH, s * 0.7593f, s * 0.4444f, 0f, sage)
+        val w6 = GlyphSheet.digitsWidth(context, GlyphSheet.SAGE, "6", numH)
+        GlyphSheet.drawDigits(canvas, context, GlyphSheet.SAGE, "6", numH, cx - w6 / 2f, s * 0.7222f, 0f, sage)
+        GlyphSheet.drawDigits(canvas, context, GlyphSheet.SAGE, "9", numH, s * 0.0926f, s * 0.4444f, 0f, sage)
+        drawAnalogHands(canvas, cx, cy, now, s, sizePx, sage, sage, grey, sage)
+        return bitmap
+    }
+
+    /** AOD 22. Sage Date — 2x2. v1.8b: Montserrat Black sage glyphs —
+     *  "DECEMBER", the big date "05", "SATURDAY" — all sage. Live
+     *  date. Like digit-assets/previews/9_sage_date.png. */
+    fun drawSageDate(context: Context, sizePx: Int): Bitmap {
+        val bitmap = aodCanvas(sizePx, sizePx)
+        val canvas = Canvas(bitmap)
+        val now = Calendar.getInstance()
+        val month = java.text.SimpleDateFormat(
+            "MMMM", java.util.Locale.ENGLISH,
+        ).format(now.time).uppercase(java.util.Locale.ENGLISH)
+        val dayName = java.text.SimpleDateFormat(
+            "EEEE", java.util.Locale.ENGLISH,
+        ).format(now.time).uppercase(java.util.Locale.ENGLISH)
+        val dayNum = "%02d".format(now.get(Calendar.DAY_OF_MONTH))
+        val sage = Color.parseColor("#7FA08D")
+        val s = sizePx.toFloat()
+        val wordH = s * 0.0722f
+        val monthW = GlyphSheet.wordWidth(context, GlyphSheet.SAGE, month, wordH)
+        GlyphSheet.drawWord(canvas, context, GlyphSheet.SAGE, month, wordH, (s - monthW) / 2f, s * 0.1667f, sage)
+        val digitH = s * 0.4352f
+        val gap = s * 0.0056f
+        val dayW = GlyphSheet.digitsWidth(context, GlyphSheet.SAGE, dayNum, digitH, gap)
+        GlyphSheet.drawDigits(canvas, context, GlyphSheet.SAGE, dayNum, digitH, (s - dayW) / 2f, s * 0.2685f, gap, sage)
+        val nameW = GlyphSheet.wordWidth(context, GlyphSheet.SAGE, dayName, wordH)
+        GlyphSheet.drawWord(canvas, context, GlyphSheet.SAGE, dayName, wordH, (s - nameW) / 2f, s * 0.7407f, sage)
+        return bitmap
+    }
+
+    /** AOD 23. Outline Digital — 2x2. v1.8b: Baloo 2 ExtraBold
+     *  stroke-only outline glyphs — huge "10:08" with solid-dot colon
+     *  in grey, centred solid "SAT - 5 DEC" line below. Live time.
+     *  Like digit-assets/previews/10_outline_digital.png. */
+    fun drawOutlineDigital(context: Context, sizePx: Int, is24: Boolean = true): Bitmap {
+        val bitmap = aodCanvas(sizePx, sizePx)
+        val canvas = Canvas(bitmap)
+        val now = Calendar.getInstance()
+        val hourStr = hourText(now.get(Calendar.HOUR_OF_DAY), is24)
+        val minuteStr = "%02d".format(now.get(Calendar.MINUTE))
+        val dayShort = java.text.SimpleDateFormat(
+            "EEE", java.util.Locale.ENGLISH,
+        ).format(now.time).uppercase(java.util.Locale.ENGLISH)
+        val monthShort = java.text.SimpleDateFormat(
+            "MMM", java.util.Locale.ENGLISH,
+        ).format(now.time).uppercase(java.util.Locale.ENGLISH)
+        val dayNum = now.get(Calendar.DAY_OF_MONTH).toString()
+        val grey = Color.parseColor("#CFD8DD")
+        val s = sizePx.toFloat()
+        val digitH = s * 0.3519f
+        drawDigitalTime(canvas, context, GlyphSheet.CHUNKY_OUTLINE, hourStr, minuteStr, digitH, s * 0.3519f, s, s * 0.0037f, grey, grey)
+        drawDateLineCentered(canvas, context, GlyphSheet.CHUNKY_GREY, dayShort, dayNum, monthShort, s, grey)
         return bitmap
     }
 
@@ -3410,13 +3875,11 @@ fun drawPixelOutlineDigital(
      *  edge to edge, small date line + battery line underneath.
      *  Transparent (v1.5). Unlike AOD Digital (centred, date only), this
      *  one is left-aligned and adds the battery state. */
-    fun drawAodEdgeClock(widthPx: Int, heightPx: Int, percent: Int, charging: Boolean): Bitmap {
+    fun drawAodEdgeClock(widthPx: Int, heightPx: Int, percent: Int, charging: Boolean, is24: Boolean = true): Bitmap {
         val bitmap = aodCanvas(widthPx, heightPx)
         val canvas = Canvas(bitmap)
         val now = Calendar.getInstance()
-        val time = "%02d:%02d".format(
-            now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE),
-        )
+        val time = timeText(now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE), is24)
         val date = java.text.SimpleDateFormat(
             "EEEE, d MMMM", java.util.Locale.getDefault(),
         ).format(now.time)
@@ -3566,6 +4029,19 @@ fun drawPixelOutlineDigital(
     }
 
     // ------------------------------------------------------------------ gallery
+    /** The photo permission for this Android version (media on 13+, storage below). */
+    fun photoPermission(): String =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            android.Manifest.permission.READ_MEDIA_IMAGES
+        } else {
+            android.Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+
+    /** True when the app may read the gallery. */
+    fun hasPhotoPermission(context: Context): Boolean =
+        ContextCompat.checkSelfPermission(context, photoPermission()) ==
+            PackageManager.PERMISSION_GRANTED
+
     /** How many photos are in the phone's gallery (0 without permission). */
     fun galleryPhotoCount(context: Context): Int {
         val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

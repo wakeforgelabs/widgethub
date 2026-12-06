@@ -7,6 +7,7 @@ import android.widget.RemoteViews
 import com.widgethub.app.R
 import com.widgethub.app.SunriseCalculator
 import com.widgethub.app.WidgetHubPrefs
+import com.widgethub.app.WidgetUpdateScheduler
 
 /**
  * Sunrise / Sunset — 4×2, transparent. A sun arc over a horizon line,
@@ -26,6 +27,12 @@ class SunriseSunsetWidget : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
+        refresh(context)
+    }
+
+    override fun onEnabled(context: Context) {
+        WidgetUpdateScheduler.startClockTicks(context)
+        WidgetUpdateScheduler.startClockWork(context)
         refresh(context)
     }
 

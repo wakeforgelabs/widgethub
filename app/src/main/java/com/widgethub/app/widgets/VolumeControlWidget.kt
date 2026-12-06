@@ -8,6 +8,7 @@ import android.media.AudioManager
 import android.util.TypedValue
 import android.widget.RemoteViews
 import com.widgethub.app.R
+import com.widgethub.app.WidgetUpdateScheduler
 
 /**
  * Volume — 2x2. Real media (music) volume: the % and bar show the
@@ -24,6 +25,12 @@ class VolumeControlWidget : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
+        refresh(context)
+    }
+
+    override fun onEnabled(context: Context) {
+        WidgetUpdateScheduler.startClockTicks(context)
+        WidgetUpdateScheduler.startClockWork(context)
         refresh(context)
     }
 

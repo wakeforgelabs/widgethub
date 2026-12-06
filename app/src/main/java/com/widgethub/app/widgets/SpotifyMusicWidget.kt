@@ -67,12 +67,13 @@ class SpotifyMusicWidget : AppWidgetProvider() {
                 if (state.isPlaying) R.drawable.ic_pause_white else R.drawable.ic_play_white,
             )
             wireButtons(context, views, SpotifyMusicWidget::class.java, 211)
-            // Empty state: tapping the widget body opens the phone's music
-            // app. While a session is playing, the title opens the Music tab.
+            // Empty state: tapping opens the notification-access page
+            // when that access is missing, else the phone's music app.
+            // While a session is playing, the title opens the Music tab.
             if (!state.hasSongs) {
                 views.setOnClickPendingIntent(
                     R.id.widget_root,
-                    WidgetUtils.openMusicAppPendingIntent(context, 219),
+                    WidgetUtils.musicEmptyTapPendingIntent(context, 219),
                 )
             } else {
                 views.setOnClickPendingIntent(

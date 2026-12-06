@@ -62,12 +62,13 @@ class YtMusicWidget : AppWidgetProvider() {
                 if (state.isPlaying) R.drawable.ic_pause_white else R.drawable.ic_play_white,
             )
             SpotifyMusicWidget.wireButtons(context, views, YtMusicWidget::class.java, 221)
-            // Empty state: tapping the widget body opens the phone's music
-            // app. While a session is playing, the title opens the Music tab.
+            // Empty state: tapping opens the notification-access page
+            // when that access is missing, else the phone's music app.
+            // While a session is playing, the title opens the Music tab.
             if (!state.hasSongs) {
                 views.setOnClickPendingIntent(
                     R.id.widget_root,
-                    WidgetUtils.openMusicAppPendingIntent(context, 229),
+                    WidgetUtils.musicEmptyTapPendingIntent(context, 229),
                 )
             } else {
                 views.setOnClickPendingIntent(

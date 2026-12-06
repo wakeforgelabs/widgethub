@@ -21,7 +21,7 @@ import java.util.Locale
  *  events ("10:00 Team standup") straight from the phone's calendar via
  *  CalendarContract.Instances. Empty days say "No events today" honestly.
  *  Needs READ_CALENDAR; without it the widget says so and tapping it
- *  opens the app's Settings tab where the permission can be granted. */
+ *  asks for the permission right there (transparent trampoline). */
 class TodayScheduleWidget : AppWidgetProvider() {
 
     override fun onUpdate(
@@ -61,9 +61,14 @@ class TodayScheduleWidget : AppWidgetProvider() {
                     R.id.schedule_events,
                     "Calendar access needed — tap to allow",
                 )
+                // Tap asks for the permission right here (transparent
+                // permission trampoline) instead of opening the app's
+                // Settings tab, where the toggle was buried.
                 views.setOnClickPendingIntent(
                     R.id.widget_root,
-                    WidgetUtils.openAppTabPendingIntent(context, "settings"),
+                    WidgetUtils.permissionRequestPendingIntent(
+                        context, Manifest.permission.READ_CALENDAR, 482,
+                    ),
                 )
                 WidgetUtils.updateAll(context, TodayScheduleWidget::class.java, views)
                 return

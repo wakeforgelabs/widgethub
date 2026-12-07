@@ -14,7 +14,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -29,14 +28,17 @@ import androidx.core.app.NotificationCompat
  *     That permission is the key: Android 10+ blocks starting an
  *     activity from the background, and SYSTEM_ALERT_WINDOW is one of
  *     the documented exemptions — it is what lets the service open the
- *     AOD screen when the screen turns off, even with the app in the
- *     background. Without it the service can do nothing on screen-off.
- *  3. This foreground service watches SCREEN_OFF. When the screen turns
- *     off it wakes the screen dimly (a dim wake lock — the AOD is a
- *     black clock, full brightness is never needed) and opens
- *     AodModeActivity over the lock screen with the chosen face. The
- *     activity keeps the screen on while it is visible and closes when
- *     the user unlocks (USER_PRESENT) or taps, or after the timeout.
+ *     AOD screen when the phone wakes, even with the app in the
+ *     background. Without it the service can do nothing on wake.
+ *  3. This foreground service watches SCREEN_ON only. The AOD never
+ *     opens by itself when the screen turns off — the phone stays off
+ *     in the dark, so face unlock never wakes it and the screen never
+ *     brightens on its own. When the user wakes the phone (power
+ *     button, or tap-to-wake) the service opens AodModeActivity over
+ *     the lock screen with the chosen face, dimmed. The activity keeps
+ *     the screen on while it is visible and closes when the user
+ *     unlocks (USER_PRESENT) or taps (tap shows the lock screen), or
+ *     turns the screen off after the timeout.
  *  4. Battery optimisation exemption keeps the service alive (the
  *     onboarding "Background running" card); BOOT_COMPLETED restarts
  *     it after a reboot (ClockTickReceiver).
@@ -49,14 +51,15 @@ import androidx.core.app.NotificationCompat
  * phone can sleep. If Android or the phone maker kills the service,
  * the AOD stops appearing until the app is opened again.
  *
- * Loop fix (2026-12-07): the timeout now turns the screen off for
- * real with DevicePolicyManager.lockNow() (device admin, granted in
- * the setup screen). The screen-off that follows does not relaunch
- * the AOD, and waking the phone (power button, or tap-to-wake if the
- * phone has it) shows the AOD again — tapping the AOD shows the lock
- * screen. Before this fix the timeout only finished the activity, so
- * the lock screen stayed on, timed out, and the AOD came back: AOD,
- * lock screen, AOD, lock screen, forever.
+ * Touch-only (2026-12-07): earlier the service opened the AOD on
+ * every screen-off, and waking the screen for the AOD made face
+ * unlock brighten the screen in the dark — lock screen, screen off,
+ * AOD, bright flash, again and again. Now the AOD opens only when
+ * the user wakes the phone, and the timeout turns the screen off
+ * with DevicePolicyManager.lockNow() (device admin, granted in the
+ * setup screen). The AOD occludes the lock screen while it shows, so
+ * face unlock does not run until the user taps through to the lock
+ * screen.
  */
 class AodService : Service() {
 
@@ -70,17 +73,11 @@ class AodService : Service() {
         startForeground(NOTIFICATION_ID, buildNotification())
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                when (intent.action) {
-                    Intent.ACTION_SCREEN_OFF -> onScreenOff()
-                    Intent.ACTION_SCREEN_ON -> onScreenOn()
-                }
+                if (intent.action == Intent.ACTION_SCREEN_ON) onScreenOn()
             }
         }
         screenReceiver = receiver
-        val filter = IntentFilter().apply {
-            addAction(Intent.ACTION_SCREEN_OFF)
-            addAction(Intent.ACTION_SCREEN_ON)
-        }
+        val filter = IntentFilter(Intent.ACTION_SCREEN_ON)
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
@@ -114,31 +111,6 @@ class AodService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    /** The screen just turned off — show the chosen AOD face over the
-     *  lock screen. Guards: AOD must still be on, the overlay
-     *  permission must still be granted (the user can revoke it in
-     *  Settings; without it the launch is blocked by Android anyway),
-     *  and this screen-off must not be the one the AOD timeout itself
-     *  caused with lockNow() — relaunching there is the AOD loop. */
-    private fun onScreenOff() {
-        if (!WidgetHubPrefs.isAodEnabled(this)) return
-        if (!isOverlayGranted(this)) return
-        if (System.currentTimeMillis() - WidgetHubPrefs.aodTimeoutLockAt(this) < TIMEOUT_LOCK_GUARD_MS) return
-        try {
-            val power = getSystemService(Context.POWER_SERVICE) as PowerManager
-            val wakeLock = power.newWakeLock(
-                PowerManager.SCREEN_DIM_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP,
-                "WidgetHub:AodWake",
-            )
-            // Ten seconds is enough to wake the screen; the AOD activity
-            // keeps it on (FLAG_KEEP_SCREEN_ON) while it is visible.
-            wakeLock.acquire(10_000L)
-        } catch (_: Exception) {
-            // No wake lock — the activity still tries its own turnScreenOn.
-        }
-        launchAod("screen-off")
-    }
-
     /** The screen just turned on (power button, or tap-to-wake) — show
      *  the AOD instead of the bare lock screen, the flow Jeetu asked
      *  for: touch wakes to the AOD, tapping the AOD shows the lock
@@ -160,9 +132,8 @@ class AodService : Service() {
         }, SCREEN_ON_DELAY_MS)
     }
 
-    /** Open the AOD screen with the face the user SET. The caller owns
-     *  the wake lock when one is needed (screen-off); on screen-on the
-     *  screen is already on. */
+    /** Open the AOD screen with the face the user SET. The screen is
+     *  already on when this runs (screen-on trigger). */
     private fun launchAod(from: String) {
         lastLaunchAt = System.currentTimeMillis()
         val intent = Intent(this, AodModeActivity::class.java).apply {
@@ -204,7 +175,7 @@ class AodService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("WidgetHub AOD is on")
-            .setContentText("Your lock screen clock shows when the screen turns off")
+            .setContentText("Your lock screen clock shows when you wake the phone")
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentIntent(pending)
             .setOngoing(true)
@@ -215,9 +186,6 @@ class AodService : Service() {
         const val CHANNEL_ID = "aod_service"
         const val NOTIFICATION_ID = 103
         private const val TAG = "AodService"
-        /** After a timeout lock, screen-off inside this window is the
-         *  lock itself — do not relaunch the AOD there (the loop). */
-        private const val TIMEOUT_LOCK_GUARD_MS = 10_000L
         /** After any AOD launch, screen-on inside this window is the
          *  launch itself — do not launch again. */
         private const val RELAUNCH_GUARD_MS = 5_000L

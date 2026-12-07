@@ -266,19 +266,6 @@ object WidgetHubPrefs {
     fun setAodTimeoutSec(context: Context, seconds: Int) =
         prefs(context).edit { putInt(KEY_AOD_TIMEOUT_SEC, seconds) }
 
-    // AOD loop fix (2026-12-07): when the AOD timeout turns the screen
-    // off with DevicePolicyManager.lockNow(), the SCREEN_OFF that
-    // follows must NOT relaunch the AOD — that is the loop. The service
-    // reads this timestamp on screen-off and skips the launch for a
-    // few seconds after a timeout lock. 0 = no timeout lock happened.
-    const val KEY_AOD_TIMEOUT_LOCK_AT = "aod_timeout_lock_at"
-
-    fun aodTimeoutLockAt(context: Context): Long =
-        prefs(context).getLong(KEY_AOD_TIMEOUT_LOCK_AT, 0L)
-
-    fun setAodTimeoutLockAt(context: Context, at: Long) =
-        prefs(context).edit { putLong(KEY_AOD_TIMEOUT_LOCK_AT, at) }
-
     fun aodClockScale(context: Context): Float =
         prefs(context).getFloat(KEY_AOD_CLOCK_SCALE, DEFAULT_AOD_CLOCK_SCALE)
             .coerceIn(0.6f, 1.4f)

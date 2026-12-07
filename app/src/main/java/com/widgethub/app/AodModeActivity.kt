@@ -69,21 +69,22 @@ import kotlinx.coroutines.withContext
  * detail-screen live preview), refreshed every second while it is
  * visible.
  *
- * v2.1: this is also what the AOD service opens on screen-off, with
- * the face the user SET in the AOD setup screen (persisted choice).
- * When no widget id is passed, the persisted AOD face is used. The
- * screen now closes itself when the user unlocks (USER_PRESENT), turns
- * off after the setup timeout when auto-launched, and shifts the clock
- * a few pixels every minute so the same pixels are never lit for hours
- * (burn-in protection, like other AOD apps). A "Change face" button
- * opens the AOD setup screen — the "set" option Jeetu asked for.
+ * v2.1: this is also what the AOD service opens when the user wakes
+ * the phone, with the face the user SET in the AOD setup screen
+ * (persisted choice). When no widget id is passed, the persisted AOD
+ * face is used. The screen now closes itself when the user unlocks
+ * (USER_PRESENT), turns off after the setup timeout when auto-launched,
+ * and shifts the clock a few pixels every minute so the same pixels
+ * are never lit for hours (burn-in protection, like other AOD apps).
+ * A "Change face" button opens the AOD setup screen — the "set" option
+ * Jeetu asked for.
  *
  * Honest limit, also shown in the app: Android does not let a
  * third-party app replace the system Always On Display, so this is
  * WidgetHub's own AOD-style screen, not the system AOD. It only runs
- * while the user opens it (or while the AOD service wakes it on
- * screen-off) — it cannot wake the phone by itself when the screen
- * is off.
+ * while the user opens it (or while the AOD service opens it when the
+ * user wakes the phone) — it cannot wake the phone by itself when the
+ * screen is off.
  */
 class AodModeActivity : ComponentActivity() {
 
@@ -117,18 +118,16 @@ class AodModeActivity : ComponentActivity() {
 
     /** The setup timeout ended on an auto-launched AOD. Turn the screen
      *  off for real (device admin lockNow) instead of only finishing —
-     *  finishing leaves the lock screen on, the screen times out, and
-     *  the AOD comes back: the loop Jeetu reported. The timestamp is
-     *  recorded first so the service does not relaunch the AOD on the
-     *  screen-off that follows. Without device admin, fall back to the
-     *  old exit (lock screen). */
+     *  finishing leaves the lock screen on. Nothing relaunches the AOD
+     *  after that, because the service only opens it when the user
+     *  wakes the phone. Without device admin, fall back to the old
+     *  exit (lock screen). */
     private fun timeoutTurnOff() {
         if (dismissed) return
         if (!AodDeviceAdminReceiver.isActive(this)) {
             dismissToHome(goHome = autoLaunched)
             return
         }
-        WidgetHubPrefs.setAodTimeoutLockAt(this, System.currentTimeMillis())
         if (AodDeviceAdminReceiver.lockNow(this)) {
             dismissed = true
         } else {

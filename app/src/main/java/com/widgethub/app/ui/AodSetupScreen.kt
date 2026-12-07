@@ -84,11 +84,11 @@ import com.widgethub.app.WidgetInfo
  * That is what this screen does:
  *  1. Face picker — all 48 clock faces (AOD + CLOCK), tap to choose.
  *  2. Permissions — overlay (required: without it Android blocks the
- *     service from opening the AOD screen on screen-off), battery
+ *     service from opening the AOD screen when the phone wakes), battery
  *     exemption (keeps the service alive), notification access
  *     (optional: only for showing notifications on the AOD later),
  *     screen off (device admin — lets the timeout turn the screen off
- *     instead of leaving the lock screen on in a loop).
+ *     instead of leaving the lock screen on).
  *  3. Timeout — how long the AOD stays on before the screen sleeps.
  *  4. Set AOD — saves the face, starts the service, and the AOD is on.
  *     The on/off switch at the top turns it off again.
@@ -234,7 +234,7 @@ fun AodSetupScreen(
         WidgetHubPrefs.setAodEnabled(context, true)
         aodOn = true
         AodService.start(context)
-        confirmText = "AOD set — lock your phone and the chosen clock shows on the lock screen."
+        confirmText = "AOD set — wake your phone and the chosen clock shows; it turns off again after the timeout."
     }
 
     LazyColumn(
@@ -454,12 +454,49 @@ fun AodSetupScreen(
                     )
                     AodPermissionRow(
                         title = "Screen off after timeout",
-                        detail = "Lets the AOD turn the screen off when its timeout ends. Without it the lock screen stays on and the AOD keeps coming back.",
+                        detail = "Lets the AOD turn the screen off when its timeout ends. Without it the timeout just shows the lock screen.",
                         granted = deviceAdminGranted,
                         onAllow = { openDeviceAdminSettings() },
                     )
                 }
             }
+        }
+
+        // Timeout — how long the AOD stays on before the screen turns
+        // off. Touch-only (2026-12-07): the AOD opens only when the
+        // user wakes the phone, so this is also how long it shows after
+        // a wake before it turns the screen off again.
+        item {
+            Text(
+                "Timeout",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                listOf(5 to "5 sec", 10 to "10 sec", 15 to "15 sec", 30 to "30 sec", 60 to "1 min").forEach { (sec, label) ->
+                    val selected = timeoutSec == sec
+                    OutlinedButton(
+                        onClick = { timeoutSec = sec },
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = if (selected) WidgetHubPurple else Color.Transparent,
+                            contentColor = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                        ),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+                    }
+                }
+            }
+            Text(
+                "The AOD turns the screen off after this long. Wake the phone to show it again.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+            )
         }
 
         // Set + Test.
@@ -506,9 +543,13 @@ fun AodSetupScreen(
                     "screen stays on dimly with a black clock, so it uses " +
                     "more battery than the system AOD. If Android or your " +
                     "phone maker stops the service, the AOD stops appearing " +
-                    "until you open the app again. With Screen off allowed, " +
-                    "the timeout turns the screen off; waking the phone " +
-                    "shows the AOD again, and tapping it shows the lock screen.",
+                    "until you open the app again. The AOD only appears when " +
+                    "you wake the phone (touch or power button) — it never " +
+                    "turns on by itself, so it stays off in the dark and the " +
+                    "screen never brightens for face lock on its own. With " +
+                    "Screen off allowed, the timeout turns the screen off; " +
+                    "waking the phone shows the AOD again, and tapping it " +
+                    "shows the lock screen.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                 textAlign = TextAlign.Center,

@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -94,6 +95,9 @@ class AodModeActivity : ComponentActivity() {
     private var wasLockedOnStart: Boolean = false
     private var autoLaunched: Boolean = false
     private var dismissed: Boolean = false
+    /** The one-shot timeout warning (Toast) was already shown once in
+     *  this AOD session — the retry loop must not toast every 5 sec. */
+    private var timeoutWarned: Boolean = false
 
     private fun isKeyguardLocked(): Boolean {
         val km = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager ?: return false
@@ -126,34 +130,59 @@ class AodModeActivity : ComponentActivity() {
      *  activity too: without that, a later wake resumes this dismissed
      *  activity with dead taps instead of opening a fresh AOD.
      *
+     *  Returns true when the screen is turning off (or the AOD is
+     *  already dismissed), false when it could not — the caller retries
+     *  after the same timeout, so a missing device admin does not leave
+     *  the AOD on forever: grant the admin and the next attempt turns
+     *  the screen off.
+     *
      *  When the device admin is not active (or lockNow refuses), the
      *  screen CANNOT be turned off — no third-party app can do it
      *  without the admin. The old fallback finished to the lock screen,
      *  which is exactly what Jeetu does not want. So instead the AOD
-     *  stays on and says what is missing: he can grant the admin from
-     *  the AOD setup screen, and the next timeout turns the screen off.
-     *  The AOD never exits to the lock screen on its own. */
-    private fun timeoutTurnOff() {
-        if (dismissed) return
+     *  stays on and says what is missing, and the timeout keeps
+     *  retrying. The AOD never exits to the lock screen on its own.
+     *
+     *  Before lockNow, the flags that can hold the screen on are
+     *  dropped (FLAG_KEEP_SCREEN_ON, turn-screen-on) so nothing fights
+     *  the sleep; if lockNow refuses they are put straight back so the
+     *  AOD stays over the lock screen. */
+    private fun timeoutTurnOff(): Boolean {
+        if (dismissed) return true
         if (!AodDeviceAdminReceiver.isActive(this)) {
-            Toast.makeText(
-                this,
-                "Screen off ke liye device admin chahiye — AOD setup me 'Screen off after timeout' allow karo.",
-                Toast.LENGTH_LONG,
-            ).show()
-            return
+            if (!timeoutWarned) {
+                timeoutWarned = true
+                Toast.makeText(
+                    this,
+                    "Screen off ke liye device admin chahiye — AOD setup me 'Screen off after timeout' allow karo.",
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+            return false
+        }
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setTurnScreenOn(false)
         }
         AodService.suppressNextScreenOffLaunch()
         if (AodDeviceAdminReceiver.lockNow(this)) {
             dismissed = true
             finishAndRemoveTask()
-        } else {
+            return true
+        }
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setTurnScreenOn(true)
+        }
+        if (!timeoutWarned) {
+            timeoutWarned = true
             Toast.makeText(
                 this,
                 "Screen off nahi ho paya — AOD setup me 'Screen off after timeout' dobara allow karo.",
                 Toast.LENGTH_LONG,
             ).show()
         }
+        return false
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -280,7 +309,7 @@ private fun AodModeScreen(
     isKeyguardLocked: () -> Boolean,
     onUnlocked: () -> Unit,
     onExit: () -> Unit,
-    onTimeout: () -> Unit,
+    onTimeout: () -> Boolean,
 ) {
     val context = LocalContext.current
     var face by remember { mutableStateOf<Bitmap?>(null) }
@@ -326,12 +355,20 @@ private fun AodModeScreen(
     // timeout the user picked in setup, so the phone can sleep. The
     // screen goes off with device admin lockNow — only finishing here
     // leaves the lock screen on and the AOD loops back (the bug).
+    // Retry loop (2026-12-07): the old code tried once and gave up, so
+    // a missing device admin left the AOD on forever. Now it shows a
+    // tap-to-grant prompt on the AOD and tries again after the same
+    // timeout — grant the admin and the next attempt turns it off.
+    var adminPrompt by remember { mutableStateOf(false) }
     LaunchedEffect(autoLaunched) {
         if (!autoLaunched) return@LaunchedEffect
         val seconds = WidgetHubPrefs.aodTimeoutSec(context)
         if (seconds <= 0) return@LaunchedEffect
-        delay(seconds * 1_000L)
-        onTimeout()
+        while (true) {
+            delay(seconds * 1_000L)
+            if (onTimeout()) break
+            adminPrompt = true
+        }
     }
     LaunchedEffect(widget.id) {
         while (true) {
@@ -423,5 +460,37 @@ private fun AodModeScreen(
                 .padding(bottom = 36.dp)
                 .offset { IntOffset(shift.first.roundToPx(), shift.second.roundToPx()) },
         )
+        // The timeout could not turn the screen off (device admin
+        // missing or lockNow refused): a persistent tap-to-grant pill
+        // on the AOD itself, so it can be fixed right here instead of
+        // hunting through setup. Tapping it opens the system device
+        // admin screen; granting it lets the next timeout retry turn
+        // the screen off. Its own clickable swallows the tap, so the
+        // Box tap-to-exit underneath does not fire.
+        if (adminPrompt) {
+            Text(
+                text = "Screen off ke liye device admin chahiye — tap karo",
+                color = Color.White.copy(alpha = 0.9f),
+                style = MaterialTheme.typography.labelMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 84.dp, start = 32.dp, end = 32.dp)
+                    .background(
+                        Color.White.copy(alpha = 0.14f),
+                        RoundedCornerShape(20.dp),
+                    )
+                    .clickable {
+                        try {
+                            context.startActivity(
+                                AodDeviceAdminReceiver.activationIntent(context),
+                            )
+                        } catch (_: Exception) {
+                            // No system page on this device.
+                        }
+                    }
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+            )
+        }
     }
 }

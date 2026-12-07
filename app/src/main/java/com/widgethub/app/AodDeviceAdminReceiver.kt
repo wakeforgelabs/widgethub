@@ -16,7 +16,8 @@ import android.content.Intent
  * needs the user to activate this device admin once, from the AOD
  * setup screen. It enforces nothing and wipes nothing — the only
  * policy declared is force-lock, and the only call made is lockNow().
- * Without it, the timeout falls back to the old exit (lock screen).
+ * Without it, the timeout cannot turn the screen off at all — and the
+ * AOD stays on and says so, instead of exiting to the lock screen.
  */
 class AodDeviceAdminReceiver : DeviceAdminReceiver() {
 

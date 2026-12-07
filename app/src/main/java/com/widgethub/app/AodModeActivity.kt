@@ -9,6 +9,7 @@ import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.Animatable
@@ -123,12 +124,23 @@ class AodModeActivity : ComponentActivity() {
      *  tell the service to ignore the screen-off that follows, or the
      *  service opens the AOD straight back (the loop). Then finish the
      *  activity too: without that, a later wake resumes this dismissed
-     *  activity with dead taps instead of opening a fresh AOD. Without
-     *  device admin, fall back to the old exit (lock screen). */
+     *  activity with dead taps instead of opening a fresh AOD.
+     *
+     *  When the device admin is not active (or lockNow refuses), the
+     *  screen CANNOT be turned off — no third-party app can do it
+     *  without the admin. The old fallback finished to the lock screen,
+     *  which is exactly what Jeetu does not want. So instead the AOD
+     *  stays on and says what is missing: he can grant the admin from
+     *  the AOD setup screen, and the next timeout turns the screen off.
+     *  The AOD never exits to the lock screen on its own. */
     private fun timeoutTurnOff() {
         if (dismissed) return
         if (!AodDeviceAdminReceiver.isActive(this)) {
-            dismissToHome(goHome = autoLaunched)
+            Toast.makeText(
+                this,
+                "Screen off ke liye device admin chahiye — AOD setup me 'Screen off after timeout' allow karo.",
+                Toast.LENGTH_LONG,
+            ).show()
             return
         }
         AodService.suppressNextScreenOffLaunch()
@@ -136,7 +148,11 @@ class AodModeActivity : ComponentActivity() {
             dismissed = true
             finishAndRemoveTask()
         } else {
-            dismissToHome(goHome = autoLaunched)
+            Toast.makeText(
+                this,
+                "Screen off nahi ho paya — AOD setup me 'Screen off after timeout' dobara allow karo.",
+                Toast.LENGTH_LONG,
+            ).show()
         }
     }
 

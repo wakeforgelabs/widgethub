@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Device admin for the AOD timeout: the only policy is force-lock,
-     used for DevicePolicyManager.lockNow() so the AOD can turn the
-     screen off when its timeout ends. Nothing is enforced or wiped. -->
+<!-- Device admin for the AOD: two policies only. force-lock, used for
+     DevicePolicyManager.lockNow() so the AOD can turn the screen off
+     when its timeout ends; and disable-keyguard-features, used to
+     pause face unlock while the AOD is on, so the lock screen never
+     brightens the display to see the face in the dark. Nothing is
+     enforced or wiped. -->
 <device-admin xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-policies>
         <force-lock />
+        <disable-keyguard-features />
     </uses-policies>
 </device-admin>

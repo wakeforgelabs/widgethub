@@ -381,18 +381,6 @@
              picker shows previewImage, generated from the real draw code). -->
 
         <receiver
-            android:name=".widgets.PixelSignatureWidget"
-            android:exported="true"
-            android:label="@string/widget_pixel_signature_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_info_pixel_signature" />
-        </receiver>
-
-        <receiver
             android:name=".widgets.PixelOutlineWidget"
             android:exported="true"
             android:label="@string/widget_pixel_outline_label">
@@ -402,18 +390,6 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info_pixel_outline" />
-        </receiver>
-
-        <receiver
-            android:name=".widgets.PixelSignatureBlueWidget"
-            android:exported="true"
-            android:label="@string/widget_pixel_sig_blue_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_info_pixel_sig_blue" />
         </receiver>
 
         <receiver
@@ -1073,18 +1049,6 @@
         </receiver>
 
         <receiver
-            android:name=".widgets.DigitalNeon3DWidget"
-            android:exported="true"
-            android:label="@string/widget_digital_neon_3d_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_info_digital_neon_3d" />
-        </receiver>
-
-        <receiver
             android:name=".widgets.DigitalGlass3DWidget"
             android:exported="true"
             android:label="@string/widget_digital_glass_3d_label">
@@ -1130,54 +1094,6 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info_digital_minimal_3d" />
-        </receiver>
-
-        <receiver
-            android:name=".widgets.DigitalAurora3DWidget"
-            android:exported="true"
-            android:label="@string/widget_digital_aurora_3d_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_info_digital_aurora_3d" />
-        </receiver>
-
-        <receiver
-            android:name=".widgets.DigitalGold3DWidget"
-            android:exported="true"
-            android:label="@string/widget_digital_gold_3d_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_info_digital_gold_3d" />
-        </receiver>
-
-        <receiver
-            android:name=".widgets.DigitalOutlineNeon3DWidget"
-            android:exported="true"
-            android:label="@string/widget_digital_outline_neon_3d_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_info_digital_outline_neon_3d" />
-        </receiver>
-
-        <receiver
-            android:name=".widgets.DigitalWood3DWidget"
-            android:exported="true"
-            android:label="@string/widget_digital_wood_3d_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_info_digital_wood_3d" />
         </receiver>
 
         <receiver

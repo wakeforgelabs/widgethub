@@ -40,20 +40,15 @@ import com.widgethub.app.widgets.CountdownWidget
 import com.widgethub.app.widgets.DataUsageWidget
 import com.widgethub.app.widgets.DateDayWidget
 import com.widgethub.app.widgets.Digital3DBlockWidget
-import com.widgethub.app.widgets.DigitalAurora3DWidget
 import com.widgethub.app.widgets.DigitalClay3DWidget
 import com.widgethub.app.widgets.DigitalCondensedOutlineWidget
 import com.widgethub.app.widgets.DigitalDotAccentWidget
 import com.widgethub.app.widgets.DigitalDotMatrixWidget
 import com.widgethub.app.widgets.DigitalGlass3DWidget
-import com.widgethub.app.widgets.DigitalGold3DWidget
 import com.widgethub.app.widgets.DigitalMetal3DWidget
 import com.widgethub.app.widgets.DigitalMinimal3DWidget
-import com.widgethub.app.widgets.DigitalNeon3DWidget
-import com.widgethub.app.widgets.DigitalOutlineNeon3DWidget
 import com.widgethub.app.widgets.DigitalStencilBoldWidget
 import com.widgethub.app.widgets.DigitalStripedRetroWidget
-import com.widgethub.app.widgets.DigitalWood3DWidget
 import com.widgethub.app.widgets.GlassBarMusicWidget
 import com.widgethub.app.widgets.HabitStreakWidget
 import com.widgethub.app.widgets.LineClockWidget
@@ -81,11 +76,9 @@ import com.widgethub.app.widgets.NothingRedWeatherWidget
 import com.widgethub.app.widgets.NothingSunriseWidget
 import com.widgethub.app.widgets.NothingWorldClockWidget
 import com.widgethub.app.widgets.PixelOutlineWidget
-import com.widgethub.app.widgets.PixelSignatureBlueWidget
 import com.widgethub.app.widgets.PixelSignatureMintWidget
 import com.widgethub.app.widgets.PixelSignaturePinkWidget
 import com.widgethub.app.widgets.PixelSignatureWhiteWidget
-import com.widgethub.app.widgets.PixelSignatureWidget
 import com.widgethub.app.widgets.PlayfulDateWidget
 import com.widgethub.app.widgets.PlayfulAnalogWidget
 import com.widgethub.app.widgets.QrCustomWidget
@@ -251,7 +244,7 @@ enum class Category(val label: String) {
 }
 
 /**
- * The 100 widgets, in catalogue order. Preview drawables live in
+ * The 109 widgets, in catalogue order. Preview drawables live in
  * res/drawable and are generated from the same drawing code / layout
  * values as the live widget, so the preview in the picker and the widget
  * on the home screen look the same. See tools/gen_previews.py.
@@ -265,11 +258,9 @@ object WidgetCatalog {
      *  binary clock (hours are 0-23 by convention) and the word clock
      *  (words are inherently 12-hour) are not in this set. */
     val DIGITAL_CLOCK_IDS: Set<String> = setOf(
-        "pixel_signature", "pixel_sig_blue", "retro_pixel", "pixel_outline",
-        "digital_3d_block", "digital_neon_3d", "digital_glass_3d",
+        "retro_pixel", "pixel_outline",
+        "digital_3d_block", "digital_glass_3d",
         "digital_metal_3d", "digital_clay_3d", "digital_minimal_3d",
-        "digital_aurora_3d", "digital_gold_3d", "digital_outline_neon_3d",
-        "digital_wood_3d",
         "digital_condensed_outline", "digital_dot_accent",
         "digital_stencil_bold", "digital_striped_retro", "digital_dot_matrix",
         "aod_digital_clock", "aod_date_clock", "aod_bold_condensed_date",
@@ -280,7 +271,7 @@ object WidgetCatalog {
     )
 
     val all: List<WidgetInfo> = listOf(
-        // ---------------------------------------------------------- Clocks (26)
+        // ---------------------------------------------------------- Clocks (21)
         WidgetInfo(
             id = "line_clock",
             name = "Line Clock",
@@ -298,25 +289,6 @@ object WidgetCatalog {
             category = Category.CLOCK,
             previewRes = R.drawable.preview_date_day,
             providerClass = DateDayWidget::class.java,
-        ),
-        WidgetInfo(
-            id = "pixel_signature",
-            name = "Pixel Signature",
-            description = "Pixel's signature clock — huge bold stacked hours over minutes in your accent colour. No background at all.",
-            sizeLabel = "2 × 2",
-            category = Category.CLOCK,
-            previewRes = R.drawable.preview_clock_pixel_signature,
-            providerClass = PixelSignatureWidget::class.java,
-        ),
-        WidgetInfo(
-            id = "pixel_sig_blue",
-            name = "Pixel Signature · Crystal Blue",
-            description = "Huge bold stacked digits — light-blue fill with a white outline, like Pixel's signature clock on a dark crystal wallpaper. Transparent, no block.",
-            sizeLabel = "2 × 2",
-            category = Category.CLOCK,
-            previewRes = R.drawable.preview_pixel_sig_blue,
-            providerClass = PixelSignatureBlueWidget::class.java,
-            rating = 4.8f,
         ),
         WidgetInfo(
             id = "retro_pixel",
@@ -393,16 +365,6 @@ object WidgetCatalog {
             rating = 4.9f,
         ),
         WidgetInfo(
-            id = "digital_neon_3d",
-            name = "Neon 3D Digital",
-            description = "Hot-pink neon digits with a glow halo and magenta extrusion — bright, even on dark wallpapers.",
-            sizeLabel = "2 × 2",
-            category = Category.CLOCK,
-            previewRes = R.drawable.preview_digital_neon_3d,
-            providerClass = DigitalNeon3DWidget::class.java,
-            rating = 4.8f,
-        ),
-        WidgetInfo(
             id = "digital_glass_3d",
             name = "Glass 3D Digital",
             description = "Frosted glass panel with raised glossy digits and the date — the premium glass look, 4 wide.",
@@ -441,44 +403,6 @@ object WidgetCatalog {
             previewRes = R.drawable.preview_digital_minimal_3d,
             providerClass = DigitalMinimal3DWidget::class.java,
             rating = 4.6f,
-        ),
-        WidgetInfo(
-            id = "digital_aurora_3d",
-            name = "Aurora 3D Digital",
-            description = "Digits with an aurora gradient face — cyan over violet over pink — and deep-violet extrusion. Bright on dark wallpapers.",
-            sizeLabel = "2 × 2",
-            category = Category.CLOCK,
-            previewRes = R.drawable.preview_digital_aurora_3d,
-            providerClass = DigitalAurora3DWidget::class.java,
-            rating = 4.8f,
-        ),
-        WidgetInfo(
-            id = "digital_gold_3d",
-            name = "Gold 3D Digital",
-            description = "Gold digits with a pale-to-deep gold gradient face and dark-gold extrusion — premium, warm, clearly 3D.",
-            sizeLabel = "2 × 2",
-            category = Category.CLOCK,
-            previewRes = R.drawable.preview_digital_gold_3d,
-            providerClass = DigitalGold3DWidget::class.java,
-            rating = 4.7f,
-        ),
-        WidgetInfo(
-            id = "digital_outline_neon_3d",
-            name = "Outline Neon 3D Digital",
-            description = "Cyan neon outline digits with a glow halo and extrusion — all outline, no fill. Bright and light at the same time.",
-            sizeLabel = "2 × 2",
-            category = Category.CLOCK,
-            previewRes = R.drawable.preview_digital_outline_neon_3d,
-            providerClass = DigitalOutlineNeon3DWidget::class.java,
-        ),
-        WidgetInfo(
-            id = "digital_wood_3d",
-            name = "Wood 3D Digital",
-            description = "Warm wood-tone digits — light-to-deep wood gradient, darker wood edge, brown extrusion. Natural and clearly 3D.",
-            sizeLabel = "2 × 2",
-            category = Category.CLOCK,
-            previewRes = R.drawable.preview_digital_wood_3d,
-            providerClass = DigitalWood3DWidget::class.java,
         ),
         WidgetInfo(
             id = "digital_condensed_outline",
@@ -694,7 +618,7 @@ object WidgetCatalog {
             providerClass = StepsWidget::class.java,
             permissions = STEP_PERMISSIONS,
         ),
-        // ----------------------------------------------------------- Music (6)
+        // ----------------------------------------------------------- Music (9)
         WidgetInfo(
             id = "music_player",
             name = "Music Player",
@@ -787,7 +711,7 @@ object WidgetCatalog {
             providerClass = GlassBarMusicWidget::class.java,
             permissions = MUSIC_CONTROL_PERMISSIONS,
         ),
-        // ------------------------------------------------------------- More (24)
+        // ------------------------------------------------------------- More (27)
         WidgetInfo(
             id = "qr_upi",
             name = "GPay / UPI QR",
@@ -1220,7 +1144,7 @@ object WidgetCatalog {
             previewRes = R.drawable.preview_nothing_red_weather,
             providerClass = NothingRedWeatherWidget::class.java,
         ),
-        // -------------------------------------------------------------- AOD (15)
+        // -------------------------------------------------------------- AOD (23)
         // Always On Display style (v1.4, v1.5): thin white lines/text, red
         // only as a small accent. v1.5: FULLY TRANSPARENT faces (no black
         // background) with a soft dark shadow under lines/text.

@@ -39,6 +39,13 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Bind the stable debug key above explicitly. Relying on
+            // the default debug signing config alone did not work —
+            // run #206 still signed with a fresh ephemeral key, so the
+            // explicit assignment is what makes the key stick.
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(

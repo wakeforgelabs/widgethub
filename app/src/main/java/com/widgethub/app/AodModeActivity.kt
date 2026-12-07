@@ -82,10 +82,10 @@ import kotlinx.coroutines.withContext
  *
  * Honest limit, also shown in the app: Android does not let a
  * third-party app replace the system Always On Display, so this is
- * WidgetHub's own AOD-style screen, not the system AOD. It only runs
- * while the user opens it (or while the AOD service opens it when the
- * user wakes the phone) — it cannot wake the phone by itself when the
- * screen is off.
+ * WidgetHub's own AOD-style screen, not the system AOD. The AOD
+ * service opens it when the screen turns off and when the user wakes
+ * the phone — the clock shows without touching anything, like the
+ * phone's own AOD.
  */
 class AodModeActivity : ComponentActivity() {
 
@@ -119,18 +119,22 @@ class AodModeActivity : ComponentActivity() {
 
     /** The setup timeout ended on an auto-launched AOD. Turn the screen
      *  off for real (device admin lockNow) instead of only finishing —
-     *  finishing leaves the lock screen on. Nothing relaunches the AOD
-     *  after that, because the service only opens it when the user
-     *  wakes the phone. Without device admin, fall back to the old
-     *  exit (lock screen). */
+     *  finishing leaves the lock screen on. Before turning it off,
+     *  tell the service to ignore the screen-off that follows, or the
+     *  service opens the AOD straight back (the loop). Then finish the
+     *  activity too: without that, a later wake resumes this dismissed
+     *  activity with dead taps instead of opening a fresh AOD. Without
+     *  device admin, fall back to the old exit (lock screen). */
     private fun timeoutTurnOff() {
         if (dismissed) return
         if (!AodDeviceAdminReceiver.isActive(this)) {
             dismissToHome(goHome = autoLaunched)
             return
         }
+        AodService.suppressNextScreenOffLaunch()
         if (AodDeviceAdminReceiver.lockNow(this)) {
             dismissed = true
+            finishAndRemoveTask()
         } else {
             dismissToHome(goHome = autoLaunched)
         }

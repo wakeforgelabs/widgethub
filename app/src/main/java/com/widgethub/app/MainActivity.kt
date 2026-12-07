@@ -270,10 +270,6 @@ class MainActivity : ComponentActivity() {
                                 accent = effectiveAccent,
                                 themeBg = themeBg,
                                 onBack = { detailWidget = null },
-                                onOpenAodSetup = { id ->
-                                    aodSetupPreselect = id
-                                    aodSetupOpen = true
-                                },
                                 modifier = modifier,
                             )
                             settingsOpen -> SettingsScreen(

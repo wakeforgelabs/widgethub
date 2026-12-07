@@ -8,6 +8,8 @@ import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -101,6 +103,16 @@ class AodModeActivity : ComponentActivity() {
     private fun dismissToHome(goHome: Boolean) {
         if (dismissed) return
         dismissed = true
+        // The lock screen is about to show again — let face unlock work
+        // there. The short delay keeps the bright flash off the AOD's
+        // last frame: face unlock only starts once the lock screen is
+        // actually visible. (The timeout path turns the screen off
+        // instead and never reaches here, so face unlock stays paused
+        // while the phone sleeps.)
+        Handler(Looper.getMainLooper()).postDelayed(
+            { AodDeviceAdminReceiver.setFaceUnlockDisabled(this, false) },
+            FACE_UNLOCK_REENABLE_DELAY_MS,
+        )
         if (goHome) {
             try {
                 startActivity(
@@ -238,9 +250,13 @@ class AodModeActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_WIDGET_ID = "widget_id"
-        /** True when the AOD service opened this screen on screen-off
-         *  (not the user tapping a widget): the setup timeout applies. */
+        /** True when the AOD service opened this screen on wake (not
+         *  the user tapping a widget): the setup timeout applies. */
         const val EXTRA_AUTO_LAUNCHED = "auto_launched"
+        /** After the AOD exits, wait this long before letting face
+         *  unlock work again, so its bright flash never lands on the
+         *  AOD's last frame. */
+        private const val FACE_UNLOCK_REENABLE_DELAY_MS = 300L
         /** True while the AOD screen is visible. The service reads this
          *  so its screen-on handler does not relaunch the AOD the
          *  service itself just opened. Same process, so a plain var. */

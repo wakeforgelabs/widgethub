@@ -57,9 +57,16 @@ import androidx.core.app.NotificationCompat
  * AOD, bright flash, again and again. Now the AOD opens only when
  * the user wakes the phone, and the timeout turns the screen off
  * with DevicePolicyManager.lockNow() (device admin, granted in the
- * setup screen). The AOD occludes the lock screen while it shows, so
- * face unlock does not run until the user taps through to the lock
- * screen.
+ * setup screen).
+ *
+ * Face-lock brightening (2026-12-07, research): the bright flash IS
+ * face unlock lighting up the face, and it starts the moment the
+ * screen turns on — before any AOD activity can cover the lock
+ * screen, so covering it cannot stop the flash. The only fix an app
+ * has is pausing face unlock while the AOD is on (device admin,
+ * KEYGUARD_DISABLE_FACE), which the service does on every start
+ * and the setup screen does on Set AOD. Face unlock comes back when
+ * the AOD exits to the lock screen, or when the AOD is turned off.
  */
 class AodService : Service() {
 
@@ -190,8 +197,10 @@ class AodService : Service() {
          *  launch itself — do not launch again. */
         private const val RELAUNCH_GUARD_MS = 5_000L
         /** Screen-on waits this long so a fingerprint unlock in
-         *  progress finishes first and the AOD does not flash. */
-        private const val SCREEN_ON_DELAY_MS = 600L
+         *  progress finishes first and the AOD does not flash over the
+         *  unlock. Short on purpose — the AOD should cover the lock
+         *  screen as fast as possible, like the phone's own AOD. */
+        private const val SCREEN_ON_DELAY_MS = 200L
 
         /** "Display over other apps" — the permission the AOD needs. */
         fun isOverlayGranted(context: Context): Boolean =
@@ -206,6 +215,14 @@ class AodService : Service() {
         /** Start the service. A refused start (background-start rules,
          *  missing service) never throws — the AOD just stays off. */
         fun start(context: Context) {
+            // Keep face unlock paused while the AOD is on: the lock
+            // screen brightens to see the face in the dark, and that
+            // bright flash is what Jeetu reported. Pausing it here —
+            // on every start, so boot and app-open restarts re-apply
+            // it — makes the pause survive reboots and restarts.
+            if (WidgetHubPrefs.isAodEnabled(context)) {
+                AodDeviceAdminReceiver.setFaceUnlockDisabled(context, true)
+            }
             try {
                 val intent = Intent(context, AodService::class.java)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

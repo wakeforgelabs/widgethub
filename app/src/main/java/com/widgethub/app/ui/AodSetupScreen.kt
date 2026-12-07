@@ -84,7 +84,7 @@ import com.widgethub.app.WidgetInfo
  * That is what this screen does:
  *  1. Face picker — all 48 clock faces (AOD + CLOCK), tap to choose.
  *  2. Permissions — overlay (required: without it Android blocks the
- *     service from opening the AOD screen when the phone wakes), battery
+ *     service from opening the AOD screen when the screen turns off), battery
  *     exemption (keeps the service alive), notification access
  *     (optional: only for showing notifications on the AOD later),
  *     screen off (device admin — lets the timeout turn the screen off
@@ -224,7 +224,7 @@ fun AodSetupScreen(
 
     fun setAod() {
         if (!overlayGranted) {
-            confirmText = "Grant Display over other apps first — without it the AOD cannot appear when you wake the phone."
+            confirmText = "Grant Display over other apps first — without it the AOD cannot appear when the screen turns off."
             openOverlaySettings()
             return
         }
@@ -234,7 +234,7 @@ fun AodSetupScreen(
         WidgetHubPrefs.setAodEnabled(context, true)
         aodOn = true
         AodService.start(context)
-        confirmText = "AOD set — wake your phone and the chosen clock shows; it turns off again after the timeout."
+        confirmText = "AOD set — turn the screen off and the chosen clock shows; it turns off again after the timeout."
     }
 
     LazyColumn(
@@ -463,9 +463,10 @@ fun AodSetupScreen(
         }
 
         // Timeout — how long the AOD stays on before the screen turns
-        // off. Touch-only (2026-12-07): the AOD opens only when the
-        // user wakes the phone, so this is also how long it shows after
-        // a wake before it turns the screen off again.
+        // off. Always-on (2026-12-07): the AOD opens as soon as the
+        // screen turns off, so this is how long the clock shows after
+        // screen-off (and after a wake) before it turns the screen off
+        // again.
         item {
             Text(
                 "Timeout",
@@ -544,9 +545,9 @@ fun AodSetupScreen(
                     "the screen on dimly with a black clock, so it uses more " +
                     "battery than the system AOD. If Android or your phone " +
                     "maker stops the service, the AOD stops appearing until " +
-                    "you open the app again. The AOD only appears when you " +
-                    "wake the phone (touch or power button) — it never turns " +
-                    "on by itself, so it stays off in the dark. With Screen " +
+                    "you open the app again. The clock appears as soon as " +
+                    "the screen turns off — like the phone's own AOD, you " +
+                    "see the time without touching anything. With Screen " +
                     "off allowed, the timeout turns the screen off; waking " +
                     "the phone shows the AOD again, and tapping it shows the " +
                     "lock screen.",

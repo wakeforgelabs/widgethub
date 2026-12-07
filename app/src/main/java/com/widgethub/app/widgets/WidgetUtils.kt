@@ -352,9 +352,7 @@ object WidgetUtils {
     fun refreshAll(context: Context) {
         safeRefreshPlaced(context, LineClockWidget::class.java, "LineClockWidget") { LineClockWidget.refresh(context) }
         safeRefreshPlaced(context, DateDayWidget::class.java, "DateDayWidget") { DateDayWidget.refresh(context) }
-        safeRefreshPlaced(context, PixelSignatureWidget::class.java, "PixelSignatureWidget") { PixelSignatureWidget.refresh(context) }
         safeRefreshPlaced(context, PixelOutlineWidget::class.java, "PixelOutlineWidget") { PixelOutlineWidget.refresh(context) }
-        safeRefreshPlaced(context, PixelSignatureBlueWidget::class.java, "PixelSignatureBlueWidget") { PixelSignatureBlueWidget.refresh(context) }
         safeRefreshPlaced(context, PixelSignaturePinkWidget::class.java, "PixelSignaturePinkWidget") { PixelSignaturePinkWidget.refresh(context) }
         safeRefreshPlaced(context, PixelSignatureWhiteWidget::class.java, "PixelSignatureWhiteWidget") { PixelSignatureWhiteWidget.refresh(context) }
         safeRefreshPlaced(context, PixelSignatureMintWidget::class.java, "PixelSignatureMintWidget") { PixelSignatureMintWidget.refresh(context) }
@@ -371,15 +369,10 @@ object WidgetUtils {
         safeRefreshPlaced(context, AnalogScallopedMintWidget::class.java, "AnalogScallopedMintWidget") { AnalogScallopedMintWidget.refresh(context) }
         safeRefreshPlaced(context, AnalogDateWidget::class.java, "AnalogDateWidget") { AnalogDateWidget.refresh(context) }
         safeRefreshPlaced(context, Digital3DBlockWidget::class.java, "Digital3DBlockWidget") { Digital3DBlockWidget.refresh(context) }
-        safeRefreshPlaced(context, DigitalNeon3DWidget::class.java, "DigitalNeon3DWidget") { DigitalNeon3DWidget.refresh(context) }
         safeRefreshPlaced(context, DigitalGlass3DWidget::class.java, "DigitalGlass3DWidget") { DigitalGlass3DWidget.refresh(context) }
         safeRefreshPlaced(context, DigitalMetal3DWidget::class.java, "DigitalMetal3DWidget") { DigitalMetal3DWidget.refresh(context) }
         safeRefreshPlaced(context, DigitalClay3DWidget::class.java, "DigitalClay3DWidget") { DigitalClay3DWidget.refresh(context) }
         safeRefreshPlaced(context, DigitalMinimal3DWidget::class.java, "DigitalMinimal3DWidget") { DigitalMinimal3DWidget.refresh(context) }
-        safeRefreshPlaced(context, DigitalAurora3DWidget::class.java, "DigitalAurora3DWidget") { DigitalAurora3DWidget.refresh(context) }
-        safeRefreshPlaced(context, DigitalGold3DWidget::class.java, "DigitalGold3DWidget") { DigitalGold3DWidget.refresh(context) }
-        safeRefreshPlaced(context, DigitalOutlineNeon3DWidget::class.java, "DigitalOutlineNeon3DWidget") { DigitalOutlineNeon3DWidget.refresh(context) }
-        safeRefreshPlaced(context, DigitalWood3DWidget::class.java, "DigitalWood3DWidget") { DigitalWood3DWidget.refresh(context) }
         safeRefreshPlaced(context, DigitalCondensedOutlineWidget::class.java, "DigitalCondensedOutlineWidget") { DigitalCondensedOutlineWidget.refresh(context) }
         safeRefreshPlaced(context, DigitalDotAccentWidget::class.java, "DigitalDotAccentWidget") { DigitalDotAccentWidget.refresh(context) }
         safeRefreshPlaced(context, DigitalStencilBoldWidget::class.java, "DigitalStencilBoldWidget") { DigitalStencilBoldWidget.refresh(context) }
@@ -391,7 +384,6 @@ object WidgetUtils {
         safeRefreshPlaced(context, CapsuleMusicWidget::class.java, "CapsuleMusicWidget") { CapsuleMusicWidget.refresh(context) }
         safeRefreshPlaced(context, SquareArtMusicWidget::class.java, "SquareArtMusicWidget") { SquareArtMusicWidget.refresh(context) }
         safeRefreshPlaced(context, GlassBarMusicWidget::class.java, "GlassBarMusicWidget") { GlassBarMusicWidget.refresh(context) }
-        safeRefreshPlaced(context, DigitalWood3DWidget::class.java, "DigitalWood3DWidget") { DigitalWood3DWidget.refresh(context) }
         safeRefreshPlaced(context, AnalogRoman3DWidget::class.java, "AnalogRoman3DWidget") { AnalogRoman3DWidget.refresh(context) }
         safeRefreshPlaced(context, AnalogSunset3DWidget::class.java, "AnalogSunset3DWidget") { AnalogSunset3DWidget.refresh(context) }
         safeRefreshPlaced(context, RamMemoryWidget::class.java, "RamMemoryWidget") { RamMemoryWidget.refresh(context) }
@@ -1525,60 +1517,6 @@ fun drawPixelOutlineDigital(
     }
 
     /**
-     * Neon 3D Digital — hot-pink neon digits: a blurred glow halo, darker
-     * magenta extrusion layers, and a bright almost-white core.
-     */
-    fun drawNeon3DDigital(sizePx: Int, style: String = WidgetHubPrefs.STYLE_3D, is24: Boolean = true): Bitmap {
-        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        val now = Calendar.getInstance()
-        val hour = hourText(now.get(Calendar.HOUR_OF_DAY), is24)
-        val minute = "%02d".format(now.get(Calendar.MINUTE))
-        val cx = sizePx / 2f
-        val hourY = sizePx * 0.44f
-        val minuteY = sizePx * 0.86f
-        val neon = Color.parseColor("#FF2E93")
-        val is3d = style == WidgetHubPrefs.STYLE_3D
-        val isMinimal = style == WidgetHubPrefs.STYLE_MINIMAL
-        val textSize = when {
-            isMinimal -> sizePx * 0.34f
-            style == WidgetHubPrefs.STYLE_SIMPLE -> sizePx * 0.38f
-            else -> sizePx * 0.40f
-        }
-        val corePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = neon
-            this.textSize = textSize
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            textAlign = Paint.Align.CENTER
-        }
-        for ((text, y) in listOf(hour to hourY, minute to minuteY)) {
-            if (!isMinimal) {
-                // Glow halo: same glyphs, blurred, in neon, two passes.
-                for ((radius, alpha) in listOf(sizePx * 0.03f to 70, sizePx * 0.014f to 130)) {
-                    val glowPaint = Paint(corePaint).apply {
-                        color = Color.argb(alpha, Color.red(neon), Color.green(neon), Color.blue(neon))
-                        maskFilter = BlurMaskFilter(radius, BlurMaskFilter.Blur.NORMAL)
-                    }
-                    canvas.drawText(text, cx, y, glowPaint)
-                }
-            }
-            if (is3d) {
-                drawExtrudedText(canvas, text, cx, y, corePaint, sizePx, layers = 4, withShadow = false)
-            } else {
-                canvas.drawText(text, cx, y, corePaint)
-            }
-            // Bright core: thin white-pink pass on top so the digits burn.
-            val brightPaint = Paint(corePaint).apply {
-                color = Color.argb(if (isMinimal) 0 else 150, 255, 255, 255)
-            }
-            if (!isMinimal) {
-                canvas.drawText(text, cx, y - sizePx * 0.004f, brightPaint)
-            }
-        }
-        return bitmap
-    }
-
-    /**
      * Glass 3D Digital — 4x2 frosted glass panel (translucent white, top
      * gloss, bright rim, soft shadow) with raised glossy dark digits
      * "10:09" on one line and the date underneath.
@@ -1847,248 +1785,6 @@ fun drawPixelOutlineDigital(
                 canvas.drawText(text, cx + sizePx * 0.006f, y + sizePx * 0.006f, layerPaint)
             }
             canvas.drawText(text, cx, y, thinPaint)
-        }
-        return bitmap
-    }
-
-    /**
-     * Aurora 3D Digital — digits with a horizontal aurora gradient
-     * (cyan over violet over pink) on the face, deep-violet extrusion
-     * and a soft shadow. Simple keeps the gradient flat; Minimal is a
-     * thin single-colour violet.
-     */
-    fun drawAurora3DDigital(sizePx: Int, style: String = WidgetHubPrefs.STYLE_3D, is24: Boolean = true): Bitmap {
-        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        val now = Calendar.getInstance()
-        val hour = hourText(now.get(Calendar.HOUR_OF_DAY), is24)
-        val minute = "%02d".format(now.get(Calendar.MINUTE))
-        val cx = sizePx / 2f
-        val hourY = sizePx * 0.44f
-        val minuteY = sizePx * 0.86f
-        val is3d = style == WidgetHubPrefs.STYLE_3D
-        val isMinimal = style == WidgetHubPrefs.STYLE_MINIMAL
-        val textSize = when {
-            isMinimal -> sizePx * 0.34f
-            style == WidgetHubPrefs.STYLE_SIMPLE -> sizePx * 0.38f
-            else -> sizePx * 0.40f
-        }
-        val basePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#7C5CFF")
-            this.textSize = textSize
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            textAlign = Paint.Align.CENTER
-        }
-        for ((text, y) in listOf(hour to hourY, minute to minuteY)) {
-            if (is3d) {
-                drawExtrudedText(canvas, text, cx, y, basePaint, sizePx, layers = 4)
-            } else if (style == WidgetHubPrefs.STYLE_SIMPLE) {
-                canvas.drawText(text, cx, y, basePaint)
-            } else {
-                val thinPaint = Paint(basePaint).apply {
-                    color = Color.parseColor("#8B7CF6")
-                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-                }
-                canvas.drawText(text, cx, y, thinPaint)
-                continue
-            }
-            // Aurora face: horizontal cyan-violet-pink gradient over the
-            // extruded (or flat) digits, so the top face shimmers.
-            val halfW = basePaint.measureText(text) / 2f
-            val auroraPaint = Paint(basePaint).apply {
-                shader = LinearGradient(
-                    cx - halfW, 0f, cx + halfW, 0f,
-                    intArrayOf(
-                        Color.parseColor("#22D3EE"),
-                        Color.parseColor("#8B5CF6"),
-                        Color.parseColor("#F472B6"),
-                    ),
-                    floatArrayOf(0f, 0.5f, 1f),
-                    Shader.TileMode.CLAMP,
-                )
-            }
-            canvas.drawText(text, cx, y, auroraPaint)
-        }
-        return bitmap
-    }
-
-    /**
-     * Gold 3D Digital — gold digits: a light-to-deep gold gradient face,
-     * dark-gold extrusion behind, soft shadow. Distinct from Metal (which
-     * is silver). Simple keeps the gradient flat; Minimal is thin dark gold.
-     */
-    fun drawGold3DDigital(sizePx: Int, style: String = WidgetHubPrefs.STYLE_3D, is24: Boolean = true): Bitmap {
-        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        val now = Calendar.getInstance()
-        val hour = hourText(now.get(Calendar.HOUR_OF_DAY), is24)
-        val minute = "%02d".format(now.get(Calendar.MINUTE))
-        val cx = sizePx / 2f
-        val hourY = sizePx * 0.44f
-        val minuteY = sizePx * 0.86f
-        val is3d = style == WidgetHubPrefs.STYLE_3D
-        val isMinimal = style == WidgetHubPrefs.STYLE_MINIMAL
-        val textSize = when {
-            isMinimal -> sizePx * 0.34f
-            style == WidgetHubPrefs.STYLE_SIMPLE -> sizePx * 0.38f
-            else -> sizePx * 0.40f
-        }
-        val basePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#C9970D")
-            this.textSize = textSize
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            textAlign = Paint.Align.CENTER
-        }
-        for ((text, y) in listOf(hour to hourY, minute to minuteY)) {
-            if (is3d) {
-                drawExtrudedText(canvas, text, cx, y, basePaint, sizePx, layers = 4)
-            } else if (style == WidgetHubPrefs.STYLE_SIMPLE) {
-                canvas.drawText(text, cx, y, basePaint)
-            } else {
-                val thinPaint = Paint(basePaint).apply {
-                    color = Color.parseColor("#8A6D1B")
-                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-                }
-                canvas.drawText(text, cx, y, thinPaint)
-                continue
-            }
-            // Gold face: pale-gold top fading to deep gold at the bottom.
-            val goldPaint = Paint(basePaint).apply {
-                shader = LinearGradient(
-                    0f, y - textSize, 0f, y,
-                    Color.parseColor("#F9E08A"), Color.parseColor("#B8860B"),
-                    Shader.TileMode.CLAMP,
-                )
-            }
-            canvas.drawText(text, cx, y, goldPaint)
-        }
-        return bitmap
-    }
-
-    /**
-     * Outline Neon 3D Digital — cyan neon OUTLINE digits (stroke, no
-     * fill): a blurred glow halo, darker-cyan extrusion layers, and a
-     * pale-cyan inner edge. Distinct from Neon (solid pink fill) and
-     * from Pixel Outline (accent outline, no glow, no extrusion).
-     */
-    fun drawOutlineNeon3DDigital(sizePx: Int, style: String = WidgetHubPrefs.STYLE_3D, is24: Boolean = true): Bitmap {
-        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        val now = Calendar.getInstance()
-        val hour = hourText(now.get(Calendar.HOUR_OF_DAY), is24)
-        val minute = "%02d".format(now.get(Calendar.MINUTE))
-        val cx = sizePx / 2f
-        val hourY = sizePx * 0.44f
-        val minuteY = sizePx * 0.86f
-        val neon = Color.parseColor("#00E5FF")
-        val is3d = style == WidgetHubPrefs.STYLE_3D
-        val isMinimal = style == WidgetHubPrefs.STYLE_MINIMAL
-        val textSize = when {
-            isMinimal -> sizePx * 0.34f
-            style == WidgetHubPrefs.STYLE_SIMPLE -> sizePx * 0.38f
-            else -> sizePx * 0.40f
-        }
-        val outlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = neon
-            this.textSize = textSize
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            textAlign = Paint.Align.CENTER
-            this.style = Paint.Style.STROKE
-            strokeWidth = sizePx * 0.022f
-            strokeJoin = Paint.Join.ROUND
-        }
-        for ((text, y) in listOf(hour to hourY, minute to minuteY)) {
-            if (!isMinimal) {
-                // Glow halo: same outline glyphs, blurred, two passes.
-                for ((radius, alpha) in listOf(sizePx * 0.03f to 70, sizePx * 0.014f to 130)) {
-                    val glowPaint = Paint(outlinePaint).apply {
-                        color = Color.argb(alpha, Color.red(neon), Color.green(neon), Color.blue(neon))
-                        maskFilter = BlurMaskFilter(radius, BlurMaskFilter.Blur.NORMAL)
-                    }
-                    canvas.drawText(text, cx, y, glowPaint)
-                }
-            }
-            if (is3d) {
-                drawExtrudedText(canvas, text, cx, y, outlinePaint, sizePx, layers = 4, withShadow = false)
-            } else if (style == WidgetHubPrefs.STYLE_SIMPLE) {
-                canvas.drawText(text, cx, y, outlinePaint)
-            } else {
-                val thinPaint = Paint(outlinePaint).apply {
-                    color = Color.parseColor("#0891B2")
-                    strokeWidth = sizePx * 0.012f
-                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-                }
-                canvas.drawText(text, cx, y, thinPaint)
-            }
-            // Bright inner edge: thin pale-cyan stroke on top.
-            if (!isMinimal) {
-                val brightPaint = Paint(outlinePaint).apply {
-                    color = Color.argb(150, 165, 243, 252)
-                    strokeWidth = sizePx * 0.008f
-                }
-                canvas.drawText(text, cx, y - sizePx * 0.004f, brightPaint)
-            }
-        }
-        return bitmap
-    }
-
-    /**
-     * Wood 3D Digital — warm wood-tone digits: a light-to-deep wood
-     * gradient face, a darker wood edge, brown extrusion and a soft
-     * shadow. Distinct from Clay (peach, puffy) and Metal (silver).
-     * Simple keeps the gradient flat; Minimal is thin dark wood.
-     */
-    fun drawWood3DDigital(sizePx: Int, style: String = WidgetHubPrefs.STYLE_3D, is24: Boolean = true): Bitmap {
-        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        val now = Calendar.getInstance()
-        val hour = hourText(now.get(Calendar.HOUR_OF_DAY), is24)
-        val minute = "%02d".format(now.get(Calendar.MINUTE))
-        val cx = sizePx / 2f
-        val hourY = sizePx * 0.44f
-        val minuteY = sizePx * 0.86f
-        val is3d = style == WidgetHubPrefs.STYLE_3D
-        val isMinimal = style == WidgetHubPrefs.STYLE_MINIMAL
-        val textSize = when {
-            isMinimal -> sizePx * 0.34f
-            style == WidgetHubPrefs.STYLE_SIMPLE -> sizePx * 0.38f
-            else -> sizePx * 0.40f
-        }
-        val basePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#8B5A2B")
-            this.textSize = textSize
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            textAlign = Paint.Align.CENTER
-        }
-        for ((text, y) in listOf(hour to hourY, minute to minuteY)) {
-            if (is3d) {
-                drawExtrudedText(canvas, text, cx, y, basePaint, sizePx, layers = 4)
-            } else if (style == WidgetHubPrefs.STYLE_SIMPLE) {
-                canvas.drawText(text, cx, y, basePaint)
-            } else {
-                val thinPaint = Paint(basePaint).apply {
-                    color = Color.parseColor("#6B4423")
-                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-                }
-                canvas.drawText(text, cx, y, thinPaint)
-                continue
-            }
-            // Dark wood edge behind the gradient face.
-            val edgePaint = Paint(basePaint).apply {
-                color = Color.parseColor("#5D3A17")
-                this.style = Paint.Style.STROKE
-                strokeWidth = sizePx * 0.02f
-                strokeJoin = Paint.Join.ROUND
-            }
-            canvas.drawText(text, cx, y, edgePaint)
-            val woodPaint = Paint(basePaint).apply {
-                shader = LinearGradient(
-                    0f, y - textSize, 0f, y,
-                    Color.parseColor("#D9A066"), Color.parseColor("#7A4A21"),
-                    Shader.TileMode.CLAMP,
-                )
-            }
-            canvas.drawText(text, cx, y, woodPaint)
         }
         return bitmap
     }
@@ -2960,7 +2656,6 @@ fun drawPixelOutlineDigital(
         canvas.drawCircle(cx, cy, sizePx * 0.02f, paint(Color.WHITE, 0f, Paint.Style.FILL))
         return bitmap
     }
-
 
     // ------------------------------------------------------------------ moon phase
     // Moon phase from the date alone (synodic month 29.530588853 days from
@@ -3890,7 +3585,7 @@ fun drawPixelOutlineDigital(
     /**
      * v2.1: draw one clock face's bitmap with the SAME calls its widget
      * uses (same functions, same sizes, same style / 12-24h choice) —
-     * the one live-draw entry point for every bitmap clock face (the 47
+     * the one live-draw entry point for every bitmap clock face (the 45
      * tintable CLOCK + AOD faces). The AOD Mode screen and the detail
      * screen's live preview both use it, so the preview, the AOD
      * screen and the home-screen widget can never drift apart. Returns
@@ -3910,10 +3605,6 @@ fun drawPixelOutlineDigital(
                 // CLOCK faces — same calls as each widget's refresh().
                 "line_clock" -> drawLineClock(context, 512, accent, style)
                 "analog_date" -> drawLineClock(context, 512, accent, style)
-                "pixel_signature" ->
-                    drawPixelSignature(context, 512, accent, null, style, is24)
-                "pixel_sig_blue" ->
-                    drawPixelSignature(context, 512, 0xFF8AB8F5.toInt(), 0xFFFFFFFF.toInt(), style, is24)
                 "pixel_sig_pink" ->
                     drawPixelSignature(context, 512, 0xFFF2A9B8.toInt(), null, style, is24)
                 "pixel_sig_white" ->
@@ -3931,15 +3622,10 @@ fun drawPixelOutlineDigital(
                 "analog_roman_3d" -> drawAnalogRoman3D(context, 512, style)
                 "analog_sunset_3d" -> drawAnalogSunset3D(context, 512, style)
                 "digital_3d_block" -> drawDigital3DBlock(512, style, is24)
-                "digital_neon_3d" -> drawNeon3DDigital(512, style, is24)
                 "digital_glass_3d" -> drawGlass3DDigital(1024, 512, style, is24)
                 "digital_metal_3d" -> drawMetal3DDigital(512, style, is24)
                 "digital_clay_3d" -> drawClay3DDigital(512, style, is24)
                 "digital_minimal_3d" -> drawMinimal3DDigital(512, style, is24)
-                "digital_aurora_3d" -> drawAurora3DDigital(512, style, is24)
-                "digital_gold_3d" -> drawGold3DDigital(512, style, is24)
-                "digital_outline_neon_3d" -> drawOutlineNeon3DDigital(512, style, is24)
-                "digital_wood_3d" -> drawWood3DDigital(512, style, is24)
                 "digital_condensed_outline" -> drawCondensedOutlineDigital(512, style, is24)
                 "digital_dot_accent" -> drawDotAccentDigital(512, style, is24)
                 "digital_stencil_bold" -> drawStencilBoldDigital(512, style, is24)

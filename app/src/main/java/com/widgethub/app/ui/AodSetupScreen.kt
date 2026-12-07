@@ -121,24 +121,23 @@ fun AodSetupScreen(
 
     // v2.1: every clock face, not just the AOD category (Jeetu:
     // "jitni bhi clock hai sab me AOD ka option do") — 43 faces: the
-    // 23 AOD faces + the 20 bitmap CLOCK faces. date_day is the one
+    // CLOCK faces + the Music/Battery/Notes faces. date_day is the one
     // exception: it is text, not a bitmap face, so AOD Mode would show
     // a blank black screen for it. aod_music stays: AOD Mode shows its
-    // now-playing view instead of a face bitmap.
+    // now-playing view instead of a face bitmap. (The former AOD faces
+    // were reclassified as Digital/Analog clocks 2026-12-07, so the
+    // AOD category is gone; the face list is the same 43 as before.)
     val allFaces = remember {
         WidgetCatalog.all.filter {
-            (it.category == Category.AOD || it.category == Category.CLOCK) &&
-                it.id != "date_day"
+            (it.category == Category.CLOCK && it.id != "date_day") ||
+                it.id in setOf("aod_music", "aod_battery", "aod_notes")
         }
     }
     val digitalFaces = remember(allFaces) {
         allFaces.filter { it.id in WidgetCatalog.DIGITAL_CLOCK_IDS }
     }
     val analogFaces = remember(allFaces) {
-        allFaces.filter {
-            it.id !in WidgetCatalog.DIGITAL_CLOCK_IDS &&
-                (it.id.contains("analog") || it.id == "line_clock")
-        }
+        allFaces.filter { it.id in WidgetCatalog.ANALOG_CLOCK_IDS }
     }
     val otherAodFaces = remember(allFaces, digitalFaces, analogFaces) {
         val used = (digitalFaces + analogFaces).map { it.id }.toSet()

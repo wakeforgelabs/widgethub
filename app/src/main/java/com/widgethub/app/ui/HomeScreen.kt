@@ -73,8 +73,8 @@ private enum class GalleryFilter(val label: String) {
     ALL("All"),
     NEW("New"),
     CLOCK("Clock"),
-    AOD("AOD"),
     DIGITAL("Digital"),
+    ANALOG("Analog"),
     WEATHER("Weather"),
     CALENDAR("Calendar"),
     BATTERY("Battery"),
@@ -99,9 +99,10 @@ private val NEW_WIDGET_IDS = listOf(
 )
 
 private fun widgetsFor(filter: GalleryFilter): List<WidgetInfo> {
-    // AOD faces are clock widgets too — since the AOD tab was removed
-    // (Jeetu, 2026-12-07) they are listed here, under All and the AOD
-    // chip, and each one carries "Set as AOD" on its detail screen.
+    // The former AOD faces are clock widgets too — since the AOD tab
+    // was removed (Jeetu, 2026-12-07) and the faces were reclassified
+    // as Digital/Analog clocks, they are listed here under All, Clock,
+    // Digital and Analog like every other clock face.
     val catalogue = WidgetCatalog.all
     return when (filter) {
         GalleryFilter.POPULAR ->
@@ -111,10 +112,10 @@ private fun widgetsFor(filter: GalleryFilter): List<WidgetInfo> {
             NEW_WIDGET_IDS.mapNotNull { WidgetCatalog.byId(it) }
         GalleryFilter.CLOCK ->
             catalogue.filter { it.category == Category.CLOCK }
-        GalleryFilter.AOD ->
-            catalogue.filter { it.category == Category.AOD }
         GalleryFilter.DIGITAL ->
             catalogue.filter { it.id in WidgetCatalog.DIGITAL_CLOCK_IDS }
+        GalleryFilter.ANALOG ->
+            catalogue.filter { it.id in WidgetCatalog.ANALOG_CLOCK_IDS }
         GalleryFilter.WEATHER ->
             catalogue.filter { it.category == Category.WEATHER }
         GalleryFilter.CALENDAR ->

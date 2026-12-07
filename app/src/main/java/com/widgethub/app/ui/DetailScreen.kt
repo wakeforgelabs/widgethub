@@ -7,9 +7,7 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.location.Geocoder
 import android.location.LocationManager
-import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -86,8 +84,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
-import com.widgethub.app.AodModeActivity
-import com.widgethub.app.AodService
 import com.widgethub.app.Category
 import com.widgethub.app.PermissionKind
 import com.widgethub.app.WeatherRepository
@@ -199,10 +195,6 @@ fun DetailScreen(
     accent: Color,
     themeBg: Color,
     onBack: () -> Unit,
-    // AOD now lives here, not in a tab (Jeetu, 2026-12-07): tapping
-    // "Set as AOD" opens the AOD setup overlay with this clock
-    // preselected. Defaults to no-op so older call sites keep working.
-    onOpenAodSetup: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -318,11 +310,11 @@ fun DetailScreen(
     val isDigitalClock = widget.id in WidgetCatalog.DIGITAL_CLOCK_IDS
     val isScreenTime = widget.id == "screen_time"
     val isPomodoro = widget.id == "nothing_pomodoro"
-    val isTintableClock = (widget.category == Category.CLOCK ||
-        widget.category == Category.AOD) &&
+    // Former AOD faces are CLOCK now (2026-12-07), so CLOCK alone
+    // covers them; aod_music/date_day stay excluded as before.
+    val isTintableClock = widget.category == Category.CLOCK &&
         widget.id != "aod_music" && widget.id != "date_day"
     val supportsStyle = isClock ||
-        (widget.category == Category.AOD && widget.id != "aod_music") ||
         widget.id in NOTES_STYLE_IDS
     val hasLocationOption = widget.permissions.any {
         it.optional && it.permission == Manifest.permission.ACCESS_FINE_LOCATION
@@ -1137,14 +1129,15 @@ fun DetailScreen(
                 }
             }
 
-            // Lock Screen / AOD — shown only when Android 16+ lock-screen widgets
-            // are supported OR when this face supports AOD Mode.
-            val supportsAodMode = (widget.category == Category.AOD ||
-                widget.category == Category.CLOCK) &&
-                widget.id != "date_day"
-            if (Build.VERSION.SDK_INT >= 36 || supportsAodMode) {
+            // Lock Screen — Android 16+ only, where lock-screen widgets
+            // are supported. The Always On Display controls used to live
+            // in this card; they were removed 2026-12-07 (Jeetu: "ye bhi
+            // hta do, bss widgets rhe") — AOD is set from Settings /
+            // Library instead, and the AOD faces now live under the
+            // Digital and Analog clock chips.
+            if (Build.VERSION.SDK_INT >= 36) {
                 Text(
-                    if (supportsAodMode) "Always On Display" else "Lock Screen",
+                    "Lock Screen",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(top = 8.dp),
@@ -1164,205 +1157,6 @@ fun DetailScreen(
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
                                 modifier = Modifier.padding(top = 4.dp),
                             )
-                        }
-                        if (supportsAodMode) {
-                            if (Build.VERSION.SDK_INT >= 36) Spacer(Modifier.height(12.dp))
-                            Button(
-                                onClick = { onOpenAodSetup(widget.id) },
-                                shape = RoundedCornerShape(50),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text("Set as AOD", fontWeight = FontWeight.Bold)
-                            }
-                            Spacer(Modifier.height(12.dp))
-                            OutlinedButton(
-                                onClick = {
-                                    context.startActivity(
-                                        Intent(context, AodModeActivity::class.java).apply {
-                                            putExtra(AodModeActivity.EXTRA_WIDGET_ID, widget.id)
-                                        },
-                                    )
-                                },
-                                shape = RoundedCornerShape(50),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text("Preview in AOD Mode", fontWeight = FontWeight.Bold)
-                            }
-                            Spacer(Modifier.height(12.dp))
-                            var aodTimeoutSec by remember(widget.id) {
-                                mutableIntStateOf(WidgetHubPrefs.aodTimeoutSec(context))
-                            }
-                            val presetTimeouts = remember {
-                                listOf(10 to "10 sec", 15 to "15 sec", 20 to "20 sec", 30 to "30 sec", 60 to "1 min")
-                            }
-                            var showCustomTimeout by remember(widget.id) {
-                                mutableStateOf(presetTimeouts.none { it.first == aodTimeoutSec })
-                            }
-                            var customSecText by remember(widget.id) {
-                                mutableStateOf(aodTimeoutSec.toString())
-                            }
-                            Text(
-                                "Turn off after",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                presetTimeouts.forEach { (secs, label) ->
-                                    val selected = !showCustomTimeout && aodTimeoutSec == secs
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(50))
-                                            .background(if (selected) accent else MaterialTheme.colorScheme.surfaceVariant)
-                                            .clickable {
-                                                showCustomTimeout = false
-                                                aodTimeoutSec = secs
-                                                WidgetHubPrefs.setAodTimeoutSec(context, secs)
-                                            }
-                                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                                    ) {
-                                        Text(
-                                            label,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
-                                            fontWeight = FontWeight.Bold,
-                                        )
-                                    }
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(50))
-                                        .background(if (showCustomTimeout) accent else MaterialTheme.colorScheme.surfaceVariant)
-                                        .clickable { showCustomTimeout = true }
-                                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                                ) {
-                                    Text(
-                                        "Custom",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = if (showCustomTimeout) Color.White else MaterialTheme.colorScheme.onSurface,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                }
-                            }
-                            if (showCustomTimeout) {
-                                Spacer(Modifier.height(8.dp))
-                                OutlinedTextField(
-                                    value = customSecText,
-                                    onValueChange = { raw ->
-                                        val digits = raw.filter { it.isDigit() }.take(4)
-                                        customSecText = digits
-                                        digits.toIntOrNull()?.takeIf { it > 0 }?.let { sec ->
-                                            aodTimeoutSec = sec
-                                            WidgetHubPrefs.setAodTimeoutSec(context, sec)
-                                        }
-                                    },
-                                    label = { Text("Custom duration (seconds)") },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    singleLine = true,
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                            }
-                            Spacer(Modifier.height(12.dp))
-                            var aodScale by remember(widget.id) {
-                                mutableFloatStateOf(WidgetHubPrefs.aodClockScale(context))
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text("Clock size", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                                Text("${(aodScale * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, color = brightenForDark(accent))
-                            }
-                            Slider(
-                                value = aodScale,
-                                onValueChange = {
-                                    aodScale = it
-                                    WidgetHubPrefs.setAodClockScale(context, it)
-                                },
-                                valueRange = 0.65f..1.35f,
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf(0.75f to "Small", 1.0f to "Normal", 1.25f to "Large").forEach { (preset, label) ->
-                                    val active = kotlin.math.abs(aodScale - preset) < 0.06f
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(50))
-                                            .background(if (active) accent else MaterialTheme.colorScheme.surfaceVariant)
-                                            .clickable {
-                                                aodScale = preset
-                                                WidgetHubPrefs.setAodClockScale(context, preset)
-                                            }
-                                            .padding(vertical = 8.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text(
-                                            label,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = if (active) Color.White else MaterialTheme.colorScheme.onSurface,
-                                            fontWeight = FontWeight.Bold,
-                                        )
-                                    }
-                                }
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            var isAodActiveHere by remember(widget.id) {
-                                mutableStateOf(
-                                    WidgetHubPrefs.isAodEnabled(context) &&
-                                        WidgetHubPrefs.aodFaceId(context) == widget.id,
-                                )
-                            }
-                            var aodMsg by remember(widget.id) { mutableStateOf("") }
-                            Button(
-                                onClick = {
-                                    if (isAodActiveHere) {
-                                        WidgetHubPrefs.setAodEnabled(context, false)
-                                        AodService.stop(context)
-                                        isAodActiveHere = false
-                                        aodMsg = "AOD turned off"
-                                    } else if (!AodService.isOverlayGranted(context)) {
-                                        aodMsg = "Allow Display over other apps, then tap Set as AOD again"
-                                        runCatching {
-                                            context.startActivity(
-                                                Intent(
-                                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                                    Uri.parse("package:${context.packageName}"),
-                                                ),
-                                            )
-                                        }
-                                    } else {
-                                        WidgetHubPrefs.setAodFaceId(context, widget.id)
-                                        WidgetHubPrefs.setAodEnabled(context, true)
-                                        AodService.start(context)
-                                        isAodActiveHere = true
-                                        aodMsg = "AOD set to ${widget.name}"
-                                    }
-                                },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (isAodActiveHere) Color(0xFF143326) else MaterialTheme.colorScheme.surfaceVariant,
-                                    contentColor = if (isAodActiveHere) Color(0xFF34D399) else MaterialTheme.colorScheme.onSurface,
-                                ),
-                                shape = RoundedCornerShape(50),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(
-                                    if (isAodActiveHere) "✓ Active as AOD (Tap to turn off)" else "Set as AOD",
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
-                            if (aodMsg.isNotEmpty()) {
-                                Spacer(Modifier.height(6.dp))
-                                Text(
-                                    aodMsg,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = brightenForDark(accent),
-                                )
-                            }
                         }
                     }
                 }
@@ -1555,8 +1349,7 @@ private fun DetailPreviewImage(
     timeFormat: String,
     modifier: Modifier = Modifier,
 ) {
-    val isTintableClock = (widget.category == Category.CLOCK ||
-        widget.category == Category.AOD) &&
+    val isTintableClock = widget.category == Category.CLOCK &&
         widget.id != "aod_music" && widget.id != "date_day"
     if (isTintableClock) {
         LiveClockPreview(

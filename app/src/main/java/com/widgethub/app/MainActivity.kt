@@ -23,11 +23,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.NightsStay
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -77,10 +75,13 @@ class MainActivity : ComponentActivity() {
         // widget the user came from).
         const val EXTRA_AOD_PRESELECT = "aod_preselect"
 
+        // The AOD tab was removed 2026-12-07 (Jeetu: "AOD hta do") —
+        // AOD now lives inside every clock widget's detail screen
+        // ("Set as AOD"), and the setup screen is an overlay opened
+        // from there, Settings, Library, or the AOD notification.
         private const val TAB_INDEX_HOME = 0
-        private const val TAB_INDEX_AOD = 1
-        private const val TAB_INDEX_LIBRARY = 2
-        private const val TAB_INDEX_SETTINGS = 3
+        private const val TAB_INDEX_LIBRARY = 1
+        private const val TAB_INDEX_SETTINGS = 2
     }
 
     private var selectedTab by mutableIntStateOf(0)
@@ -204,7 +205,6 @@ class MainActivity : ComponentActivity() {
                                 ) {
                                     val items = listOf(
                                         Triple("Home", Icons.Filled.Home to Icons.Outlined.Home, TAB_INDEX_HOME),
-                                        Triple("AOD", Icons.Filled.NightsStay to Icons.Outlined.NightsStay, TAB_INDEX_AOD),
                                         Triple("Library", Icons.Filled.GridView to Icons.Outlined.GridView, TAB_INDEX_LIBRARY),
                                         Triple("Settings", Icons.Filled.Settings to Icons.Outlined.Settings, TAB_INDEX_SETTINGS),
                                     )
@@ -270,6 +270,10 @@ class MainActivity : ComponentActivity() {
                                 accent = effectiveAccent,
                                 themeBg = themeBg,
                                 onBack = { detailWidget = null },
+                                onOpenAodSetup = { id ->
+                                    aodSetupPreselect = id
+                                    aodSetupOpen = true
+                                },
                                 modifier = modifier,
                             )
                             settingsOpen -> SettingsScreen(
@@ -282,7 +286,8 @@ class MainActivity : ComponentActivity() {
                                 onThemeChange = ::applyTheme,
                                 onOpenAodSetup = {
                                     settingsOpen = false
-                                    selectedTab = TAB_INDEX_AOD
+                                    aodSetupPreselect = null
+                                    aodSetupOpen = true
                                 },
                                 onOpenPermissions = { permissionsReviewOpen = true },
                             )
@@ -304,17 +309,13 @@ class MainActivity : ComponentActivity() {
                                     onOpenSettings = { settingsOpen = true },
                                     onWidgetClick = { detailWidget = it },
                                 )
-                                TAB_INDEX_AOD -> AodSetupScreen(
-                                    preselectId = null,
-                                    onBack = { selectedTab = TAB_INDEX_HOME },
-                                    showBackButton = false,
-                                    onFaceClick = { detailWidget = it },
-                                    modifier = modifier,
-                                )
                                 TAB_INDEX_LIBRARY -> MyWidgetsScreen(
                                     themeBg = themeBg,
                                     onWidgetClick = { detailWidget = it },
-                                    onOpenAodTab = { selectedTab = TAB_INDEX_AOD },
+                                    onOpenAodSetup = {
+                                        aodSetupPreselect = null
+                                        aodSetupOpen = true
+                                    },
                                     modifier = modifier,
                                 )
                                 TAB_INDEX_SETTINGS -> SettingsScreen(
@@ -325,7 +326,10 @@ class MainActivity : ComponentActivity() {
                                     onTextScaleChange = ::applyTextScale,
                                     themeId = themeId,
                                     onThemeChange = ::applyTheme,
-                                    onOpenAodSetup = { selectedTab = TAB_INDEX_AOD },
+                                    onOpenAodSetup = {
+                                        aodSetupPreselect = null
+                                        aodSetupOpen = true
+                                    },
                                     onOpenPermissions = { permissionsReviewOpen = true },
                                 )
                             }

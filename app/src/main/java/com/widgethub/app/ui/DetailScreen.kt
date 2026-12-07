@@ -35,7 +35,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.LocationOn
@@ -46,6 +48,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -68,10 +71,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
@@ -84,7 +89,6 @@ import androidx.core.content.edit
 import com.widgethub.app.AodModeActivity
 import com.widgethub.app.AodService
 import com.widgethub.app.Category
-import com.widgethub.app.MainActivity
 import com.widgethub.app.PermissionKind
 import com.widgethub.app.WeatherRepository
 import com.widgethub.app.WidgetCatalog
@@ -92,6 +96,7 @@ import com.widgethub.app.WidgetHubPrefs
 import com.widgethub.app.WidgetInfo
 import com.widgethub.app.WidgetUpdateScheduler
 import com.widgethub.app.widgets.WidgetUtils
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -106,7 +111,7 @@ private val BG_CHOICES = listOf(
     "green" to Color(0xFFD9F5E3),
 )
 private val BG_LABELS = mapOf(
-    "gradient" to "Gradient",
+    "gradient" to "Theme",
     "purple" to "Purple",
     "blue" to "Blue",
     "pink" to "Pink",
@@ -170,12 +175,17 @@ private val SCREEN_TIME_STYLE_OPTIONS = listOf(
 )
 
 /**
- * Widget detail screen, like the reference: big preview on a theme-bokeh
- * background (never a checkerboard), name + one-line description,
- * "Customization Options" (City / Style / Size / Background / Text
+ * Widget detail screen, GLASSIFY-style: big preview on a wallpaper
+ * backdrop (frosted glass panel), name + one-line description, a
+ * "Background" section (Enable / Fill / Customize — the preview
+ * backdrop only, the live widget stays transparent), a "Content"
+ * section with the face-variant grid (selected variant gets a white
+ * border) and a Customize row that scrolls to the detail options,
+ * then "Customize" (City / Time format / Size / Face Colour / Text
  * Color / Show Percentage — only the rows that apply to this widget),
- * a Permissions section, favourite heart, and a big purple
- * "+ Add to Home Screen" button that uses the permission-first flow.
+ * a Permissions section, favourite heart + a check button in the top
+ * bar, and a big "+ Add to Home Screen" button that uses the
+ * permission-first flow.
  *
  * Honest notes kept in the UI: the S/M/L size is display-only (the real
  * size depends on the launcher), and style/background choices are saved
@@ -268,6 +278,27 @@ fun DetailScreen(
     var bgChoice by remember(widget.id) {
         mutableStateOf(prefs.getString(bgKey, "gradient") ?: "gradient")
     }
+    // Background section (GLASSIFY detail layout): the wallpaper backdrop
+    // behind the big preview. Enable toggles it; Fill picks which
+    // wallpaper; both are saved per widget. The LIVE widget stays
+    // transparent — this only changes the preview backdrop here.
+    val bgEnabledKey = "detail_bg_enabled_${widget.id}"
+    var bgEnabled by remember(widget.id) {
+        mutableStateOf(prefs.getBoolean(bgEnabledKey, true))
+    }
+    fun applyBgEnabled(on: Boolean) {
+        bgEnabled = on
+        prefs.edit { putBoolean(bgEnabledKey, on) }
+    }
+    fun applyBgChoice(choice: String) {
+        bgChoice = choice
+        prefs.edit { putString(bgKey, choice) }
+    }
+    var showFillPicker by remember { mutableStateOf(false) }
+    // Scroll anchor for the Content section's "Customize" row: it scrolls
+    // down to the detail options (Time format / Face colour / ...) below.
+    val scrollState = rememberScrollState()
+    var optionsOffsetPx by remember { mutableStateOf(0) }
     var textColorName by remember(widget.id) {
         mutableStateOf(
             TEXT_COLORS.firstOrNull { it.second.toArgb() == prefs.getInt(textColorKey, 0) }
@@ -374,74 +405,78 @@ fun DetailScreen(
                     tint = if (isFavorite) Color(0xFFEC4899) else MaterialTheme.colorScheme.onSurface,
                 )
             }
+            Spacer(Modifier.width(8.dp))
+            // Apply (check) — same action as "+ Add to Home Screen" below:
+            // the permission-first Add flow for this widget.
+            IconButton(
+                onClick = { addFlow.start(widget) },
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(accent),
+            ) {
+                Icon(Icons.Filled.Check, contentDescription = "Add widget", tint = Color.White)
+            }
         }
 
         Column(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Big preview — its treatment follows the chosen style
-            // IMMEDIATELY (state-driven, no reload needed).
-            val previewBrush: Brush = Brush.linearGradient(
-                listOf(Color(0xFF3A2A22), Color(0xFF2A2633), Color(0xFF222834)),
-            )
-            when (style) {
-                // 3D: raised — big drop shadow + glossy top highlight.
-                WidgetHubPrefs.STYLE_3D -> RaisedCard(
-                    shape = RoundedCornerShape(24.dp),
-                    elevation = 16.dp,
-                    background = previewBrush,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        DetailPreviewImage(
-                            widget = widget,
-                            style = style,
-                            tint = clockTint,
-                            shadow = clockShadow,
-                            outline = clockOutline,
-                            timeFormat = timeFormat,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
-                // Simple: flat, thin border, more whitespace, no shadow.
-                WidgetHubPrefs.STYLE_SIMPLE -> Box(
+            // Big preview on a wallpaper backdrop, like the GLASSIFY
+            // reference: the widget sits on a frosted glass panel over a
+            // diagonal wallpaper. The backdrop is the preview only — the
+            // live home-screen widget stays transparent. Turning
+            // Background off shows the preview on plain black instead.
+            val wallpaperBrush: Brush = when {
+                !bgEnabled -> Brush.linearGradient(
+                    listOf(Color(0xFF0B0B0E), Color(0xFF0B0B0E)),
+                )
+                bgChoice == "purple" -> Brush.linearGradient(
+                    listOf(Color(0xFFE9E4FF), Color(0xFFC9B8F5)),
+                    start = Offset.Zero,
+                    end = Offset.Infinite,
+                )
+                bgChoice == "blue" -> Brush.linearGradient(
+                    listOf(Color(0xFFD6E6FF), Color(0xFFA8C8F0)),
+                    start = Offset.Zero,
+                    end = Offset.Infinite,
+                )
+                bgChoice == "pink" -> Brush.linearGradient(
+                    listOf(Color(0xFFFFDCE8), Color(0xFFF5B8CC)),
+                    start = Offset.Zero,
+                    end = Offset.Infinite,
+                )
+                bgChoice == "green" -> Brush.linearGradient(
+                    listOf(Color(0xFFD9F5E3), Color(0xFFA8E0BC)),
+                    start = Offset.Zero,
+                    end = Offset.Infinite,
+                )
+                else -> Brush.linearGradient(
+                    listOf(Color(0xFF1E1B4B), Color(0xFF4C1D95), Color(0xFF1E3A8A), Color(0xFF0F172A)),
+                    start = Offset.Zero,
+                    end = Offset.Infinite,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(wallpaperBrush)
+                    .padding(20.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                // Frosted glass panel behind the widget, like the
+                // reference's glass square over the wallpaper.
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(previewBrush)
-                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(24.dp))
-                        .padding(28.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    DetailPreviewImage(
-                        widget = widget,
-                        style = style,
-                        tint = clockTint,
-                        shadow = clockShadow,
-                        outline = clockOutline,
-                        timeFormat = timeFormat,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                // Sketch: hand-drawn paper — warm white, dark wobbly
-                // border, slight tilt, like a sketchbook page.
-                WidgetHubPrefs.STYLE_SKETCH -> Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .graphicsLayer { rotationZ = -1f }
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(Color(0xFFFFFEF8))
-                        .border(2.dp, Color(0xFF333333), RoundedCornerShape(24.dp))
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color.White.copy(alpha = 0.10f))
+                        .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(20.dp))
                         .padding(20.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -453,26 +488,6 @@ fun DetailScreen(
                         outline = clockOutline,
                         timeFormat = timeFormat,
                         modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                // Minimal: smallest, most whitespace, plain surface
-                // (v1.4: dark surface instead of the old white block).
-                else -> Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(MaterialTheme.colorScheme.surface)
-                        .padding(36.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    DetailPreviewImage(
-                        widget = widget,
-                        style = style,
-                        tint = clockTint,
-                        shadow = clockShadow,
-                        outline = clockOutline,
-                        timeFormat = timeFormat,
-                        modifier = Modifier.fillMaxWidth(0.8f),
                     )
                 }
             }
@@ -509,12 +524,125 @@ fun DetailScreen(
                 }
             }
 
+            // Background — the wallpaper behind the big preview above
+            // (GLASSIFY detail layout). Enable toggles the wallpaper;
+            // Fill picks which one; Customize opens the fill picker.
+            // This is the preview backdrop only — the live home-screen
+            // widget stays transparent.
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        "Background",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Enable", style = MaterialTheme.typography.bodyLarge)
+                        Switch(
+                            checked = bgEnabled,
+                            onCheckedChange = { applyBgEnabled(it) },
+                        )
+                    }
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showFillPicker = !showFillPicker },
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Fill", style = MaterialTheme.typography.bodyLarge)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                BG_LABELS[bgChoice] ?: "Theme",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                            )
+                            Icon(
+                                Icons.Filled.KeyboardArrowDown,
+                                contentDescription = if (showFillPicker) "Hide fills" else "Show fills",
+                            )
+                        }
+                    }
+                    if (showFillPicker) {
+                        Spacer(Modifier.height(12.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            BG_CHOICES.forEach { (id, color) ->
+                                val selectedFill = bgChoice == id
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(44.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(
+                                            if (id == "gradient") {
+                                                Brush.linearGradient(
+                                                    listOf(Color(0xFF1E1B4B), Color(0xFF4C1D95), Color(0xFF1E3A8A)),
+                                                    start = Offset.Zero,
+                                                    end = Offset.Infinite,
+                                                )
+                                            } else {
+                                                Brush.linearGradient(listOf(color, color))
+                                            },
+                                        )
+                                        .border(
+                                            if (selectedFill) 2.dp else 1.dp,
+                                            if (selectedFill) Color.White else MaterialTheme.colorScheme.outline,
+                                            RoundedCornerShape(12.dp),
+                                        )
+                                        .clickable { applyBgChoice(id) },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (selectedFill) {
+                                        Icon(
+                                            Icons.Filled.Check,
+                                            contentDescription = "Selected",
+                                            tint = if (id == "gradient") Color.White else Color(0xFF1A1A1A),
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showFillPicker = true },
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Customize", style = MaterialTheme.typography.bodyLarge)
+                        Icon(Icons.Filled.ChevronRight, contentDescription = "Customize background")
+                    }
+                }
+            }
+
             if (hasCustomOptions) {
                 Text(
                     "Customize",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(top = 8.dp),
+                    modifier = Modifier
+                        .padding(top = 8.dp)
+                        .onGloballyPositioned { optionsOffsetPx = it.positionInParent().y.roundToInt() },
                 )
             }
 
@@ -609,11 +737,30 @@ fun DetailScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        OptionRowHeader(
-                            icon = Icons.Filled.Palette,
-                            title = "Style",
-                            value = styleOptions.firstOrNull { it.first == style }?.second ?: "3D",
-                        )
+                        // Content — the face-variant grid (GLASSIFY detail
+                        // layout). The selected variant gets a white border,
+                        // like the reference; "New" marks the section.
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "Content",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0xFF2563EB))
+                                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                            ) {
+                                Text(
+                                    "New",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             styleOptions.forEach { (id, name, _) ->
@@ -626,7 +773,6 @@ fun DetailScreen(
                                         styleId = id,
                                         themeBg = themeBg,
                                         selected = style == id,
-                                        accent = accent,
                                         onClick = { applyStyle(id) },
                                     )
                                     Spacer(Modifier.height(6.dp))
@@ -637,6 +783,21 @@ fun DetailScreen(
                                     )
                                 }
                             }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    scope.launch { scrollState.animateScrollTo(optionsOffsetPx) }
+                                }
+                                .padding(vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("Customize", style = MaterialTheme.typography.bodyLarge)
+                            Icon(Icons.Filled.ChevronRight, contentDescription = "Open customization options")
                         }
                     }
                 }
@@ -1210,11 +1371,11 @@ private fun StyleThumb(
     styleId: String,
     themeBg: Color,
     selected: Boolean,
-    accent: Color,
     onClick: () -> Unit,
 ) {
     val borderWidth = if (selected) 2.dp else 1.dp
-    val borderColor = if (selected) accent else MaterialTheme.colorScheme.outline
+    // Selected variant gets a white border, like the GLASSIFY reference.
+    val borderColor = if (selected) Color.White else MaterialTheme.colorScheme.outline
     val shape = RoundedCornerShape(12.dp)
     when (styleId) {
         WidgetHubPrefs.STYLE_3D -> Box(

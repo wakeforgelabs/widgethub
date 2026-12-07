@@ -14,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,7 +44,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -58,7 +58,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -88,8 +90,10 @@ import com.widgethub.app.WidgetHubPrefs
 
 // ------------------------------------------------------------------ splash
 
-/** Light branded splash: logo + name + tagline. Shows briefly while the
- *  app finishes starting; no heavy work happens behind it. */
+/** GLASSIFY-style splash, AuraWidgets identity kept: pure black
+ *  background, thin geometric line-art, the orange-orb icon centred,
+ *  "AuraWidgets" below it, "Please wait..." at the bottom. Shows
+ *  briefly on launch, then goes to Home. It asks for NO permissions. */
 @Composable
 fun SplashScreen(modifier: Modifier = Modifier) {
     val scale = remember { Animatable(0.82f) }
@@ -103,14 +107,36 @@ fun SplashScreen(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.radialGradient(
-                    listOf(Color(0xFF2B1205), Color(0xFF09090B)),
-                ),
-            )
-            .padding(32.dp),
+            .background(Color.Black),
         contentAlignment = Alignment.Center,
     ) {
+        // Thin geometric line-art: a large thin circle, an arc and a
+        // diagonal line, drawn faint so the black stays dominant.
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val line = Color.White.copy(alpha = 0.10f)
+            val r = size.minDimension * 0.42f
+            drawCircle(
+                color = line,
+                radius = r,
+                center = center,
+                style = Stroke(width = 1.dp.toPx()),
+            )
+            drawArc(
+                color = Color.White.copy(alpha = 0.16f),
+                startAngle = -70f,
+                sweepAngle = 140f,
+                useCenter = false,
+                topLeft = Offset(center.x - r * 0.72f, center.y - r * 0.72f),
+                size = Size(r * 1.44f, r * 1.44f),
+                style = Stroke(width = 1.dp.toPx()),
+            )
+            drawLine(
+                color = line,
+                start = Offset(0f, size.height * 0.82f),
+                end = Offset(size.width, size.height * 0.18f),
+                strokeWidth = 1.dp.toPx(),
+            )
+        }
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.graphicsLayer {
@@ -127,19 +153,15 @@ fun SplashScreen(modifier: Modifier = Modifier) {
                 fontWeight = FontWeight.ExtraBold,
                 color = Color.White,
             )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "Transparent Widgets & AOD",
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.7f),
-            )
-            Spacer(Modifier.height(28.dp))
-            CircularProgressIndicator(
-                color = WidgetHubPurple,
-                modifier = Modifier.size(26.dp),
-                strokeWidth = 2.5.dp,
-            )
         }
+        Text(
+            "Please wait...",
+            style = MaterialTheme.typography.bodyMedium,
+            color = Color.White.copy(alpha = 0.6f),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 48.dp),
+        )
     }
 }
 
@@ -231,17 +253,6 @@ fun onboardPermissions(context: Context): List<OnboardPermission> = listOf(
         isGranted = { MediaControlService.isListenerEnabled(it) },
     ),
 )
-
-/** True when the onboarding screen still has anything to ask: not done
- *  yet, and at least one card is neither granted nor skipped. */
-fun needsOnboarding(context: Context): Boolean {
-    if (WidgetHubPrefs.onboardingDone(context)) return false
-    return onboardPermissions(context).any {
-        it.minSdk <= Build.VERSION.SDK_INT &&
-            !it.isGranted(context) &&
-            !WidgetHubPrefs.onboardSkipped(context, it.key)
-    }
-}
 
 private fun openSpecialSettings(context: Context, action: String) {
     val intent = Intent(action).apply {

@@ -120,8 +120,8 @@ fun AodSetupScreen(
     }
 
     // v2.1: every clock face, not just the AOD category (Jeetu:
-    // "jitni bhi clock hai sab me AOD ka option do") — 48 faces: the
-    // 23 AOD faces + the 25 bitmap CLOCK faces. date_day is the one
+    // "jitni bhi clock hai sab me AOD ka option do") — 43 faces: the
+    // 23 AOD faces + the 20 bitmap CLOCK faces. date_day is the one
     // exception: it is text, not a bitmap face, so AOD Mode would show
     // a blank black screen for it. aod_music stays: AOD Mode shows its
     // now-playing view instead of a face bitmap.

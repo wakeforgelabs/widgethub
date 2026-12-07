@@ -642,7 +642,19 @@ fun DetailScreen(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
                         .padding(top = 8.dp)
-                        .onGloballyPositioned { optionsOffsetPx = it.positionInParent().y.roundToInt() },
+                        .onGloballyPositioned { coords ->
+                            // positionInParent() needs Compose UI 1.8+;
+                            // this project uses BOM 2024.09.00 (UI 1.7),
+                            // so compute it from the parent coordinates:
+                            // the header's offset inside the scrollable
+                            // Column is what animateScrollTo needs.
+                            val parent = coords.parentLayoutCoordinates
+                            optionsOffsetPx = if (parent != null) {
+                                parent.windowToLocal(coords.positionInWindow()).y.roundToInt()
+                            } else {
+                                coords.positionInRoot().y.roundToInt()
+                            }
+                        },
                 )
             }
 

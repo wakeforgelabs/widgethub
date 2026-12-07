@@ -87,8 +87,9 @@ import com.widgethub.app.WidgetInfo
  *     service from opening the AOD screen when the phone wakes), battery
  *     exemption (keeps the service alive), notification access
  *     (optional: only for showing notifications on the AOD later),
- *     screen off (device admin — lets the timeout turn the screen off
- *     instead of leaving the lock screen on).
+ *     screen off (device admin — lets the timeout turn the screen off,
+ *     and pauses face unlock so the screen never brightens for it in
+ *     the dark).
  *  3. Timeout — how long the AOD stays on before the screen sleeps.
  *  4. Set AOD — saves the face, starts the service, and the AOD is on.
  *     The on/off switch at the top turns it off again.
@@ -224,7 +225,7 @@ fun AodSetupScreen(
 
     fun setAod() {
         if (!overlayGranted) {
-            confirmText = "Grant Display over other apps first — without it the AOD cannot appear when the screen turns off."
+            confirmText = "Grant Display over other apps first — without it the AOD cannot appear when you wake the phone."
             openOverlaySettings()
             return
         }
@@ -234,7 +235,12 @@ fun AodSetupScreen(
         WidgetHubPrefs.setAodEnabled(context, true)
         aodOn = true
         AodService.start(context)
-        confirmText = "AOD set — wake your phone and the chosen clock shows; it turns off again after the timeout."
+        val facePaused = AodDeviceAdminReceiver.setFaceUnlockDisabled(context, true)
+        confirmText = if (facePaused) {
+            "AOD set — wake your phone and the chosen clock shows; it turns off again after the timeout. Face unlock is paused while AOD is on, so the screen never brightens for it."
+        } else {
+            "AOD set — but face unlock could not be paused, so the screen may still brighten for face lock. Allow 'Screen off after timeout' once and press Set AOD again."
+        }
     }
 
     LazyColumn(
@@ -268,7 +274,8 @@ fun AodSetupScreen(
                             WidgetHubPrefs.setAodEnabled(context, false)
                             aodOn = false
                             AodService.stop(context)
-                            confirmText = "AOD turned off."
+                            AodDeviceAdminReceiver.setFaceUnlockDisabled(context, false)
+                            confirmText = "AOD turned off. Face unlock is back on."
                         }
                     },
                 )
@@ -454,12 +461,33 @@ fun AodSetupScreen(
                     )
                     AodPermissionRow(
                         title = "Screen off after timeout",
-                        detail = "Lets the AOD turn the screen off when its timeout ends. Without it the timeout just shows the lock screen.",
+                        detail = "Lets the AOD turn the screen off, and pauses face unlock so the screen never brightens for it in the dark. Without it the timeout just shows the lock screen and face lock still brightens.",
                         granted = deviceAdminGranted,
                         onAllow = { openDeviceAdminSettings() },
                     )
                 }
             }
+        }
+
+        // Face unlock — paused while the AOD is on, so the lock screen
+        // never brightens to see the face in the dark. Research
+        // (2026-12-07): the bright flash IS face unlock, and it starts
+        // the moment the screen turns on — before any AOD can cover
+        // the lock screen. Pausing it is the only way an app can stop
+        // it; it comes back on the lock screen after the AOD is tapped,
+        // and when the AOD is off. Needs the device admin above.
+        item {
+            Text(
+                "Face unlock pauses while AOD is on",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            Text(
+                "The bright flash in the dark is face unlock lighting up your face. While AOD is on, face unlock is paused — the phone unlocks with fingerprint or PIN. It comes back on the lock screen after you tap the AOD, and when AOD is off.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+            )
         }
 
         // Timeout — how long the AOD stays on before the screen turns
@@ -538,18 +566,20 @@ fun AodSetupScreen(
             Spacer(Modifier.height(8.dp))
             Text(
                 "Honest note: this is WidgetHub own AOD-style screen, not " +
-                    "the system Always On Display — Android gives no " +
-                    "third-party app the hardware always-on mode. The " +
-                    "screen stays on dimly with a black clock, so it uses " +
-                    "more battery than the system AOD. If Android or your " +
-                    "phone maker stops the service, the AOD stops appearing " +
-                    "until you open the app again. The AOD only appears when " +
-                    "you wake the phone (touch or power button) — it never " +
-                    "turns on by itself, so it stays off in the dark and the " +
-                    "screen never brightens for face lock on its own. With " +
-                    "Screen off allowed, the timeout turns the screen off; " +
-                    "waking the phone shows the AOD again, and tapping it " +
-                    "shows the lock screen.",
+                    "the system Always On Display. The real one is hardware " +
+                    "— the display lights only the clock pixels and refreshes " +
+                    "once a second — and no app can do that; this one keeps " +
+                    "the screen on dimly with a black clock, so it uses more " +
+                    "battery than the system AOD. If Android or your phone " +
+                    "maker stops the service, the AOD stops appearing until " +
+                    "you open the app again. The AOD only appears when you " +
+                    "wake the phone (touch or power button) — it never turns " +
+                    "on by itself, so it stays off in the dark. Face unlock " +
+                    "is paused while AOD is on, so the screen never brightens " +
+                    "for it; it comes back on the lock screen after you tap " +
+                    "the AOD. With Screen off allowed, the timeout turns the " +
+                    "screen off; waking the phone shows the AOD again, and " +
+                    "tapping it shows the lock screen.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                 textAlign = TextAlign.Center,

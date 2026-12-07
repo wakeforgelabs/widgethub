@@ -8,12 +8,11 @@ import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -103,16 +102,6 @@ class AodModeActivity : ComponentActivity() {
     private fun dismissToHome(goHome: Boolean) {
         if (dismissed) return
         dismissed = true
-        // The lock screen is about to show again — let face unlock work
-        // there. The short delay keeps the bright flash off the AOD's
-        // last frame: face unlock only starts once the lock screen is
-        // actually visible. (The timeout path turns the screen off
-        // instead and never reaches here, so face unlock stays paused
-        // while the phone sleeps.)
-        Handler(Looper.getMainLooper()).postDelayed(
-            { AodDeviceAdminReceiver.setFaceUnlockDisabled(this, false) },
-            FACE_UNLOCK_REENABLE_DELAY_MS,
-        )
         if (goHome) {
             try {
                 startActivity(
@@ -221,6 +210,9 @@ class AodModeActivity : ComponentActivity() {
             )
         }
         isShowing = true
+        // Smooth open: the whole window fades in over the lock screen
+        // instead of cutting to the AOD (Jeetu: "smooth animation").
+        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
     }
 
     override fun onResume() {
@@ -253,10 +245,6 @@ class AodModeActivity : ComponentActivity() {
         /** True when the AOD service opened this screen on wake (not
          *  the user tapping a widget): the setup timeout applies. */
         const val EXTRA_AUTO_LAUNCHED = "auto_launched"
-        /** After the AOD exits, wait this long before letting face
-         *  unlock work again, so its bright flash never lands on the
-         *  AOD's last frame. */
-        private const val FACE_UNLOCK_REENABLE_DELAY_MS = 300L
         /** True while the AOD screen is visible. The service reads this
          *  so its screen-on handler does not relaunch the AOD the
          *  service itself just opened. Same process, so a plain var. */
@@ -281,6 +269,18 @@ private fun AodModeScreen(
     val aodScale = remember { WidgetHubPrefs.aodClockScale(context) }
     val fadeIn = remember { Animatable(0f) }
     LaunchedEffect(Unit) { fadeIn.animateTo(1f, animationSpec = tween(350)) }
+    // The clock bitmap is drawn off-thread and arrives after the window
+    // opens, so it needs its own entrance — without this it pops in
+    // abruptly once drawn (Jeetu: "smooth animation"). Runs once: the
+    // face is redrawn every second, but the entrance must not repeat.
+    val faceIn = remember { Animatable(0f) }
+    var faceEntered by remember { mutableStateOf(false) }
+    LaunchedEffect(face) {
+        if (face != null && !faceEntered) {
+            faceEntered = true
+            faceIn.animateTo(1f, animationSpec = tween(450, easing = FastOutSlowInEasing))
+        }
+    }
     // Fast unlock poll (fingerprint / face unlock) so AOD dismisses to Home
     // immediately even before or without ACTION_USER_PRESENT.
     LaunchedEffect(watchUnlock) {
@@ -380,8 +380,10 @@ private fun AodModeScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp)
                         .graphicsLayer {
-                            scaleX = aodScale
-                            scaleY = aodScale
+                            val grow = 0.94f + 0.06f * faceIn.value
+                            alpha = faceIn.value
+                            scaleX = aodScale * grow
+                            scaleY = aodScale * grow
                         }
                         .offset { IntOffset(shift.first.roundToPx(), shift.second.roundToPx()) },
                 )

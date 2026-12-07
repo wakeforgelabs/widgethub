@@ -57,22 +57,21 @@ import androidx.core.app.NotificationCompat
  * AOD, bright flash, again and again. Now the AOD opens only when
  * the user wakes the phone, and the timeout turns the screen off
  * with DevicePolicyManager.lockNow() (device admin, granted in the
- * setup screen).
+ * setup screen). One touch always shows it: there is no time-based
+ * block on waking — the only guards are the AOD already showing and
+ * the keyguard already unlocked.
  *
- * Face-lock brightening (2026-12-07, research): the bright flash IS
- * face unlock lighting up the face, and it starts the moment the
- * screen turns on — before any AOD activity can cover the lock
- * screen, so covering it cannot stop the flash. The only fix an app
- * has is pausing face unlock while the AOD is on (device admin,
- * KEYGUARD_DISABLE_FACE), which the service does on every start
- * and the setup screen does on Set AOD. Face unlock comes back when
- * the AOD exits to the lock screen, or when the AOD is turned off.
+ * Face-lock brightening, reverted (2026-12-07): pausing face unlock
+ * while the AOD was on stopped the flash, but it made unlocking
+ * worse (no face unlock at all while AOD was on), so it is gone.
+ * The bright flash is face unlock itself; if it bothers Jeetu, the
+ * phone's own face-unlock "Brighten screen" setting is the place
+ * to turn it off — an app should not take his face unlock away.
  */
 class AodService : Service() {
 
     private var screenReceiver: BroadcastReceiver? = null
     private val mainHandler = Handler(Looper.getMainLooper())
-    private var lastLaunchAt: Long = 0L
 
     override fun onCreate() {
         super.onCreate()
@@ -120,11 +119,13 @@ class AodService : Service() {
 
     /** The screen just turned on (power button, or tap-to-wake) — show
      *  the AOD instead of the bare lock screen, the flow Jeetu asked
-     *  for: touch wakes to the AOD, tapping the AOD shows the lock
-     *  screen. The 600 ms wait matters: if the user is unlocking right
+     *  for: one touch wakes to the AOD, tapping the AOD shows the lock
+     *  screen. The 200 ms wait matters: if the user is unlocking right
      *  now (fingerprint), the keyguard is already gone by then and the
      *  AOD does not flash over the unlock. The other guards stop the
-     *  AOD from relaunching itself when it turns the screen on. */
+     *  AOD from relaunching itself when it turns the screen on — and
+     *  there is deliberately no time-based block, so a wake is never
+     *  ignored and one touch always shows the AOD. */
     private fun onScreenOn() {
         if (!WidgetHubPrefs.isAodEnabled(this)) return
         if (!isOverlayGranted(this)) return
@@ -132,7 +133,6 @@ class AodService : Service() {
             if (!WidgetHubPrefs.isAodEnabled(this)) return@postDelayed
             if (!isOverlayGranted(this)) return@postDelayed
             if (AodModeActivity.isShowing) return@postDelayed
-            if (System.currentTimeMillis() - lastLaunchAt < RELAUNCH_GUARD_MS) return@postDelayed
             val km = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
             if (km?.isKeyguardLocked != true) return@postDelayed
             launchAod("screen-on")
@@ -142,7 +142,6 @@ class AodService : Service() {
     /** Open the AOD screen with the face the user SET. The screen is
      *  already on when this runs (screen-on trigger). */
     private fun launchAod(from: String) {
-        lastLaunchAt = System.currentTimeMillis()
         val intent = Intent(this, AodModeActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra(AodModeActivity.EXTRA_WIDGET_ID, WidgetHubPrefs.aodFaceId(this@AodService))
@@ -193,9 +192,6 @@ class AodService : Service() {
         const val CHANNEL_ID = "aod_service"
         const val NOTIFICATION_ID = 103
         private const val TAG = "AodService"
-        /** After any AOD launch, screen-on inside this window is the
-         *  launch itself — do not launch again. */
-        private const val RELAUNCH_GUARD_MS = 5_000L
         /** Screen-on waits this long so a fingerprint unlock in
          *  progress finishes first and the AOD does not flash over the
          *  unlock. Short on purpose — the AOD should cover the lock
@@ -215,14 +211,6 @@ class AodService : Service() {
         /** Start the service. A refused start (background-start rules,
          *  missing service) never throws — the AOD just stays off. */
         fun start(context: Context) {
-            // Keep face unlock paused while the AOD is on: the lock
-            // screen brightens to see the face in the dark, and that
-            // bright flash is what Jeetu reported. Pausing it here —
-            // on every start, so boot and app-open restarts re-apply
-            // it — makes the pause survive reboots and restarts.
-            if (WidgetHubPrefs.isAodEnabled(context)) {
-                AodDeviceAdminReceiver.setFaceUnlockDisabled(context, true)
-            }
             try {
                 val intent = Intent(context, AodService::class.java)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

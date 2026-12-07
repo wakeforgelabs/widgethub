@@ -329,16 +329,6 @@ def date_day():
     save(img, "preview_date_day.png")
 
 
-def pixel_signature():
-    """v1.3: 3D style = real extrusion via drawExtrudedText. The old
-    TextViews are gone — PixelSignatureWidget now draws a bitmap."""
-    img = canvas(512, 512)
-    f = font(204, bold=True)
-    extruded_text(img, "10", 256, 140, f, ACCENT, anchor="mm", size_px=512)
-    extruded_text(img, "09", 256, 372, f, ACCENT, anchor="mm", size_px=512)
-    save(img, "preview_clock_pixel_signature.png")
-
-
 def pixel_sig(name, fill, outline=None):
     """drawPixelSignature 3D: real extrusion (drawExtrudedText) — stacked
     darker layers down-right, soft shadow, gradient top face, white top
@@ -350,10 +340,6 @@ def pixel_sig(name, fill, outline=None):
     for text, y in (("10", s * 0.44), ("09", s * 0.86)):
         extruded_text(img, text, s / 2, y, f, fill, anchor="ms", size_px=s)
     save(img, name)
-
-
-def pixel_sig_blue():
-    pixel_sig("preview_pixel_sig_blue.png", (0x8A, 0xB8, 0xF5, 255), WHITE)
 
 
 def pixel_sig_pink():
@@ -1955,29 +1941,6 @@ def digital_3d_block():
     save(img, "preview_digital_3d_block.png")
 
 
-def digital_neon_3d():
-    """drawNeon3DDigital (3D): hot-pink #FF2E93 digits, two blurred glow
-    passes, 4 magenta extrusion layers, bright white-pink core on top."""
-    s = 512
-    img = canvas(s, s)
-    neon = (0xFF, 0x2E, 0x93, 255)
-    f = font(s * 0.40, bold=True)
-    for text, y in (("10", s * 0.44), ("09", s * 0.86)):
-        for radius, alpha in ((s * 0.03, 70), (s * 0.014, 130)):
-            layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
-            ld = ImageDraw.Draw(layer)
-            ld.text((s / 2, y), text, font=f,
-                    fill=(neon[0], neon[1], neon[2], alpha), anchor="ms")
-            layer = layer.filter(ImageFilter.GaussianBlur(radius))
-            img.alpha_composite(layer)
-        extruded_text(img, text, s / 2, y, f, neon, anchor="ms",
-                      layers=4, size_px=s, shadow=False)
-        composite_draw(img, lambda ld: ld.text(
-            (s / 2, y - s * 0.004), text, font=f,
-            fill=(255, 255, 255, 150), anchor="ms"))
-    save(img, "preview_digital_neon_3d.png")
-
-
 def digital_glass_3d():
     """drawGlass3DDigital (3D): 1024x512 frosted glass panel (white alpha
     110, white rim, top gloss), raised dark #1F2430 digits "10:09" and
@@ -2091,101 +2054,6 @@ def digital_minimal_3d():
                fill=(0x6E, 0x73, 0x7B, 255), anchor="ms")
         d.text((s / 2, y), text, font=f, fill=(0x1F, 0x24, 0x30, 255), anchor="ms")
     save(img, "preview_digital_minimal_3d.png")
-
-
-def digital_aurora_3d():
-    """drawAurora3DDigital (3D): violet #7C5CFF digits, 4 extrusion
-    layers, horizontal aurora gradient face (cyan -> violet -> pink).
-    Sample 10:09."""
-    s = 512
-    img = canvas(s, s)
-    f = font(s * 0.40, bold=True)
-    violet = (0x7C, 0x5C, 0xFF, 255)
-    stops = [(0.0, (0x22, 0xD3, 0xEE)), (0.5, (0x8B, 0x5C, 0xF6)), (1.0, (0xF4, 0x72, 0xB6))]
-    for text, y in (("10", s * 0.44), ("09", s * 0.86)):
-        extruded_text(img, text, s / 2, y, f, violet, anchor="ms", layers=4, size_px=s)
-        mask = Image.new("L", img.size, 0)
-        md = ImageDraw.Draw(mask)
-        md.text((s / 2, y), text, font=f, fill=255, anchor="ms")
-        bbox = mask.getbbox()
-        grad = Image.new("RGBA", img.size, (0, 0, 0, 0))
-        gd = ImageDraw.Draw(grad)
-        w = max(1, bbox[2] - bbox[0])
-        for xx in range(bbox[0], bbox[2] + 1):
-            t = (xx - bbox[0]) / w
-            if t < 0.5:
-                u = t / 0.5
-                c = tuple(int(stops[0][1][i] + (stops[1][1][i] - stops[0][1][i]) * u)
-                          for i in range(3))
-            else:
-                u = (t - 0.5) / 0.5
-                c = tuple(int(stops[1][1][i] + (stops[2][1][i] - stops[1][1][i]) * u)
-                          for i in range(3))
-            gd.line([(xx, bbox[1]), (xx, bbox[3])], fill=c + (255,))
-        img.paste(grad, (0, 0), mask)
-    save(img, "preview_digital_aurora_3d.png")
-
-
-def digital_gold_3d():
-    """drawGold3DDigital (3D): gold #C9970D digits, 4 extrusion layers,
-    pale-to-deep gold gradient face (#F9E08A -> #B8860B). Sample 10:09."""
-    s = 512
-    img = canvas(s, s)
-    f = font(s * 0.40, bold=True)
-    gold = (0xC9, 0x97, 0x0D, 255)
-    for text, y in (("10", s * 0.44), ("09", s * 0.86)):
-        extruded_text(img, text, s / 2, y, f, gold, anchor="ms", layers=4, size_px=s)
-        gradient_text(img, text, s / 2, y, f, (0xF9, 0xE0, 0x8A, 255),
-                      (0xB8, 0x86, 0x0B, 255), anchor="ms")
-    save(img, "preview_digital_gold_3d.png")
-
-
-def digital_outline_neon_3d():
-    """drawOutlineNeon3DDigital (3D): cyan #00E5FF outline digits
-    (stroke, no fill), two blurred glow passes, 4 darker-cyan extrusion
-    layers, pale-cyan inner edge. Sample 10:09."""
-    s = 512
-    img = canvas(s, s)
-    neon = (0x00, 0xE5, 0xFF, 255)
-    f = font(s * 0.40, bold=True)
-    sw = int(round(s * 0.022))
-    for text, y in (("10", s * 0.44), ("09", s * 0.86)):
-        for radius, alpha in ((s * 0.03, 70), (s * 0.014, 130)):
-            layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
-            ld = ImageDraw.Draw(layer)
-            ld.text((s / 2, y), text, font=f,
-                    fill=(neon[0], neon[1], neon[2], alpha), anchor="ms",
-                    stroke_width=sw, stroke_fill=(neon[0], neon[1], neon[2], alpha))
-            layer = layer.filter(ImageFilter.GaussianBlur(radius))
-            img.alpha_composite(layer)
-        extruded_text(img, text, s / 2, y, f, (0, 0, 0, 0), anchor="ms",
-                      layers=4, size_px=s, stroke_width=sw, stroke_fill=neon,
-                      shadow=False)
-        composite_draw(img, lambda ld: ld.text(
-            (s / 2, y - s * 0.004), text, font=f,
-            fill=(0, 0, 0, 0), anchor="ms",
-            stroke_width=max(2, int(round(s * 0.008))),
-            stroke_fill=(165, 243, 252, 150)))
-    save(img, "preview_digital_outline_neon_3d.png")
-
-
-def digital_wood_3d():
-    """drawWood3DDigital (3D): wood #8B5A2B digits, 4 extrusion layers,
-    darker wood edge stroke (#5D3A17), light-to-deep wood gradient face
-    (#D9A066 -> #7A4A21). Sample 10:09."""
-    s = 512
-    img = canvas(s, s)
-    f = font(s * 0.40, bold=True)
-    wood = (0x8B, 0x5A, 0x2B, 255)
-    sw = int(round(s * 0.02))
-    for text, y in (("10", s * 0.44), ("09", s * 0.86)):
-        extruded_text(img, text, s / 2, y, f, wood, anchor="ms", layers=4, size_px=s)
-        d = ImageDraw.Draw(img)
-        d.text((s / 2, y), text, font=f, fill=(0, 0, 0, 0), anchor="ms",
-               stroke_width=sw, stroke_fill=(0x5D, 0x3A, 0x17, 255))
-        gradient_text(img, text, s / 2, y, f, (0xD9, 0xA0, 0x66, 255),
-                      (0x7A, 0x4A, 0x21, 255), anchor="ms")
-    save(img, "preview_digital_wood_3d.png")
 
 
 def analog_roman_3d():
@@ -3029,8 +2897,6 @@ def moon_phase_pro():
 def main():
     line_clock()
     date_day()
-    pixel_signature()
-    pixel_sig_blue()
     pixel_sig_pink()
     pixel_sig_white()
     pixel_sig_mint()
@@ -3095,15 +2961,10 @@ def main():
     daily_quote()
     sketch_drawables()
     digital_3d_block()
-    digital_neon_3d()
     digital_glass_3d()
     digital_metal_3d()
     digital_clay_3d()
     digital_minimal_3d()
-    digital_aurora_3d()
-    digital_gold_3d()
-    digital_outline_neon_3d()
-    digital_wood_3d()
     analog_roman_3d()
     analog_sunset_3d()
     ram_memory()

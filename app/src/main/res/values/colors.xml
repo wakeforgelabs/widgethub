@@ -2,6 +2,7 @@
 <resources>
     <color name="widgethub_orange">#F2500E</color>
     <color name="widgethub_orange_dark">#C73E08</color>
+    <color name="ic_launcher_background">#0B0B0E</color>
     <color name="app_background">#121212</color>
     <color name="app_surface">#1E1E1E</color>
 </resources>

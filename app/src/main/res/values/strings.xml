@@ -12,7 +12,6 @@
     <string name="widget_search_label">Search Bar</string>
     <string name="widget_steps_label">Steps Ring</string>
     <string name="widget_notes_label">Notes / To-do</string>
-    <string name="widget_pixel_signature_label">Pixel Signature</string>
     <string name="widget_pixel_outline_label">Pixel Outline</string>
     <string name="widget_analog_white_label">Analog White</string>
     <string name="widget_analog_dark_label">Analog Dark</string>
@@ -60,7 +59,6 @@
     <string name="photo_empty_partial">Only some photos are visible — tap to choose photos</string>
     <string name="photo_load_failed">Could not load this photo — tap to pick one</string>
     <string name="widget_daily_quote_label">Daily Quote</string>
-    <string name="widget_pixel_sig_blue_label">Pixel Signature Blue</string>
     <string name="widget_pixel_sig_pink_label">Pixel Signature Pink</string>
     <string name="widget_pixel_sig_white_label">Pixel Signature White</string>
     <string name="widget_pixel_sig_mint_label">Pixel Signature Mint</string>
@@ -72,15 +70,10 @@
     <string name="widget_today_schedule_label">Today\'s Schedule</string>
     <string name="widget_habit_streak_label">Habit Streak</string>
     <string name="widget_digital_3d_block_label">3D Block Digital</string>
-    <string name="widget_digital_neon_3d_label">Neon 3D Digital</string>
     <string name="widget_digital_glass_3d_label">Glass 3D Digital</string>
     <string name="widget_digital_metal_3d_label">Metal 3D Digital</string>
     <string name="widget_digital_clay_3d_label">Clay 3D Digital</string>
     <string name="widget_digital_minimal_3d_label">Minimal 3D Digital</string>
-    <string name="widget_digital_aurora_3d_label">Aurora 3D Digital</string>
-    <string name="widget_digital_gold_3d_label">Gold 3D Digital</string>
-    <string name="widget_digital_outline_neon_3d_label">Outline Neon 3D Digital</string>
-    <string name="widget_digital_wood_3d_label">Wood 3D Digital</string>
     <string name="widget_analog_roman_3d_label">Roman 3D Analog</string>
     <string name="widget_analog_sunset_3d_label">Sunset 3D Analog</string>
     <string name="widget_ram_memory_label">RAM / Memory</string>

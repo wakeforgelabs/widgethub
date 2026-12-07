@@ -199,6 +199,10 @@ fun DetailScreen(
     accent: Color,
     themeBg: Color,
     onBack: () -> Unit,
+    // AOD now lives here, not in a tab (Jeetu, 2026-12-07): tapping
+    // "Set as AOD" opens the AOD setup overlay with this clock
+    // preselected. Defaults to no-op so older call sites keep working.
+    onOpenAodSetup: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -1163,6 +1167,14 @@ fun DetailScreen(
                         }
                         if (supportsAodMode) {
                             if (Build.VERSION.SDK_INT >= 36) Spacer(Modifier.height(12.dp))
+                            Button(
+                                onClick = { onOpenAodSetup(widget.id) },
+                                shape = RoundedCornerShape(50),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text("Set as AOD", fontWeight = FontWeight.Bold)
+                            }
+                            Spacer(Modifier.height(12.dp))
                             OutlinedButton(
                                 onClick = {
                                     context.startActivity(

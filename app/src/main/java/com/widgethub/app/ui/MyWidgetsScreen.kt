@@ -91,7 +91,9 @@ private const val REMOVE_MANUAL_TEXT =
 fun MyWidgetsScreen(
     themeBg: Color,
     onWidgetClick: (WidgetInfo) -> Unit,
-    onOpenAodTab: () -> Unit = {},
+    // Opens the AOD setup overlay (the AOD tab was removed 2026-12-07;
+    // AOD now lives in the clock widgets' detail screens).
+    onOpenAodSetup: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -174,7 +176,7 @@ fun MyWidgetsScreen(
                             title = "AOD • ${aodFace.name}",
                             subtitle = "Active on lock screen • $timeoutLabel",
                             subtitleColor = Color(0xFF34D399),
-                            onClick = { onOpenAodTab() },
+                            onClick = { onOpenAodSetup() },
                             trailing = {
                                 Box(
                                     modifier = Modifier
@@ -214,7 +216,7 @@ fun MyWidgetsScreen(
                                 )
                                 Spacer(Modifier.height(6.dp))
                                 Text(
-                                    "Add a widget from Home or turn on AOD in the AOD tab.",
+                                    "Add a widget from Home or turn on AOD from any clock widget.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                                 )

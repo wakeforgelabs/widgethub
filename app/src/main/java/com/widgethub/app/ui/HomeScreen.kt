@@ -66,13 +66,14 @@ import com.widgethub.app.WidgetInfo
  *
  * Our widgets and categories only — no Icons / Themes / Walls tabs
  * (those features do not exist, and dead tabs are forbidden). The
- * bottom tabs stay Home / AOD / Library / Settings (see MainActivity).
+ * bottom tabs stay Home / Library / Settings (see MainActivity).
  */
 private enum class GalleryFilter(val label: String) {
     POPULAR("Popular"),
     ALL("All"),
     NEW("New"),
     CLOCK("Clock"),
+    AOD("AOD"),
     DIGITAL("Digital"),
     WEATHER("Weather"),
     CALENDAR("Calendar"),
@@ -88,7 +89,7 @@ private enum class GalleryFilter(val label: String) {
  * "New" = the newest home-screen faces: the v1.8 glyph set (Pixel
  * Signature colour variants, Retro Pixel, Pixel Outline) plus the
  * v1.9 digit faces. One list to change if Jeetu wants other faces
- * here. AOD faces are not listed — they live in the AOD tab.
+ * here.
  */
 private val NEW_WIDGET_IDS = listOf(
     "pixel_sig_mint", "pixel_sig_pink", "pixel_sig_white",
@@ -98,16 +99,20 @@ private val NEW_WIDGET_IDS = listOf(
 )
 
 private fun widgetsFor(filter: GalleryFilter): List<WidgetInfo> {
-    // Home shows home-screen widgets only — AOD lives in its own tab.
-    val catalogue = WidgetCatalog.all.filter { it.category != Category.AOD }
+    // AOD faces are clock widgets too — since the AOD tab was removed
+    // (Jeetu, 2026-12-07) they are listed here, under All and the AOD
+    // chip, and each one carries "Set as AOD" on its detail screen.
+    val catalogue = WidgetCatalog.all
     return when (filter) {
         GalleryFilter.POPULAR ->
-            WidgetCatalog.popular().filter { it.category != Category.AOD }
+            WidgetCatalog.popular()
         GalleryFilter.ALL -> catalogue
         GalleryFilter.NEW ->
             NEW_WIDGET_IDS.mapNotNull { WidgetCatalog.byId(it) }
         GalleryFilter.CLOCK ->
             catalogue.filter { it.category == Category.CLOCK }
+        GalleryFilter.AOD ->
+            catalogue.filter { it.category == Category.AOD }
         GalleryFilter.DIGITAL ->
             catalogue.filter { it.id in WidgetCatalog.DIGITAL_CLOCK_IDS }
         GalleryFilter.WEATHER ->

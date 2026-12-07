@@ -234,7 +234,18 @@ fun AodSetupScreen(
         WidgetHubPrefs.setAodEnabled(context, true)
         aodOn = true
         AodService.start(context)
-        confirmText = "AOD set — turn the screen off and the chosen clock shows; it turns off again after the timeout."
+        if (!AodDeviceAdminReceiver.isActive(context)) {
+            // Without the device admin the timeout cannot turn the
+            // screen off and the AOD ends on the lock screen — the bug
+            // Jeetu reported. Open the activation screen right here, so
+            // granting it is part of turning the AOD on, not a row to
+            // find later. (Every reinstall wipes the admin, so this
+            // check matters after every fresh install.)
+            openDeviceAdminSettings()
+            confirmText = "AOD set — screen off ke liye device admin bhi chahiye, abhi aayi screen me Activate dabao."
+        } else {
+            confirmText = "AOD set — turn the screen off and the chosen clock shows; it turns off again after the timeout."
+        }
     }
 
     LazyColumn(

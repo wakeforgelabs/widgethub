@@ -18,6 +18,26 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // Stable debug signing key (2026-12-07): every GitHub Actions run
+    // used to generate its own fresh debug keystore, so each APK had a
+    // different signature — installing a new APK over the old one
+    // failed and Jeetu had to uninstall first, and uninstalling wipes
+    // the AOD device admin, so the timeout could never turn the screen
+    // off and always fell back to the lock screen. This keystore is
+    // committed to the repo so every build signs with the SAME key:
+    // updates install over the old app and the device admin survives.
+    // It is a DEBUG key only (the standard Android debug key is public
+    // the same way) — never a release key, and the password below is
+    // not a secret.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("widgethub-debug.keystore")
+            storePassword = "widgethub"
+            keyAlias = "widgethub"
+            keyPassword = "widgethub"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false

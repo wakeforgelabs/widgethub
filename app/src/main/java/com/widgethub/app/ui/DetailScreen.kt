@@ -643,16 +643,19 @@ fun DetailScreen(
                     modifier = Modifier
                         .padding(top = 8.dp)
                         .onGloballyPositioned { coords ->
-                            // positionInParent() needs Compose UI 1.8+;
-                            // this project uses BOM 2024.09.00 (UI 1.7),
-                            // so compute it from the parent coordinates:
-                            // the header's offset inside the scrollable
-                            // Column is what animateScrollTo needs.
+                            // positionInParent()/positionInWindow()/
+                            // positionInRoot() are extension functions in
+                            // androidx.compose.ui.layout that this file
+                            // does not import, so they do not resolve
+                            // here. Use the member equivalents instead —
+                            // identical results: the header's offset
+                            // inside the scrollable Column is what
+                            // animateScrollTo needs.
                             val parent = coords.parentLayoutCoordinates
                             optionsOffsetPx = if (parent != null) {
-                                parent.windowToLocal(coords.positionInWindow()).y.roundToInt()
+                                parent.windowToLocal(coords.localToWindow(Offset.Zero)).y.roundToInt()
                             } else {
-                                coords.positionInRoot().y.roundToInt()
+                                coords.localToRoot(Offset.Zero).y.roundToInt()
                             }
                         },
                 )

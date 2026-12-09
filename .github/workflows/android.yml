@@ -36,9 +36,15 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
       - name: Decode release keystore from secrets
         if: github.event_name == 'workflow_dispatch'
+        # NOTE: the keystore MUST land in app/ — Gradle's file() in
+        # app/build.gradle.kts resolves KEYSTORE_FILE relative to the
+        # app module dir, not the repo root (run #213 failed exactly
+        # here: it decoded to the repo root and validateSigningRelease
+        # could not find app/release.keystore).
         run: |
-          echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | base64 -d > release.keystore
-          ls -l release.keystore
+          echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | base64 -d > app/release.keystore
+          test -s app/release.keystore
+          ls -l app/release.keystore
       - name: Build release AAB (signed, for Play Store)
         if: github.event_name == 'workflow_dispatch'
         env:

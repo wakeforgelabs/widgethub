@@ -36,6 +36,21 @@ android {
             keyAlias = "widgethub"
             keyPassword = "widgethub"
         }
+        // Release signing for the Play Store (added 2026-12-09).
+        // The key itself is NEVER in the repo (public!) — it lives in
+        // GitHub Secrets as RELEASE_KEYSTORE_BASE64 (base64 of
+        // AuraWidgets-release.keystore) plus KEYSTORE_PASSWORD,
+        // KEY_ALIAS and KEY_PASSWORD. The release workflow decodes the
+        // keystore to a temp file and passes its path here. Local
+        // release builds without those env vars fail at signing time
+        // only; the debug build is unaffected.
+        create("release") {
+            storeFile = file(System.getenv("KEYSTORE_FILE") ?: "release.keystore")
+            storeType = "PKCS12"
+            storePassword = System.getenv("KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("KEY_ALIAS") ?: "aurawidgets"
+            keyPassword = System.getenv("KEY_PASSWORD")
+        }
     }
 
     buildTypes {
@@ -48,6 +63,7 @@ android {
         }
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

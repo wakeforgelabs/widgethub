@@ -44,6 +44,11 @@ jobs:
         run: |
           echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | base64 -d > app/release.keystore
           test -s app/release.keystore
+          # The release keystore is exactly 2682 bytes. If the secret
+          # was pasted truncated (run #214 decoded only 2666 bytes and
+          # signing then failed with "Failed to read key"), fail here
+          # with a clear message instead of a cryptic signing error.
+          test "$(stat -c%s app/release.keystore)" -eq 2682
           ls -l app/release.keystore
       - name: Build release AAB (signed, for Play Store)
         if: github.event_name == 'workflow_dispatch'

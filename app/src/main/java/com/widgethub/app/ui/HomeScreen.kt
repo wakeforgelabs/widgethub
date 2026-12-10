@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,15 +20,14 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Whatshot
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,12 +41,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.widgethub.app.Category
@@ -59,10 +53,13 @@ import com.widgethub.app.WidgetInfo
  * Home tab, GLASSIFY-style gallery on top of the AuraWidgets theme
  * (black background, dark-orange accent — Jeetu: "Aurawidgets rhga").
  *
- * Layout like Jeetu's GLASSIFY reference: the app name centred at the
- * top, a horizontally scrollable row of category chips under it, then
- * a 2-column grid of rounded dark cards — preview inside the card,
- * widget name underneath it. Tapping a card opens the detail screen.
+ * Layout like Jeetu's gallery screenshot (2026-12-10): orange orb logo
+ * + big white "AuraWidgets" title at the top, a rounded search pill
+ * under it, a horizontally scrollable row of category chips (Popular
+ * selected, orange), then a 2-column grid of frosted-glass cards —
+ * preview filling the card, widget name in small orange capitals
+ * inside the card at the bottom-left. Tapping a card opens the detail
+ * screen.
  *
  * Our widgets and categories only — no Icons / Themes / Walls tabs
  * (those features do not exist, and dead tabs are forbidden). The
@@ -139,73 +136,78 @@ private fun widgetsFor(filter: GalleryFilter): List<WidgetInfo> {
 fun HomeScreen(
     modifier: Modifier = Modifier,
     accent: Color,
-    onOpenSettings: () -> Unit,
     onWidgetClick: (WidgetInfo) -> Unit,
 ) {
-    var filter by remember { mutableStateOf(GalleryFilter.ALL) }
-    val widgets = remember(filter) { widgetsFor(filter) }
+    // The screenshot's first screen is Popular, so the gallery opens
+    // there. The search filters the current chip's widgets by name.
+    var filter by remember { mutableStateOf(GalleryFilter.POPULAR) }
+    var query by remember { mutableStateOf("") }
+    val widgets = remember(filter, query) {
+        widgetsFor(filter).filter {
+            query.isBlank() || it.name.contains(query, ignoreCase = true)
+        }
+    }
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black),
     ) {
-        // Top bar: settings circle | centred app name | Popular flame.
+        // Header like Jeetu's screenshot: orange orb logo + big white
+        // "AuraWidgets" title. No settings/flame circles here —
+        // Settings lives on the bottom tab, Popular is a chip below.
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp),
         ) {
-            IconButton(
-                onClick = onOpenSettings,
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFF1C1C1F))
-                    .border(1.dp, Color(0xFF2A2A2E), CircleShape),
-            ) {
-                Icon(
-                    Icons.Filled.Settings,
-                    contentDescription = "Settings",
-                    tint = Color.White.copy(alpha = 0.85f),
-                    modifier = Modifier.size(20.dp),
-                )
-            }
+            WidgetHubLogo(modifier = Modifier.size(52.dp))
             Text(
-                buildAnnotatedString {
-                    append("Aura")
-                    withStyle(SpanStyle(color = Color(0xFFFB923C))) { append("Widgets") }
-                },
-                fontSize = 22.sp,
+                "AuraWidgets",
+                fontSize = 30.sp,
                 fontWeight = FontWeight.ExtraBold,
-                textAlign = TextAlign.Center,
+                color = Color.White,
                 maxLines = 1,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.padding(start = 14.dp),
             )
-            IconButton(
-                onClick = { filter = GalleryFilter.POPULAR },
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFF1C1C1F))
-                    .border(1.dp, Color(0xFF2A2A2E), CircleShape),
-            ) {
-                Icon(
-                    Icons.Filled.Whatshot,
-                    contentDescription = "Popular widgets",
-                    tint = if (filter == GalleryFilter.POPULAR) accent
-                    else Color.White.copy(alpha = 0.85f),
-                    modifier = Modifier.size(20.dp),
-                )
-            }
         }
+
+        // Search — filters the gallery by widget name, live.
+        TextField(
+            value = query,
+            onValueChange = { query = it },
+            placeholder = {
+                Text("Search widgets...", color = Color.White.copy(alpha = 0.45f))
+            },
+            leadingIcon = {
+                Icon(
+                    Icons.Filled.Search,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.55f),
+                )
+            },
+            singleLine = true,
+            shape = RoundedCornerShape(28.dp),
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = Color(0xFF1C1C1F),
+                unfocusedContainerColor = Color(0xFF1C1C1F),
+                disabledContainerColor = Color(0xFF1C1C1F),
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+                disabledIndicatorColor = Color.Transparent,
+                cursorColor = accent,
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp),
+        )
 
         // Category chips — horizontally scrollable, like the reference.
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(horizontal = 16.dp),
-            modifier = Modifier.padding(top = 10.dp),
+            modifier = Modifier.padding(top = 14.dp, bottom = 14.dp),
         ) {
             items(GalleryFilter.values(), key = { it.name }) { item ->
                 GalleryChip(
@@ -217,27 +219,36 @@ fun HomeScreen(
             }
         }
 
-        // Filter + live count (computed, never hardcoded).
-        Text(
-            "${filter.label}  •  ${widgets.size} widgets",
-            style = MaterialTheme.typography.labelMedium,
-            color = Color.White.copy(alpha = 0.55f),
-            modifier = Modifier.padding(start = 18.dp, top = 14.dp, bottom = 10.dp),
-        )
-
-        // 2-column grid of rounded dark cards, name under each card.
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
-            modifier = Modifier.weight(1f),
-        ) {
-            items(widgets, key = { it.id }) { widget ->
-                WidgetGridCard(
-                    widget = widget,
-                    onClick = { onWidgetClick(widget) },
+        // 2-column grid of glass cards. A search with no match gets a
+        // plain empty state instead of a blank grid.
+        if (widgets.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    if (query.isBlank()) "No widgets here yet"
+                    else "No widgets found for \"$query\"",
+                    color = Color.White.copy(alpha = 0.55f),
+                    style = MaterialTheme.typography.bodyMedium,
                 )
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                items(widgets, key = { it.id }) { widget ->
+                    WidgetGridCard(
+                        widget = widget,
+                        onClick = { onWidgetClick(widget) },
+                    )
+                }
             }
         }
     }
@@ -274,9 +285,12 @@ private fun GalleryChip(
 }
 
 /**
- * GLASSIFY-style widget card: a rounded dark card holding the preview
- * (fitted, never cropped), with the widget name underneath the card —
- * like the reference. No Add button here (Add lives only on the
+ * Glass card like Jeetu's screenshot: a frosted dark tile with a warm
+ * gradient border (bright at the top, orange glow at the bottom), a
+ * soft top gloss, the preview filling the card (fitted, never
+ * cropped), and the widget name in small orange capitals inside the
+ * card at the bottom-left, over a subtle scrim. The name no longer
+ * sits under the card. No Add button here (Add lives only on the
  * detail screen), no heart here (favourite from the detail screen;
  * favourites are listed in the Library tab). Tapping the card opens
  * the detail screen.
@@ -288,33 +302,70 @@ fun WidgetGridCard(
     modifier: Modifier = Modifier,
 ) {
     val cardShape = RoundedCornerShape(20.dp)
-    Column(modifier = modifier.clickable { onClick() }) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .clip(cardShape)
+            .background(
+                Brush.verticalGradient(
+                    0.0f to Color(0xFF232328),
+                    1.0f to Color(0xFF101013),
+                ),
+            )
+            .border(
+                1.dp,
+                Brush.verticalGradient(
+                    0.0f to Color.White.copy(alpha = 0.28f),
+                    0.55f to Color.White.copy(alpha = 0.05f),
+                    1.0f to Color(0xFFEA580C).copy(alpha = 0.45f),
+                ),
+                cardShape,
+            )
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        PreviewImage(
+            drawableRes = widget.previewRes,
+            contentDescription = "${widget.name} preview",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize().padding(10.dp),
+        )
+        // Top gloss, like the screenshot's frosted tiles.
         Box(
             modifier = Modifier
+                .matchParentSize()
+                .background(
+                    Brush.verticalGradient(
+                        0.0f to Color.White.copy(alpha = 0.14f),
+                        0.35f to Color.Transparent,
+                    ),
+                ),
+        )
+        // Bottom scrim so the orange label always reads.
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .aspectRatio(1f)
-                .clip(cardShape)
-                .background(Color(0xFF141416))
-                .border(1.dp, Color(0xFF232328), cardShape)
-                .padding(14.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            PreviewImage(
-                drawableRes = widget.previewRes,
-                contentDescription = "${widget.name} preview",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-        Spacer(Modifier.height(8.dp))
+                .height(52.dp)
+                .background(
+                    Brush.verticalGradient(
+                        0.0f to Color.Transparent,
+                        1.0f to Color.Black.copy(alpha = 0.55f),
+                    ),
+                ),
+        )
         Text(
-            widget.name,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium,
-            color = Color.White.copy(alpha = 0.92f),
+            widget.name.uppercase(),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFFFB923C),
+            letterSpacing = 0.5.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 4.dp),
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
         )
     }
 }

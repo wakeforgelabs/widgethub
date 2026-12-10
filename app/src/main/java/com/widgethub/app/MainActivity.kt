@@ -40,6 +40,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
@@ -196,8 +197,20 @@ class MainActivity : ComponentActivity() {
                                     .fillMaxWidth()
                                     .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
                                     .clip(RoundedCornerShape(28.dp))
-                                    .background(Color(0xFF1A1A1E))
-                                    .border(1.dp, Color(0xFF2A2A2E), RoundedCornerShape(28.dp)),
+                                    .background(
+                                        Brush.verticalGradient(
+                                            0.0f to Color(0xFF232328),
+                                            1.0f to Color(0xFF141416),
+                                        ),
+                                    )
+                                    .border(
+                                        1.dp,
+                                        Brush.verticalGradient(
+                                            0.0f to Color.White.copy(alpha = 0.25f),
+                                            1.0f to Color(0xFFEA580C).copy(alpha = 0.35f),
+                                        ),
+                                        RoundedCornerShape(28.dp),
+                                    ),
                             ) {
                                 NavigationBar(
                                     containerColor = Color.Transparent,

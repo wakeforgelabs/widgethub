@@ -317,6 +317,7 @@ object WidgetUtils {
         LineClockWidget::class.java,
         AnalogWhiteWidget::class.java,
         AnalogDarkWidget::class.java,
+        AnalogGlassOrangeWidget::class.java,
         AnalogRoman3DWidget::class.java,
         AnalogSunset3DWidget::class.java,
         NothingRedAnalogWidget::class.java,
@@ -335,6 +336,7 @@ object WidgetUtils {
                     LineClockWidget::class.java -> LineClockWidget.refresh(context)
                     AnalogWhiteWidget::class.java -> AnalogWhiteWidget.refresh(context)
                     AnalogDarkWidget::class.java -> AnalogDarkWidget.refresh(context)
+                    AnalogGlassOrangeWidget::class.java -> AnalogGlassOrangeWidget.refresh(context)
                     AnalogRoman3DWidget::class.java -> AnalogRoman3DWidget.refresh(context)
                     AnalogSunset3DWidget::class.java -> AnalogSunset3DWidget.refresh(context)
                     NothingRedAnalogWidget::class.java -> NothingRedAnalogWidget.refresh(context)
@@ -365,6 +367,7 @@ object WidgetUtils {
         safeRefreshPlaced(context, HabitStreakWidget::class.java, "HabitStreakWidget") { HabitStreakWidget.refresh(context) }
         safeRefreshPlaced(context, AnalogWhiteWidget::class.java, "AnalogWhiteWidget") { AnalogWhiteWidget.refresh(context) }
         safeRefreshPlaced(context, AnalogDarkWidget::class.java, "AnalogDarkWidget") { AnalogDarkWidget.refresh(context) }
+        safeRefreshPlaced(context, AnalogGlassOrangeWidget::class.java, "AnalogGlassOrangeWidget") { AnalogGlassOrangeWidget.refresh(context) }
         safeRefreshPlaced(context, AnalogScallopedDarkWidget::class.java, "AnalogScallopedDarkWidget") { AnalogScallopedDarkWidget.refresh(context) }
         safeRefreshPlaced(context, AnalogScallopedMintWidget::class.java, "AnalogScallopedMintWidget") { AnalogScallopedMintWidget.refresh(context) }
         safeRefreshPlaced(context, AnalogDateWidget::class.java, "AnalogDateWidget") { AnalogDateWidget.refresh(context) }
@@ -412,6 +415,7 @@ object WidgetUtils {
         safeRefreshPlaced(context, CalendarWidget::class.java, "CalendarWidget") { CalendarWidget.refresh(context) }
         safeRefreshPlaced(context, BatteryWidget::class.java, "BatteryWidget") { BatteryWidget.refresh(context) }
         safeRefreshPlaced(context, MusicWidget::class.java, "MusicWidget") { MusicWidget.refresh(context) }
+        safeRefreshPlaced(context, MusicNowPlayingWidget::class.java, "MusicNowPlayingWidget") { MusicNowPlayingWidget.refresh(context) }
         safeRefreshPlaced(context, SearchWidget::class.java, "SearchWidget") { SearchWidget.refresh(context) }
         safeRefreshPlaced(context, StepsWidget::class.java, "StepsWidget") { StepsWidget.refresh(context) }
         safeRefreshPlaced(context, NotesWidget::class.java, "NotesWidget") { NotesWidget.refresh(context) }
@@ -782,6 +786,68 @@ fun drawAnalogDark(
         shadow = is3d,
     )
     canvas.drawCircle(cx, cy, thin * 1.6f, paint(mint, 0f, Paint.Style.FILL))
+    return bitmap
+}
+
+/**
+ * Glass Orange analogue (Jeetu's reference, 2026-12-10): pure black
+ * round face, thin white tick marks (60), orange hour + minute hands
+ * and a thin orange second hand. No numerals — the ticks are the
+ * face. Style "minimal": thinner hands, no second hand. Style "3d":
+ * soft face shadow + hand shadows, like the other analogue faces.
+ */
+fun drawAnalogGlassOrange(
+    context: Context,
+    sizePx: Int,
+    style: String = WidgetHubPrefs.STYLE_3D,
+): Bitmap {
+    val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val cx = sizePx / 2f
+    val cy = sizePx / 2f
+    val radius = sizePx * 0.44f
+    val thin = sizePx * 0.012f
+    val face = Color.parseColor("#0B0B0D")
+    val tickWhite = Color.parseColor("#F5F5F7")
+    val orange = Color.parseColor("#FB923C")
+    val orangeDeep = Color.parseColor("#EA580C")
+    val is3d = style == WidgetHubPrefs.STYLE_3D
+    val isMinimal = style == WidgetHubPrefs.STYLE_MINIMAL
+    if (is3d) {
+        // Face drop shadow: soft dark disc offset down-right.
+        val faceShadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(70, 0, 0, 0)
+            maskFilter = BlurMaskFilter(sizePx * 0.01f, BlurMaskFilter.Blur.NORMAL)
+        }
+        canvas.drawCircle(cx + sizePx * 0.012f, cy + sizePx * 0.016f, radius, faceShadow)
+    }
+    // Black face, no rim — the ticks sit on the black.
+    canvas.drawCircle(cx, cy, radius, paint(face, 0f, Paint.Style.FILL))
+    // 60 tick marks: hour ticks long + thick, minute ticks short + thin.
+    for (i in 0 until 60) {
+        val angle = Math.toRadians((i * 6).toDouble())
+        val isHour = i % 5 == 0
+        val r1 = radius - if (isHour) sizePx * 0.055f else sizePx * 0.032f
+        val r2 = radius - sizePx * 0.008f
+        val tickPaint = paint(
+            tickWhite,
+            if (isHour) thin * 1.6f else thin * 0.9f,
+            Paint.Style.STROKE,
+        ).apply { alpha = if (isHour) 255 else 160 }
+        canvas.drawLine(
+            (cx + r1 * sin(angle)).toFloat(), (cy - r1 * cos(angle)).toFloat(),
+            (cx + r2 * sin(angle)).toFloat(), (cy - r2 * cos(angle)).toFloat(),
+            tickPaint,
+        )
+    }
+    analogHands(
+        canvas, cx, cy, radius, orange, orange,
+        if (isMinimal) null else orangeDeep,
+        if (isMinimal) thin * 2.0f else thin * 2.6f,
+        if (isMinimal) thin * 1.6f else thin * 2.0f, thin * 1.1f,
+        shadow = is3d,
+    )
+    canvas.drawCircle(cx, cy, thin * 1.6f, paint(orange, 0f, Paint.Style.FILL))
     return bitmap
 }
 
@@ -2557,6 +2623,7 @@ fun drawPixelOutlineDigital(
      *  session change, and after Stop so all of them show "stopped"). */
     fun refreshMusicWidgets(context: Context) {
         safeRefreshPlaced(context, MusicWidget::class.java, "MusicWidget") { MusicWidget.refresh(context) }
+        safeRefreshPlaced(context, MusicNowPlayingWidget::class.java, "MusicNowPlayingWidget") { MusicNowPlayingWidget.refresh(context) }
         safeRefreshPlaced(context, SpotifyMusicWidget::class.java, "SpotifyMusicWidget") { SpotifyMusicWidget.refresh(context) }
         safeRefreshPlaced(context, YtMusicWidget::class.java, "YtMusicWidget") { YtMusicWidget.refresh(context) }
         safeRefreshPlaced(context, MinimalMusicWidget::class.java, "MinimalMusicWidget") { MinimalMusicWidget.refresh(context) }

@@ -9,30 +9,25 @@ import android.content.Intent
 import android.net.Uri
 import android.view.View
 import android.widget.RemoteViews
-import com.widgethub.app.PermissionRequestActivity
 import com.widgethub.app.PhotoPickerActivity
 import com.widgethub.app.R
 
 /**
  * WidgetHub's own 4. Photo Frame — 2×2. Your own photos on the home
- * screen. v2.1: TAP CHOOSES the photo — tapping the frame opens the
- * app's photo picker, the user picks one image, and that image is
- * what the frame shows (saved per widget, survives reboot). Before
- * v2.1 the tap only cycled to the next gallery photo, so there was
- * no way to pick which photo the frame shows.
+ * screen.
  *
- * States, each with its own tap:
- *  - No photo permission: says so; tap asks for it (transparent
- *    permission trampoline) and then opens the picker.
- *  - Partial photo access (Android 14+ "Select photos") with nothing
- *    selected: says only some photos are visible; tap re-opens the
- *    photo selection instead of the camera.
- *  - Gallery genuinely empty: tap opens the camera so a photo can be
- *    added.
- *  - Chosen photo deleted or unreadable: falls back to the newest
- *    gallery photo, never a blank frame.
- *  - No choice yet: the newest gallery photo.
- * Never a stock photo, never a blank frame, never a crash.
+ * Flow (Jeetu, 2026-12-10 — "pahle photo select kro usko local store
+ * kr lo fir show kro"): tap the frame -> the system photo picker
+ * opens -> the picked photo is stored as a LOCAL file
+ * (photo_frame_<widgetId>.jpg) -> the frame shows exactly that file.
+ * The frame shows ONLY the photo the user picked. When nothing is
+ * picked yet it says "Tap to choose a photo" — it never shows the
+ * newest gallery photo or any other photo in its place, so it can
+ * never show the wrong photo.
+ *
+ * The tap opens the picker directly: the system photo picker needs
+ * no photo permission, so there is no permission gate in the way.
+ * The local file survives reboots and permission changes.
  */
 class PhotoFrameWidget : AppWidgetProvider() {
 
@@ -46,10 +41,10 @@ class PhotoFrameWidget : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == ACTION_NEXT) {
-            // v2.1: the cycle broadcast is gone — the tap opens the
-            // picker now. An old PendingIntent from before the update
-            // still fires ACTION_NEXT; refresh so it never silently
-            // does nothing.
+            // The cycle broadcast is gone — the tap opens the picker
+            // now. An old PendingIntent from before the update still
+            // fires ACTION_NEXT; refresh so it never silently does
+            // nothing.
             WidgetUtils.safeRefresh("photo-frame-next") { refresh(context) }
             return
         }
@@ -74,8 +69,7 @@ class PhotoFrameWidget : AppWidgetProvider() {
             }
         }
 
-        /** Tap action for one frame: opens the picker directly (the
-         *  permission was already granted when this state shows). The
+        /** Tap action for one frame: opens the picker directly. The
          *  request code carries the widget id so each frame gets its
          *  own PendingIntent. */
         private fun pickerPendingIntent(context: Context, appWidgetId: Int): PendingIntent {
@@ -110,94 +104,22 @@ class PhotoFrameWidget : AppWidgetProvider() {
 
         private fun viewsFor(context: Context, appWidgetId: Int): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_photo_frame)
-            // 1. Always show the user's chosen photo first (PickVisualMedia URIs work
-            // even without broad READ_MEDIA_IMAGES permission).
+            // 1. The user's chosen photo (local file) — the only photo
+            // this frame ever shows.
             val chosen = WidgetUtils.loadChosenPhoto(context, appWidgetId, 512)
             if (chosen != null) {
                 views.setImageViewBitmap(R.id.photo_image, chosen)
                 views.setViewVisibility(R.id.photo_image, View.VISIBLE)
                 views.setViewVisibility(R.id.photo_empty, View.GONE)
-                views.setOnClickPendingIntent(
-                    R.id.widget_root, pickerPendingIntent(context, appWidgetId),
-                )
-                return views
-            }
-            val granted = WidgetUtils.hasPhotoPermission(context)
-            if (!granted) {
-                views.setViewVisibility(R.id.photo_image, View.GONE)
-                views.setViewVisibility(R.id.photo_empty, View.VISIBLE)
-                views.setTextViewText(
-                    R.id.photo_empty,
-                    context.getString(R.string.photo_empty_need_permission),
-                )
-                views.setOnClickPendingIntent(
-                    R.id.widget_root,
-                    WidgetUtils.permissionRequestPendingIntent(
-                        context, WidgetUtils.photoPermission(), 480 + appWidgetId,
-                        PermissionRequestActivity.AFTER_GRANT_PHOTO_PICKER, appWidgetId,
-                    ),
-                )
-                return views
-            }
-            val count = WidgetUtils.galleryPhotoCount(context)
-            if (count == 0) {
-                if (WidgetUtils.isPartialPhotoAccess(context)) {
-                    // Partial access with nothing selected (v2.1): the
-                    // gallery query sees zero photos, but that does NOT
-                    // mean the gallery is empty — the user only picked
-                    // some photos. Different message, and the tap
-                    // re-opens the photo selection instead of the camera.
-                    views.setViewVisibility(R.id.photo_image, View.GONE)
-                    views.setViewVisibility(R.id.photo_empty, View.VISIBLE)
-                    views.setTextViewText(
-                        R.id.photo_empty,
-                        context.getString(R.string.photo_empty_partial),
-                    )
-                    views.setOnClickPendingIntent(
-                        R.id.widget_root,
-                        WidgetUtils.permissionRequestPendingIntent(
-                            context, WidgetUtils.photoPermission(), 480 + appWidgetId,
-                            PermissionRequestActivity.AFTER_GRANT_PHOTO_PICKER, appWidgetId,
-                        ),
-                    )
-                    return views
-                }
-                // Permission granted but the gallery is genuinely empty:
-                // different message, and the tap opens the camera so a
-                // photo can actually be added.
-                views.setViewVisibility(R.id.photo_image, View.GONE)
-                views.setViewVisibility(R.id.photo_empty, View.VISIBLE)
-                views.setTextViewText(
-                    R.id.photo_empty,
-                    context.getString(R.string.photo_empty_no_photos),
-                )
-                val cameraIntent = Intent(
-                    android.provider.MediaStore.ACTION_IMAGE_CAPTURE,
-                ).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                }
-                views.setOnClickPendingIntent(
-                    R.id.widget_root,
-                    PendingIntent.getActivity(
-                        context, 481, cameraIntent,
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                    ),
-                )
-                return views
-            }
-            // No choice yet (or the chosen photo was deleted / became
-            // unreadable): the newest gallery photo, never blank.
-            val newest = WidgetUtils.loadGalleryPhoto(context, 0, 512)
-            if (newest != null) {
-                views.setImageViewBitmap(R.id.photo_image, newest)
-                views.setViewVisibility(R.id.photo_image, View.VISIBLE)
-                views.setViewVisibility(R.id.photo_empty, View.GONE)
             } else {
+                // 2. Nothing chosen yet (or the stored copy was lost):
+                // invite a tap. The tap opens the picker directly — no
+                // permission gate, and no other photo is ever shown.
                 views.setViewVisibility(R.id.photo_image, View.GONE)
                 views.setViewVisibility(R.id.photo_empty, View.VISIBLE)
                 views.setTextViewText(
                     R.id.photo_empty,
-                    context.getString(R.string.photo_load_failed),
+                    context.getString(R.string.photo_empty_tap_to_choose),
                 )
             }
             views.setOnClickPendingIntent(

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AuraWidgets orange round button — 3D glossy: radial light from the
+     top so the disc looks raised, with a darker rim. Mirrors
+     circle_green for the Now Playing play/pause button. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <gradient
+        android:type="radial"
+        android:gradientRadius="32dp"
+        android:centerX="0.5"
+        android:centerY="0.32"
+        android:startColor="#FDBA74"
+        android:centerColor="#F2500E"
+        android:endColor="#9A3412" />
+    <stroke
+        android:width="1dp"
+        android:color="#7C2D12" />
+</shape>

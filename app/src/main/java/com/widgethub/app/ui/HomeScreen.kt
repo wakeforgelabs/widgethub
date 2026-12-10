@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -301,27 +302,33 @@ fun WidgetGridCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val cardShape = RoundedCornerShape(20.dp)
+    // Gallery card — frosted glass like Jeetu's screenshot: warm
+    // dark gradient, a soft light bloom behind the preview (so dark
+    // faces like Line Clock stay readable on the dark card), a warm
+    // glow border that is bright at the top and orange at the
+    // bottom, and a top gloss. The first version used a near-black
+    // cool gradient with a faint 1dp border and read as flat dark
+    // grey on a real phone (2026-12-11).
+    val cardShape = RoundedCornerShape(24.dp)
     Box(
         modifier = modifier
             .fillMaxWidth()
             .aspectRatio(1f)
             .clip(cardShape)
-            .background(
-                Brush.verticalGradient(
-                    0.0f to Color(0xFF232328),
-                    1.0f to Color(0xFF101013),
-                ),
-            )
-            .border(
-                1.dp,
-                Brush.verticalGradient(
-                    0.0f to Color.White.copy(alpha = 0.28f),
-                    0.55f to Color.White.copy(alpha = 0.05f),
-                    1.0f to Color(0xFFEA580C).copy(alpha = 0.45f),
-                ),
-                cardShape,
-            )
+            .background(GlassBackgroundBrush)
+            .drawBehind {
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.10f),
+                            Color.Transparent,
+                        ),
+                        center = Offset(size.width * 0.5f, size.height * 0.35f),
+                        radius = size.minDimension * 0.65f,
+                    ),
+                )
+            }
+            .border(1.5.dp, GlassBorderBrush, cardShape)
             .clickable { onClick() },
         contentAlignment = Alignment.Center,
     ) {
@@ -329,7 +336,7 @@ fun WidgetGridCard(
             drawableRes = widget.previewRes,
             contentDescription = "${widget.name} preview",
             contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxSize().padding(10.dp),
+            modifier = Modifier.fillMaxSize().padding(8.dp),
         )
         // Top gloss, like the screenshot's frosted tiles.
         Box(
@@ -337,7 +344,7 @@ fun WidgetGridCard(
                 .matchParentSize()
                 .background(
                     Brush.verticalGradient(
-                        0.0f to Color.White.copy(alpha = 0.14f),
+                        0.0f to Color.White.copy(alpha = 0.16f),
                         0.35f to Color.Transparent,
                     ),
                 ),
@@ -371,17 +378,17 @@ fun WidgetGridCard(
 }
 
 /**
- * The AuraWidgets logo, redrawn to match the new launcher icon:
- * a dark rounded square with concentric orange rings and a glowing
- * orange orb in the centre. Used on the splash screen and as the
- * empty-state mark in the Library tab.
+ * The AuraWidgets logo: a glowing orange glass orb with thin rings,
+ * bare on transparent — no dark square behind it, exactly like
+ * Jeetu's gallery screenshot (2026-12-10). The square made the
+ * header look like a launcher icon instead of the reference.
+ * Used in the header, the splash screen, the onboarding screens
+ * and the Library about card.
  */
 @Composable
 fun WidgetHubLogo(modifier: Modifier = Modifier) {
     Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(Color(0xFF0B0B0E)),
+        modifier = modifier,
         contentAlignment = Alignment.Center,
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {

@@ -59,22 +59,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import com.widgethub.app.BuildConfig
-import com.widgethub.app.R
 import com.widgethub.app.WeatherRepository
 import com.widgethub.app.WidgetHubPrefs
 import com.widgethub.app.WidgetUpdateScheduler
@@ -145,8 +139,11 @@ fun SettingsScreen(
             .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // Top App Brand Card
-        RaisedCard(
+        // Top App Brand Card — bare orb + all-white title, like the
+        // Home header. (The old one used the launcher icon in a dark
+        // square and an orange "Widgets" — different from the
+        // reference gallery.)
+        GlassCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 16.dp),
@@ -155,29 +152,14 @@ fun SettingsScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(16.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(54.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Color(0xFF0A0A0C)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    PreviewImage(
-                        drawableRes = R.mipmap.ic_launcher,
-                        contentDescription = "AuraWidgets",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
+                WidgetHubLogo(modifier = Modifier.size(54.dp))
                 Spacer(Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        buildAnnotatedString {
-                            append("Aura")
-                            withStyle(SpanStyle(color = Color(0xFFFB923C))) { append("Widgets") }
-                        },
+                        "AuraWidgets",
                         fontSize = 20.sp,
                         fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
                     )
                     Text(
                         "v${BuildConfig.VERSION_NAME} • Transparent Widgets & AOD",
@@ -189,7 +171,7 @@ fun SettingsScreen(
         }
 
         // Quick List Actions (AOD, Permissions, Battery, Privacy Policy, Refresh)
-        RaisedCard(modifier = Modifier.fillMaxWidth()) {
+        GlassCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(vertical = 4.dp)) {
                 SettingsListRow(
                     icon = Icons.Filled.NightsStay,
@@ -463,7 +445,7 @@ private fun SettingsSectionCard(
     icon: ImageVector,
     content: @Composable () -> Unit,
 ) {
-    RaisedCard(modifier = Modifier.fillMaxWidth()) {
+    GlassCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(

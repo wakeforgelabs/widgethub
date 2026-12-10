@@ -1,6 +1,7 @@
 package com.widgethub.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -152,5 +153,56 @@ fun FlatCard(
             .background(containerColor),
     ) {
         Column(content = content)
+    }
+}
+
+/**
+ * Frosted-glass look from Jeetu's gallery screenshot (2026-12-10):
+ * a warm dark gradient, a warm glow border (bright at the top,
+ * orange at the bottom) and a soft top gloss. Shared by the gallery
+ * cards, the Library rows and the Settings / Profile cards, so every
+ * tab looks like the same app. The border is the part that makes the
+ * card read as glass on a black screen — a flat grey border does not.
+ */
+val GlassBackgroundBrush: Brush
+    get() = Brush.verticalGradient(
+        0.0f to Color(0xFF2E2A26),
+        1.0f to Color(0xFF131316),
+    )
+
+val GlassBorderBrush: Brush
+    get() = Brush.verticalGradient(
+        0.0f to Color.White.copy(alpha = 0.45f),
+        0.55f to Color.White.copy(alpha = 0.08f),
+        1.0f to Color(0xFFEA580C).copy(alpha = 0.65f),
+    )
+
+/** A section / row card in the frosted-glass language. Same
+ *  ColumnScope content shape as RaisedCard, so a RaisedCard call
+ *  can be swapped for this one without touching its content. */
+@Composable
+fun GlassCard(
+    modifier: Modifier = Modifier,
+    shape: RoundedCornerShape = RoundedCornerShape(20.dp),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(GlassBackgroundBrush)
+            .border(1.5.dp, GlassBorderBrush, shape),
+    ) {
+        Column(content = content)
+        // Soft top gloss, like the gallery cards.
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(
+                    Brush.verticalGradient(
+                        0.0f to Color.White.copy(alpha = 0.16f),
+                        0.35f to Color.Transparent,
+                    ),
+                ),
+        )
     }
 }

@@ -14,7 +14,6 @@ import android.os.Process
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -40,12 +39,8 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -58,12 +53,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -133,31 +130,29 @@ fun MyWidgetsScreen(
             .fillMaxSize()
             .background(themeBg),
     ) {
-        Text(
-            "Library",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.ExtraBold,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
-        )
-        TabRow(
-            selectedTabIndex = selectedTopTab,
-            containerColor = themeBg,
+        // Same header as the Home gallery: bare orb + big white title.
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
         ) {
-            Tab(
-                selected = selectedTopTab == 0,
-                onClick = { selectedTopTab = 0 },
-                text = {
-                    val activeCount = added.sumOf { it.second } + if (aodEnabled) 1 else 0
-                    Text("In Use ($activeCount)", fontWeight = FontWeight.SemiBold)
-                },
+            WidgetHubLogo(modifier = Modifier.size(52.dp))
+            Spacer(Modifier.width(12.dp))
+            Text(
+                "Library",
+                fontSize = 30.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color.White,
             )
-            Tab(
-                selected = selectedTopTab == 1,
-                onClick = { selectedTopTab = 1 },
-                text = {
-                    Text("Favorites (${favorites.size})", fontWeight = FontWeight.SemiBold)
-                },
-            )
+        }
+        // Same pill tabs as the Home chips — the old TabRow looked
+        // like a different app.
+        val activeCount = added.sumOf { it.second } + if (aodEnabled) 1 else 0
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp),
+        ) {
+            LibraryTabPill("In Use ($activeCount)", selectedTopTab == 0) { selectedTopTab = 0 }
+            LibraryTabPill("Favorites (${favorites.size})", selectedTopTab == 1) { selectedTopTab = 1 }
         }
 
         if (selectedTopTab == 0) {
@@ -202,12 +197,7 @@ fun MyWidgetsScreen(
                 }
                 if (added.isEmpty() && !aodEnabled) {
                     item {
-                        Card(
-                            shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
+                        GlassCard(modifier = Modifier.fillMaxWidth()) {
                             Column(modifier = Modifier.padding(24.dp)) {
                                 Text(
                                     "Nothing in use yet",
@@ -260,12 +250,7 @@ fun MyWidgetsScreen(
                 item { Spacer(Modifier.height(4.dp)) }
                 if (favorites.isEmpty()) {
                     item {
-                        Card(
-                            shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
+                        GlassCard(modifier = Modifier.fillMaxWidth()) {
                             Column(modifier = Modifier.padding(24.dp)) {
                                 Icon(
                                     Icons.Filled.Favorite,
@@ -353,6 +338,34 @@ fun MyWidgetsScreen(
     }
 }
 
+/** Pill tab for the Library, same look as the Home category chips. */
+@Composable
+private fun LibraryTabPill(text: String, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(50)
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(
+                if (selected) Color(0xFFEA580C)
+                else Color(0xFF1C1C1F),
+            )
+            .then(
+                if (!selected) Modifier.border(1.dp, Color(0xFF2C2C32), shape)
+                else Modifier,
+            )
+            .clickable { onClick() }
+            .padding(horizontal = 16.dp, vertical = 9.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text,
+            color = if (selected) Color.White else Color(0xFFD4D4D8),
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+}
+
 @Composable
 private fun LibraryItemCard(
     drawableRes: Int,
@@ -362,41 +375,56 @@ private fun LibraryItemCard(
     onClick: () -> Unit,
     trailing: @Composable () -> Unit,
 ) {
+    // Frosted-glass row, same language as the Home gallery cards.
     val shape = RoundedCornerShape(18.dp)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surface)
-            .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outline), shape)
-            .clickable { onClick() }
-            .padding(12.dp),
+            .background(GlassBackgroundBrush)
+            .border(1.5.dp, GlassBorderBrush, shape)
+            .clickable { onClick() },
     ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(54.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFF09090B))
+                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
+                    .padding(6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                PreviewImage(
+                    drawableRes = drawableRes,
+                    contentDescription = title,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                Spacer(Modifier.height(2.dp))
+                Text(subtitle, style = MaterialTheme.typography.labelSmall, color = subtitleColor, maxLines = 1)
+            }
+            Spacer(Modifier.width(8.dp))
+            trailing()
+        }
+        // Soft top gloss.
         Box(
             modifier = Modifier
-                .size(54.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color(0xFF09090B))
-                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
-                .padding(6.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            PreviewImage(
-                drawableRes = drawableRes,
-                contentDescription = title,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-            Spacer(Modifier.height(2.dp))
-            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = subtitleColor, maxLines = 1)
-        }
-        Spacer(Modifier.width(8.dp))
-        trailing()
+                .matchParentSize()
+                .background(
+                    Brush.verticalGradient(
+                        0.0f to Color.White.copy(alpha = 0.16f),
+                        0.35f to Color.Transparent,
+                    ),
+                ),
+        )
     }
 }
 
@@ -432,12 +460,21 @@ fun FavoritesScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Text(
-                "Favorites",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
+            // Same header as the Home gallery: bare orb + big white title.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(top = 16.dp),
-            )
+            ) {
+                WidgetHubLogo(modifier = Modifier.size(52.dp))
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    "Favorites",
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White,
+                )
+            }
+            Spacer(Modifier.height(6.dp))
             Text(
                 "Tap the heart on any widget's detail screen to pin it here.",
                 style = MaterialTheme.typography.bodyMedium,
@@ -446,12 +483,7 @@ fun FavoritesScreen(
         }
         if (favorites.isEmpty()) {
             item {
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
+                GlassCard(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(24.dp)) {
                         Icon(
                             Icons.Filled.Favorite,
@@ -474,10 +506,7 @@ fun FavoritesScreen(
             }
         }
         items(favorites, key = { it.id }) { widget ->
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+            GlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onWidgetClick(widget) },
@@ -675,20 +704,23 @@ fun ProfileScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Text(
-                "Profile",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
+            // Same header as the Home gallery: bare orb + big white title.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(top = 16.dp),
-            )
+            ) {
+                WidgetHubLogo(modifier = Modifier.size(52.dp))
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    "Profile",
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White,
+                )
+            }
         }
         item {
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         WidgetHubLogo(modifier = Modifier.size(48.dp))
@@ -721,12 +753,7 @@ fun ProfileScreen(
         // v2.1: Always On Display — pick a face, Set it, and the clock
         // shows on the lock screen when the screen turns off.
         item {
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
                         "Always On Display",
@@ -779,10 +806,8 @@ fun ProfileScreen(
             }
         }
         items(statuses) { status ->
-            Card(
+            GlassCard(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(

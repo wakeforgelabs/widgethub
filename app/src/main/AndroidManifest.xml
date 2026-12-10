@@ -341,6 +341,18 @@
         </receiver>
 
         <receiver
+            android:name=".widgets.MusicNowPlayingWidget"
+            android:exported="true"
+            android:label="@string/widget_music_now_playing_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_music_now_playing" />
+        </receiver>
+
+        <receiver
             android:name=".widgets.SearchWidget"
             android:exported="true"
             android:label="@string/widget_search_label">
@@ -534,6 +546,18 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info_analog_dark" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.AnalogGlassOrangeWidget"
+            android:exported="true"
+            android:label="@string/widget_analog_glass_orange_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_analog_glass_orange" />
         </receiver>
 
         <receiver

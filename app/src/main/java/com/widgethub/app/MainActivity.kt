@@ -302,7 +302,6 @@ class MainActivity : ComponentActivity() {
                                 TAB_INDEX_HOME -> HomeScreen(
                                     modifier = modifier,
                                     accent = effectiveAccent,
-                                    onOpenSettings = { settingsOpen = true },
                                     onWidgetClick = { detailWidget = it },
                                 )
                                 TAB_INDEX_LIBRARY -> MyWidgetsScreen(

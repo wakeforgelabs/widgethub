@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import com.widgethub.app.widgets.ActivityWidget
 import com.widgethub.app.widgets.AnalogDarkWidget
+import com.widgethub.app.widgets.AnalogGlassOrangeWidget
 import com.widgethub.app.widgets.BannerMusicWidget
 import com.widgethub.app.widgets.BluetoothToggleWidget
 import com.widgethub.app.widgets.BrightnessWidget
@@ -56,6 +57,7 @@ import com.widgethub.app.widgets.MinimalMusicWidget
 import com.widgethub.app.widgets.MoonPhaseWidget
 import com.widgethub.app.widgets.MoonPhaseProWidget
 import com.widgethub.app.widgets.MusicWidget
+import com.widgethub.app.widgets.MusicNowPlayingWidget
 import com.widgethub.app.widgets.NetworkSpeedWidget
 import com.widgethub.app.widgets.PhotoFrameWidget
 import com.widgethub.app.widgets.NotesWidget
@@ -243,7 +245,7 @@ enum class Category(val label: String) {
 }
 
 /**
- * The 109 widgets, in catalogue order. Preview drawables live in
+ * The 111 widgets, in catalogue order. Preview drawables live in
  * res/drawable and are generated from the same drawing code / layout
  * values as the live widget, so the preview in the picker and the widget
  * on the home screen look the same. See tools/gen_previews.py.
@@ -275,7 +277,7 @@ object WidgetCatalog {
     // faces plus the 5 former AOD analog faces. The gallery "Analog"
     // chip and the AOD setup picker both read this set.
     val ANALOG_CLOCK_IDS: Set<String> = setOf(
-        "line_clock", "analog_white", "analog_dark",
+        "line_clock", "analog_white", "analog_dark", "analog_glass_orange",
         "analog_scalloped_dark", "analog_scalloped_mint", "analog_date",
         "analog_roman_3d", "analog_sunset_3d",
         "aod_analog_clock", "aod_blob_analog", "aod_playful_analog",
@@ -283,7 +285,7 @@ object WidgetCatalog {
     )
 
     val all: List<WidgetInfo> = listOf(
-        // ---------------------------------------------------------- Clocks (21)
+        // ---------------------------------------------------------- Clocks (36)
         WidgetInfo(
             id = "line_clock",
             name = "Line Clock",
@@ -338,6 +340,16 @@ object WidgetCatalog {
             category = Category.CLOCK,
             previewRes = R.drawable.preview_clock_analog_dark,
             providerClass = AnalogDarkWidget::class.java,
+        ),
+        WidgetInfo(
+            id = "analog_glass_orange",
+            name = "Analog Glass Orange",
+            description = "Pure black round face, thin white tick marks, orange hands and an orange second hand — the glass look from the AuraWidgets gallery.",
+            sizeLabel = "2 × 2",
+            category = Category.CLOCK,
+            previewRes = R.drawable.preview_clock_analog_glass,
+            providerClass = AnalogGlassOrangeWidget::class.java,
+            rating = 4.9f,
         ),
         WidgetInfo(
             id = "analog_scalloped_dark",
@@ -630,7 +642,7 @@ object WidgetCatalog {
             providerClass = StepsWidget::class.java,
             permissions = STEP_PERMISSIONS,
         ),
-        // ----------------------------------------------------------- Music (9)
+        // ----------------------------------------------------------- Music (10)
         WidgetInfo(
             id = "music_player",
             name = "Music Player",
@@ -640,6 +652,17 @@ object WidgetCatalog {
             previewRes = R.drawable.preview_music_player,
             providerClass = MusicWidget::class.java,
             permissions = MUSIC_CONTROL_PERMISSIONS,
+        ),
+        WidgetInfo(
+            id = "music_now_playing",
+            name = "Now Playing",
+            description = "Dark glass card with a NOW PLAYING label, song + artist, prev / play / next and a progress bar. Controls whatever is playing in Spotify, YT Music or any player — tap when nothing is playing and your music app opens.",
+            sizeLabel = "4 × 2",
+            category = Category.MUSIC,
+            previewRes = R.drawable.preview_music_now_playing,
+            providerClass = MusicNowPlayingWidget::class.java,
+            permissions = MUSIC_CONTROL_PERMISSIONS,
+            rating = 4.9f,
         ),
         WidgetInfo(
             id = "music_spotify",

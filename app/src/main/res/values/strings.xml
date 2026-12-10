@@ -15,6 +15,8 @@
     <string name="widget_pixel_outline_label">Pixel Outline</string>
     <string name="widget_analog_white_label">Analog White</string>
     <string name="widget_analog_dark_label">Analog Dark</string>
+    <string name="widget_analog_glass_orange_label">Analog Glass Orange</string>
+    <string name="widget_music_now_playing_label">Now Playing</string>
     <string name="widget_analog_scalloped_dark_label">Analog Scalloped Dark</string>
     <string name="widget_analog_scalloped_mint_label">Analog Scalloped Mint</string>
     <string name="widget_analog_date_label">Analog + Date</string>
@@ -55,6 +57,7 @@
     <string name="widget_moon_phase_label">Moon Phase</string>
     <string name="widget_photo_frame_label">Photo Frame</string>
     <string name="photo_empty_need_permission">Photo access needed — tap to allow</string>
+    <string name="photo_empty_tap_to_choose">Tap to choose a photo</string>
     <string name="photo_empty_no_photos">No photos yet — tap to take one</string>
     <string name="photo_empty_partial">Only some photos are visible — tap to choose photos</string>
     <string name="photo_load_failed">Could not load this photo — tap to pick one</string>
